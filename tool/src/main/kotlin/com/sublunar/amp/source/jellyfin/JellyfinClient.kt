@@ -393,10 +393,9 @@ class JellyfinClient(
     override suspend fun startServerScan(musicFolderId: String?): ScanRequest =
         if (send(HttpMethod.Post, "/Library/Refresh")) ScanRequest.STARTED else ScanRequest.REFUSED
 
-    override suspend fun serverScanning(musicFolderId: String?): Boolean = runCatching {
+    override suspend fun serverScanning(musicFolderId: String?): Boolean =
         fetch<List<JellyfinTask>>("/ScheduledTasks")
             .any { it.key == SCAN_TASK && it.state.equals("Running", ignoreCase = true) }
-    }.getOrDefault(false)
 
     /**
      * The server's own artist records, which is where their pictures are — the

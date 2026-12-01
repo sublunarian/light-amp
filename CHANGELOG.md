@@ -31,6 +31,7 @@
 
 - The scroll bar stopped short of the bottom on short albums.
 - In album grids, the scroll bar moves smoothly instead of a row at a time.
+- Sync Now could miss new music when the server was slow to answer during its scan.
 
 ## 0.10.0
 

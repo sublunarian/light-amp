@@ -21,7 +21,6 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -920,14 +919,13 @@ class LibrarySync(
             Log.i("AmpSync", "server scan: $outcome")
             return
         }
-        var waited = 0L
-        while (waited < SCAN_WAIT_MS) {
-            delay(SCAN_POLL_MS)
-            waited += SCAN_POLL_MS
-            val busy = runCatching { client?.serverScanning(folder) }.getOrDefault(false) == true
-            if (!busy) break
+        val wait = waitForScan(SCAN_WAIT_MS, SCAN_POLL_MS, SCAN_CHECK_MS) {
+            client?.serverScanning(folder) == true
         }
-        Log.i("AmpSync", "server scan: STARTED, waited $waited ms")
+        Log.i(
+            "AmpSync",
+            "server scan: STARTED, ${wait.how} after ${wait.ms} ms, ${wait.unanswered} checks unanswered",
+        )
     }
 
     /** What each server or scan says its albums are: the evidence when an artist page groups wrongly. */
@@ -965,6 +963,9 @@ class LibrarySync(
         /** How long Sync Now waits on a server scan before syncing anyway, and how often it asks. */
         private const val SCAN_WAIT_MS = 30_000L
         private const val SCAN_POLL_MS = 1_500L
+
+        /** What one of those checks is given to answer — see [waitForScan]. */
+        private const val SCAN_CHECK_MS = 5_000L
     }
 }
 

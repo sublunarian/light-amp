@@ -773,7 +773,7 @@ class SubsonicClient(
     }
 
     override suspend fun serverScanning(musicFolderId: String?): Boolean =
-        runCatching { request("getScanStatus").scanStatus?.scanning }.getOrNull() ?: false
+        request("getScanStatus").scanStatus?.scanning ?: false
 
     /**
      * An artist's most popular songs. Navidrome answers this from its Last.fm

@@ -335,11 +335,10 @@ class PlexClient(
         Log.i("AmpSync", "server plex/$said")
     }
 
-    override suspend fun serverScanning(musicFolderId: String?): Boolean = runCatching {
+    override suspend fun serverScanning(musicFolderId: String?): Boolean =
         fetch("/library/sections").container.directories
             .filter { musicFolderId == null || it.key == musicFolderId }
             .any { it.isRefreshing }
-    }.getOrDefault(false)
 
     override suspend fun getArtistIndex(musicFolderId: String?): List<ArtistRef> =
         sectionIds(musicFolderId)

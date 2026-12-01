@@ -89,7 +89,10 @@ interface MusicServer {
      */
     suspend fun startServerScan(musicFolderId: String? = null): ScanRequest = ScanRequest.ABSENT
 
-    /** True while a [startServerScan] is still running. */
+    /**
+     * True while a [startServerScan] is still running. Throws where it couldn't
+     * be asked, as "not scanning" would end the wait — see [waitForScan].
+     */
     suspend fun serverScanning(musicFolderId: String? = null): Boolean = false
 
     /**
