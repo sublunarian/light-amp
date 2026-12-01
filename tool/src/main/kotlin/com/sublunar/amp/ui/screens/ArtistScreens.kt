@@ -36,7 +36,6 @@ import com.sublunar.amp.ui.components.AppHeader
 import com.sublunar.amp.ui.components.AppIcons
 import com.sublunar.amp.ui.components.EmptyState
 import com.sublunar.amp.ui.components.GlyphPlayRow
-import com.sublunar.amp.ui.components.ROW_LEAD_PX
 import androidx.compose.foundation.layout.Column
 import com.sublunar.amp.ui.components.rowClickable
 import com.sublunar.amp.ui.components.ROW_H_PX
@@ -102,7 +101,7 @@ class ArtistDetailScreen(
         val headingPx = (ROW_H_PX - line) / 2 + line + (POPULAR_ROW_PX - line) / 2
         HeadingRow(
             "Popular Songs",
-            leadPx = if (grouped) ROW_LEAD_PX else LIST_LEAD_PX,
+            leadPx = if (grouped) 0 else LIST_LEAD_PX,
             tight = true,
             tightHeightPx = headingPx,
         ) {
@@ -594,14 +593,15 @@ private val RECORD_GROUPS = listOf(
 
 /**
  * A heading as a row of its own, a song row's height (lighter than the records
- * under it), the words at the list titles' type, white, 40px from the screen's
- * edge where the records under it start at 72. A tap opens what it heads.
+ * under it), the words at the list titles' type, white, at the list's own edge,
+ * on the stars' line and as Disc labels are, where the records under it start at
+ * 72px from the screen's. A tap opens what it heads.
  */
 @Composable
 private fun HeadingRow(
     text: String,
-    /** Where the words start: the headings' 40px, or the list's 72px line. */
-    leadPx: Int = ROW_LEAD_PX,
+    /** How far into the list the words start: its own edge, or its titles' 72px line. */
+    leadPx: Int = 0,
     /**
      * A one-line row's height with the words where they were, so the air below
      * is about half the air above: for a heading over one-line rows.

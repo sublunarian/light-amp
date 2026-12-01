@@ -7,6 +7,7 @@
 - Tap the artist on an album's page to open theirs.
 - Artist photos at the top of their pages, while artwork is on. Hold one to see it full screen.
 - Add to Playlist in an artist's menu.
+- Search results show the Indicator Icon, as the lists do.
 - Rate artists, on Navidrome and gonic.
 - Rename or delete a playlist from its page's menu, and edit one by holding it in the list.
 - Dots at the bottom of album pages and artists' lists show there's more below.
@@ -14,7 +15,7 @@
 ### Changed
 
 - Artist and album pages have +, Play and Shuffle icons. An album's menu is now its +.
-- The first release type on an artist's page sits closer to the icons above it.
+- Release types on an artist's page, and search's headings, start further left. The first release type sits closer to the icons above it.
 - Album pages have a larger cover, centred at the top of the screen.
 - Back returns to the page you came from, after you open an album or artist from a link, a menu or search.
 - The home page's icons match the tab icons' sizes.

@@ -41,6 +41,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import com.sublunar.amp.App
+import com.sublunar.amp.data.ArtistCredit
 import com.sublunar.amp.data.Album
 import com.sublunar.amp.ui.components.AppHeader
 import com.sublunar.amp.ui.components.AppIcons
@@ -53,7 +54,6 @@ import com.sublunar.amp.ui.components.ListScrollBar
 import com.sublunar.amp.ui.components.ROW_TITLE_LINE_PX
 import com.sublunar.amp.ui.components.ROW_TITLE_PX
 import com.sublunar.amp.ui.components.SCROLLBAR_LANE_PX
-import com.sublunar.amp.ui.components.ROW_LEAD_PX
 import com.sublunar.amp.ui.components.SectionLabel
 import com.sublunar.amp.ui.components.TrackRow
 import com.sublunar.amp.ui.components.appClickable
@@ -93,6 +93,10 @@ internal fun SimpleLightScreen<*>.SearchView() {
     LaunchedEffect(live, tracks, albums, artists) {
         results = withContext(Dispatchers.Default) { App.library.search(live) }
     }
+    // For the rows' marks, as the lists': what is liked comes with the results.
+    val downloadedArtists by App.library.downloadedArtistNames(ArtistCredit.ALBUM).collectAsState()
+    val downloadedAlbums by App.library.downloadedAlbumIds.collectAsState()
+    val downloadedTracks by App.library.downloadedTrackIds.collectAsState()
     val listState = rememberListAnchor("search")
     // Each new query's results from the top; the same query, come back to from a
     // page it opened, keeps its place.
@@ -152,13 +156,15 @@ internal fun SimpleLightScreen<*>.SearchView() {
                         item { EmptyState("No results") }
                     }
                     if (results.artists.isNotEmpty()) {
-                        item { SectionLabel("Artists", dim = false, startPx = ROW_LEAD_PX) }
+                        item { SectionLabel("Artists", dim = false, startPx = 0) }
                         items(results.artists, key = { "ar-${it.name}" }) { artist ->
                             // A list row like the albums and songs under it: a
                             // result is a thing in the library, not a menu entry.
                             ArtistRow(
                                 name = artist.name,
                                 imageId = artist.imageId,
+                                downloaded = artist.name in downloadedArtists,
+                                liked = artist.liked,
                                 modifier = Modifier.padding(end = lane),
                                 onClick = {
                                     // The results stay, for back to return to.
@@ -168,13 +174,15 @@ internal fun SimpleLightScreen<*>.SearchView() {
                         }
                     }
                     if (results.albums.isNotEmpty()) {
-                        item { SectionLabel("Albums", dim = false, startPx = ROW_LEAD_PX) }
+                        item { SectionLabel("Albums", dim = false, startPx = 0) }
                         items(results.albums, key = { "al-${it.id}" }) { album ->
                             TrackRow(
                                 title = album.title,
                                 subtitle = album.artist,
                                 coverArtId = album.coverArtId,
                                 fallback = AppIcons.Album,
+                                downloaded = album.id in downloadedAlbums,
+                                liked = album.liked,
                                 modifier = Modifier.padding(end = lane),
                                 onClick = {
                                     openAlbum(album.id, Parent.artist(album.artist))
@@ -187,12 +195,14 @@ internal fun SimpleLightScreen<*>.SearchView() {
                         }
                     }
                     if (results.tracks.isNotEmpty()) {
-                        item { SectionLabel("Songs", dim = false, startPx = ROW_LEAD_PX) }
+                        item { SectionLabel("Songs", dim = false, startPx = 0) }
                         items(results.tracks, key = { "tr-${it.id}" }) { track ->
                             TrackRow(
                                 title = track.title,
                                 subtitle = track.artist,
                                 coverArtId = track.coverArtId,
+                                downloaded = track.id in downloadedTracks,
+                                liked = track.liked,
                                 modifier = Modifier.padding(end = lane),
                                 onClick = {
                                     // A song found is a search finished: back out of

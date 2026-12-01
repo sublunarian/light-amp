@@ -328,7 +328,7 @@ const val ROW_ACTION_H_PX = 102
 /** List padding, so a row's own left edge lines up with Light's music list. */
 const val LIST_EDGE_PX = 21
 
-/** Where a list's headings start, the artist page's and search's: with [LIST_EDGE_PX], 40px from the screen's edge. */
+/** Where an album's covers start while its songs are being selected: with [LIST_EDGE_PX], 40px from the screen's edge. */
 const val ROW_LEAD_PX = 40 - LIST_EDGE_PX
 
 /** Where a library list row's content starts, 72px from the screen's edge: the download mark sits in the room it makes. */
