@@ -10,9 +10,12 @@ interface LinkedPage {
 /** A menu that can lead to a page: it closes on the way, as a menu is nowhere to come back to. */
 interface LinkingMenu
 
-internal fun albumPlace(albumId: String) = "album:$albumId"
+/** Under Downloaded a page is a place of its own: it shows less than the same page elsewhere. */
+internal fun albumPlace(albumId: String, downloaded: Boolean = false) = placeUnder("album", downloaded) + albumId
 
-internal fun artistPlace(name: String) = "artist:$name"
+internal fun artistPlace(name: String, downloaded: Boolean = false) = placeUnder("artist", downloaded) + name
+
+private fun placeUnder(kind: String, downloaded: Boolean) = if (downloaded) "downloaded-$kind:" else "$kind:"
 
 /**
  * The pages open over the root, the one showing last. The SDK keeps the real

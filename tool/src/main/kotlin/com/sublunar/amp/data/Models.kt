@@ -85,6 +85,9 @@ fun Track.albumArtistNames(): List<String> = creditNames(albumArtist.ifBlank { a
 /** The song's own artists, one name each: a compilation's real performers, a feature as its own name. */
 fun Track.songArtistNames(): List<String> = creditNames(artists.ifBlank { artist })
 
+/** Only the songs among [ids], in the order they were in; all of them where it is null. */
+fun List<Track>.among(ids: Set<String>?): List<Track> = if (ids == null) this else filter { it.id in ids }
+
 /** Which credit makes someone an artist: the record's, or the song's own. */
 enum class ArtistCredit {
     ALBUM,

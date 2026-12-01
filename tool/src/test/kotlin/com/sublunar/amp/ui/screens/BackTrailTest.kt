@@ -34,6 +34,14 @@ class BackTrailTest {
     }
 
     @Test
+    fun `a page under Downloaded is not the same place as the whole one`() {
+        show(Page(artistPlace("b", downloaded = true)), Page(albumPlace("x", downloaded = true)))
+        assertEquals(Step.BACK, trail.stepTo(artistPlace("b", downloaded = true)))
+        assertEquals(Step.OPEN, trail.stepTo(artistPlace("b")))
+        assertEquals(Step.OPEN, trail.stepTo(albumPlace("x")))
+    }
+
+    @Test
     fun `a menu that has closed is not behind anything`() {
         val album = Page("album:x")
         show(Page("artist:b"), album, Page())

@@ -45,6 +45,7 @@ import com.sublunar.amp.data.titleKey
 import com.sublunar.amp.data.LayoutMode
 import com.sublunar.amp.data.SyncState
 import com.sublunar.amp.data.TagFilter
+import com.sublunar.amp.data.among
 import com.sublunar.amp.data.shuffled
 import com.sublunar.amp.source.PhoneAccess
 import com.sublunar.amp.source.PhoneLibrary
@@ -245,6 +246,10 @@ fun tabFilterLine(tab: LibraryTab): String? {
     return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 }
 
+/** The header's title for a page under Downloaded, saying so as [tabFilterLine] does; null for any other. */
+internal fun downloadedTitle(title: String, downloaded: Boolean): (@Composable () -> Unit)? =
+    if (downloaded) ({ TitleCard(title, HomeCategory.DOWNLOADED.title) }) else null
+
 /** Whether the active source's music can be read: false only for a phone library not let in yet. */
 @Composable
 private fun rememberLocalAccess(): Boolean {
@@ -315,6 +320,7 @@ private fun SimpleLightScreen<*>.AlbumsTab(header: Boolean = true) {
     val sorted = view.items
     val rows = rememberLatest(sorted)
     val letters = view.letters
+    val downloaded = view.narrowing.downloaded
     val reversed by App.settings.albumSortReversed.state.collectAsState()
     val downloadedAlbums by App.library.downloadedAlbumIds.collectAsState()
     val notices = libraryNotices(sorted.isEmpty())
@@ -332,12 +338,12 @@ private fun SimpleLightScreen<*>.AlbumsTab(header: Boolean = true) {
             Box(modifier = Modifier.weight(1f)) {
                 AlbumGrid(
                     albums = sorted,
-                    onOpen = { openAlbum(it.id, Parent.Here) },
-                    onLongPress = { album -> go { AlbumActionsScreen(it, album.id) } },
+                    onOpen = { openAlbum(it.id, Parent.Here, downloaded) },
+                    onLongPress = { album -> go { AlbumActionsScreen(it, album.id, downloaded = downloaded) } },
                     state = gridState,
                 ) {
                     if (actionRows > 0) {
-                        item(span = { GridItemSpan(maxLineSpan) }) { RandomAlbumRow(rows, tall = false) }
+                        item(span = { GridItemSpan(maxLineSpan) }) { RandomAlbumRow(rows, downloaded, tall = false) }
                     }
                     notices.forEach { notice -> item(span = { GridItemSpan(maxLineSpan) }) { notice() } }
                 }
@@ -354,7 +360,7 @@ private fun SimpleLightScreen<*>.AlbumsTab(header: Boolean = true) {
                 reversed = reversed,
                 asksFolderCovers = header,
             ) {
-                if (actionRows > 0) item { RandomAlbumRow(rows, tall = true) }
+                if (actionRows > 0) item { RandomAlbumRow(rows, downloaded, tall = true) }
                 notices.forEach { notice -> item { notice() } }
                 items(sorted.size, key = { rows[it]?.id ?: it }) { i ->
                     val album = rows[i] ?: return@items
@@ -365,8 +371,8 @@ private fun SimpleLightScreen<*>.AlbumsTab(header: Boolean = true) {
                         fallback = AppIcons.Album,
                         downloaded = album.id in downloadedAlbums,
                         liked = album.liked,
-                        onClick = { openAlbum(album.id, Parent.Here) },
-                        onLongClick = { go { AlbumActionsScreen(it, album.id) } },
+                        onClick = { openAlbum(album.id, Parent.Here, downloaded) },
+                        onLongClick = { go { AlbumActionsScreen(it, album.id, downloaded = downloaded) } },
                         tall = true,
                     )
                 }
@@ -381,13 +387,14 @@ private fun SimpleLightScreen<*>.AlbumsTab(header: Boolean = true) {
  * search narrows what can come up.
  */
 @Composable
-private fun SimpleLightScreen<*>.RandomAlbumRow(albums: LatestList<Album>, tall: Boolean) {
+private fun SimpleLightScreen<*>.RandomAlbumRow(albums: LatestList<Album>, downloaded: Boolean, tall: Boolean) {
     ShuffleRow("Play Random Album", tallList = tall) {
         val album = albums.items.randomOrNull() ?: return@ShuffleRow
         App.scope.launch {
             // The database read off Main, the player call on it: the player's
             // looper is Main — see PlaybackController.
-            val queue = App.library.albumQueue(album.id)
+            val onPhone = if (downloaded) App.library.downloadedTrackIds.value else null
+            val queue = App.library.albumQueue(album.id).among(onPhone)
             if (queue.isEmpty()) return@launch
             withContext(Dispatchers.Main) {
                 App.playback.playQueue(queue, 0)
@@ -508,7 +515,7 @@ private fun SimpleLightScreen<*>.SongsTab(header: Boolean = true) {
                         }
                     },
                     onLongClick = {
-                        if (!selection.active) openTrackActions(track.id, selection)
+                        if (!selection.active) openTrackActions(track.id, selection, downloaded = view.narrowing.downloaded)
                     },
                 )
             }
@@ -523,6 +530,7 @@ private fun SimpleLightScreen<*>.ArtistsTab(header: Boolean = true) {
     val rows = rememberLatest(sorted)
     val letters = view.letters
     val reversed by App.settings.artistSortReversed.state.collectAsState()
+    val downloaded = view.narrowing.downloaded
     val credit = App.settings.artistSort.state.collectAsState().value.credit
     val downloadedArtists by App.library.downloadedArtistNames(credit).collectAsState()
     // One request for the server's own artist records, which is where their
@@ -548,8 +556,8 @@ private fun SimpleLightScreen<*>.ArtistsTab(header: Boolean = true) {
                     downloaded = artist.name in downloadedArtists,
                     liked = artist.liked,
                     imageId = artist.imageId,
-                    onClick = { openArtist(artist.name, Parent.Here, credit) },
-                    onLongClick = { go { ArtistActionsScreen(it, artist.name, credit) } },
+                    onClick = { openArtist(artist.name, Parent.Here, credit, downloaded) },
+                    onLongClick = { go { ArtistActionsScreen(it, artist.name, credit, downloaded) } },
                 )
             }
         }

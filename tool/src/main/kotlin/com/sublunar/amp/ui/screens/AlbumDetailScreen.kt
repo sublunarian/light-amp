@@ -29,6 +29,7 @@ import com.sublunar.amp.App
 import com.sublunar.amp.art.ArtworkNeed
 import com.sublunar.amp.data.Album
 import com.sublunar.amp.data.Track
+import com.sublunar.amp.data.among
 import com.sublunar.amp.data.primaryAlbumArtist
 import com.sublunar.amp.ui.LightType
 import com.sublunar.amp.ui.components.AppHeader
@@ -66,9 +67,11 @@ import com.thelightphone.sdk.SealedLightActivity
 class AlbumDetailScreen(
     sealed: SealedLightActivity,
     private val albumId: String,
+    /** Opened under Downloaded: its downloaded songs only — see [downloadedIdsIf]. */
+    private val downloaded: Boolean = false,
 ) : AmpScreen<Unit>(sealed), LinkedPage {
 
-    override val place = albumPlace(albumId)
+    override val place = albumPlace(albumId, downloaded)
 
     /** On the screen, which outlives its composition (the SDK disposes it under a pushed page). */
     private var refreshed = false
@@ -80,21 +83,23 @@ class AlbumDetailScreen(
         val current by App.playback.currentTrack.collectAsState()
         val artworkHidden by App.hideArtwork.collectAsState()
 
-        var tracks by remember(albumId) { mutableStateOf<List<Track>?>(null) }
+        var whole by remember(albumId) { mutableStateOf<List<Track>?>(null) }
+        val onPhone = downloadedIdsIf(downloaded)
+        val tracks = remember(whole, onPhone) { whole?.among(onPhone) }
         LaunchedEffect(albumId) {
-            tracks = App.library.getAlbumTracks(albumId)
+            whole = App.library.getAlbumTracks(albumId)
             // Once per visit, not on every return from a page opened over it.
             if (!refreshed) {
                 refreshed = true
-                App.library.refreshAlbumTracks(albumId)?.let { tracks = it }
+                App.library.refreshAlbumTracks(albumId)?.let { whole = it }
             }
         }
 
-        val selection = rememberSelection("album:$albumId")
+        val selection = rememberSelection(place)
         // A row above the tracks only where there is a card: an album opened
         // from a playlist or a radio track can be missing from the album list.
         val card = album?.takeIf { !selection.active }
-        val listState = rememberListAnchor("album:$albumId", headerCount = if (card != null) 1 else 0)
+        val listState = rememberListAnchor(place, headerCount = if (card != null) 1 else 0)
         // Loaded here for the page, the card and its actions: a record with no
         // cover has nothing behind the header, and its card is words alone.
         val cardArtPx = with(LocalDensity.current) { px(COVER_PX).roundToPx() }
@@ -114,6 +119,7 @@ class AlbumDetailScreen(
             }
         }
 
+        val albumTitle = album?.title ?: "Album"
         val selectionBar = @Composable {
             SelectionBar(selection) {
                 openSelectionActions(selection.pick(tracks.orEmpty()) { it.id }, selection)
@@ -130,7 +136,8 @@ class AlbumDetailScreen(
                         AppHeader(
                             onBack = { goBack() },
                             // The album's name alone: the artist is in the card below.
-                            title = album?.title ?: "Album",
+                            title = albumTitle.takeUnless { downloaded },
+                            titleContent = downloadedTitle(albumTitle, downloaded),
                             // The card's actions do for a menu. With no card, the album's
                             // own: the same as a long-press on its row.
                             rightAction = if (card != null) {
@@ -140,7 +147,7 @@ class AlbumDetailScreen(
                                     AppIcons.Sort,
                                     onLongClick = { go { SettingsScreen(it) } },
                                 ) {
-                                    go { AlbumActionsScreen(it, albumId, fromAlbumPage = true) }
+                                    go { AlbumActionsScreen(it, albumId, fromAlbumPage = true, downloaded = downloaded) }
                                 }
                             },
                             titleShown = headerTitleShown,
@@ -182,6 +189,7 @@ class AlbumDetailScreen(
                                     openArtist(
                                         list.firstOrNull()?.primaryAlbumArtist() ?: card.artist,
                                         Parent.tab(LibraryTab.ARTISTS),
+                                        downloaded = downloaded,
                                     )
                                 }
                                 Column {
@@ -239,7 +247,14 @@ class AlbumDetailScreen(
                                     }
                                 },
                                 onLongClick = {
-                                    if (!selection.active) openTrackActions(track.id, selection, onAlbumPage = albumId)
+                                    if (!selection.active) {
+                                        openTrackActions(
+                                            track.id,
+                                            selection,
+                                            onAlbumPage = albumId,
+                                            downloaded = downloaded,
+                                        )
+                                    }
                                 },
                             )
                         }
@@ -247,7 +262,7 @@ class AlbumDetailScreen(
                         if (list.isNotEmpty() && !selection.active) {
                             item {
                                 AppText(
-                                    albumTotals(album, list),
+                                    albumTotals(album, list, of = whole.orEmpty().size),
                                     pxSp(CARD_SUB_PX),
                                     lineHeight = pxSp(CARD_SUB_LINE_PX),
                                     // The SDK's grey, as the card's artist and year at the page's top.
@@ -412,11 +427,11 @@ class AlbumDetailScreen(
     }
 
     /** N songs · total running time, skipping a length that isn't known. */
-    private fun albumTotals(album: Album?, tracks: List<Track>): String {
+    private fun albumTotals(album: Album?, tracks: List<Track>, of: Int): String {
         val songs = if (tracks.isNotEmpty() || album == null) tracks.size else album.songCount
         val lengthMs = if (tracks.isNotEmpty() || album == null) tracks.sumOf { it.durationMs } else album.durationMs
         return listOfNotNull(
-            "$songs ${if (songs == 1) "song" else "songs"}",
+            if (songs < of) "$songs of $of songs" else "$songs ${if (songs == 1) "song" else "songs"}",
             formatRunTime(lengthMs).takeIf { lengthMs > 0 },
         ).joinToString(" · ")
     }

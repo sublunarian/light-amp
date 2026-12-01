@@ -50,6 +50,8 @@ class TrackActionsScreen(
     /** The album or artist page this was opened on: no row that would go to it. */
     private val onAlbumPage: String? = null,
     private val onArtistPage: String? = null,
+    /** Opened under Downloaded, where its links stay — see [downloadedIdsIf]. */
+    private val downloaded: Boolean = false,
 ) : AmpScreen<Unit>(sealed), LinkingMenu {
 
     // What the radio row is up to, said above the menu. Held on the screen, not in
@@ -80,7 +82,7 @@ class TrackActionsScreen(
                 ?: known?.takeIf { it.id == id }
         }
         val downloadedIds by App.library.downloadedTrackIds.collectAsState()
-        val downloaded = id in downloadedIds
+        val onPhone = id in downloadedIds
         val queue by App.playback.queue.collectAsState()
         val queueIndexOf = queue.indexOfFirst { it.id == id }
         val inQueue = queueIndexOf >= 0
@@ -189,7 +191,7 @@ class TrackActionsScreen(
                     }
                 }
                 if (!fromPlayer) AddToPlaylistRow(listOf(track.id)) { goBack() }
-                if (showDownload) DownloadRow(source, listOf(track), downloaded, "Add to Downloads")
+                if (showDownload) DownloadRow(source, listOf(track), onPhone, "Add to Downloads")
                 // Lyrics and the full cover are only offered by the player: they are
                 // things to look at while the track plays.
                 if (onToggleLyrics != null) {
@@ -211,12 +213,12 @@ class TrackActionsScreen(
                 val artist = track.primaryAlbumArtist()
                 if (track.albumId != null && track.albumId != onAlbumPage) {
                     TextRow(title = "Go to Album") {
-                        openAlbum(track.albumId, Parent.artist(artist))
+                        openAlbum(track.albumId, Parent.artist(artist), downloaded)
                     }
                 }
                 if (artist != onArtistPage) {
                     TextRow(title = "Go to Artist") {
-                        openArtist(artist, Parent.tab(LibraryTab.ARTISTS))
+                        openArtist(artist, Parent.tab(LibraryTab.ARTISTS), downloaded = downloaded)
                     }
                 }
                 TextRow(title = "Song Info") { go { SongInfoScreen(it, track) } }

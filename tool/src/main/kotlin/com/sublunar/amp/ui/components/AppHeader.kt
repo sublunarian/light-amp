@@ -190,7 +190,7 @@ fun AppHeader(
         ) {
             val room = constraints.maxWidth
             when {
-                titleContent != null -> titleContent()
+                titleContent != null -> Box(Modifier.alpha(titleAlpha)) { titleContent() }
                 title != null -> Box(Modifier.alpha(titleAlpha)) { HeaderTitle(title, fitTitle, room) }
                 else -> {}
             }

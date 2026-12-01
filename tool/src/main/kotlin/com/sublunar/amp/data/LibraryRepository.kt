@@ -734,12 +734,9 @@ class LibraryRepository(
         return if (similar.isEmpty()) emptyList() else listOf(seed) + similar
     }
 
-    /** An artist's albums as a discography: oldest release first, undated last. */
-    fun albumsForArtist(name: String, credit: ArtistCredit = ArtistCredit.ALBUM): List<Album> {
-        val albumIds = tracks.value
-            .filter { name in credit.names(it) }
-            .mapNotNull { it.albumId }
-            .toSet()
+    /** The albums [songs] are on, as a discography: oldest release first, undated last. */
+    fun albumsOf(songs: List<Track>): List<Album> {
+        val albumIds = songs.mapNotNullTo(HashSet()) { it.albumId }
         return albums.value.filter { it.id in albumIds }.sortedWith(RELEASE_ORDER)
     }
 

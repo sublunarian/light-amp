@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import com.sublunar.amp.App
 import com.sublunar.amp.data.LayoutMode
 import com.sublunar.amp.data.Track
+import com.sublunar.amp.data.among
 import com.sublunar.amp.ui.components.ActionList
 import com.sublunar.amp.ui.components.CenteredNote
 import com.sublunar.amp.ui.components.ListScreen
@@ -25,6 +26,8 @@ class AlbumActionsScreen(
     private val onArtistPage: String? = null,
     /** Opened from the album page's corner, where the tabs' layout offers Settings as a list's More page does. */
     private val fromAlbumPage: Boolean = false,
+    /** Opened under Downloaded: its downloaded songs only — see [downloadedIdsIf]. */
+    private val downloaded: Boolean = false,
 ) : AmpScreen<Unit>(sealed), LinkingMenu {
 
     @Composable
@@ -34,7 +37,7 @@ class AlbumActionsScreen(
         val album = remember(albums, albumId) { albums.firstOrNull { it.id == albumId } }
         var tracks by remember(albumId) { mutableStateOf<List<Track>?>(null) }
         LaunchedEffect(albumId) { tracks = App.library.getAlbumTracks(albumId) }
-        val list = tracks ?: emptyList()
+        val list = tracks.orEmpty().among(downloadedIdsIf(downloaded))
         val downloadedIds by App.library.downloadedTrackIds.collectAsState()
         val fullyDownloaded = list.isNotEmpty() && list.all { it.id in downloadedIds }
         val layout by App.settings.layoutMode.state.collectAsState()
@@ -72,7 +75,7 @@ class AlbumActionsScreen(
                 DownloadRow(source, list, fullyDownloaded, "Download Album")
                 if (album != null && album.artist.isNotBlank() && album.artist != onArtistPage) {
                     TextRow(title = "Go to Artist") {
-                        openArtist(album.artist, Parent.tab(LibraryTab.ARTISTS))
+                        openArtist(album.artist, Parent.tab(LibraryTab.ARTISTS), downloaded = downloaded)
                     }
                 }
             }

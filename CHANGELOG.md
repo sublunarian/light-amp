@@ -29,6 +29,7 @@
 
 ### Fixed
 
+- Albums and artists opened from Downloaded show and play only what's downloaded.
 - The scroll bar stopped short of the bottom on short albums.
 - In album grids, the scroll bar moves smoothly instead of a row at a time.
 - Sync Now could miss new music when the server was slow to answer during its scan.

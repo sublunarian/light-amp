@@ -270,6 +270,7 @@ fun SimpleLightScreen<*>.openTrackActions(
     selection: SelectionState?,
     onAlbumPage: String? = null,
     onArtistPage: String? = null,
+    downloaded: Boolean = false,
 ) {
     go {
         TrackActionsScreen(
@@ -278,9 +279,19 @@ fun SimpleLightScreen<*>.openTrackActions(
             onSelect = selection?.let { s -> { s.begin(trackId) } },
             onAlbumPage = onAlbumPage,
             onArtistPage = onArtistPage,
+            downloaded = downloaded,
         )
     }
 }
+
+/**
+ * The songs a page opened from a Downloaded list keeps to, as downloads come
+ * and go: what it shows, plays and queues, as offline. Null for any other page,
+ * which has them all. Whatever such a page opens is passed [downloaded] on.
+ */
+@Composable
+internal fun downloadedIdsIf(downloaded: Boolean): Set<String>? =
+    if (downloaded) App.library.downloadedTrackIds.collectAsState().value else null
 
 /**
  * Where the page being opened belongs.
@@ -359,11 +370,11 @@ fun SimpleLightScreen<*>.backToRoot() {
 private const val MAX_UNWIND = 64
 
 /** Put [parent] on the stack, so that whatever is pushed next sits on top of it. */
-private fun SimpleLightScreen<*>.layDown(parent: Parent) {
+private fun SimpleLightScreen<*>.layDown(parent: Parent, downloaded: Boolean) {
     if (parent !is Parent.Walk) return
     backToRoot()
     LibraryNav.selectTab(parent.tab)
-    parent.artist?.let { artist -> go { ArtistDetailScreen(it, artist) } }
+    parent.artist?.let { artist -> go { ArtistDetailScreen(it, artist, downloaded = downloaded) } }
 }
 
 /**
@@ -372,10 +383,10 @@ private fun SimpleLightScreen<*>.layDown(parent: Parent) {
  * right behind goes back to it — see [Trail.stepTo] — unless the trail is so
  * long that it starts again from the root, where [parent] says.
  */
-private fun SimpleLightScreen<*>.openPlace(place: String, parent: Parent, open: () -> Unit) {
+private fun SimpleLightScreen<*>.openPlace(place: String, parent: Parent, downloaded: Boolean, open: () -> Unit) {
     val overThisPage = parent is Parent.Walk && BackTrail.size < MAX_TRAIL
     if (!overThisPage) {
-        layDown(parent)
+        layDown(parent, downloaded)
         open()
         return
     }
@@ -389,10 +400,21 @@ private fun SimpleLightScreen<*>.openPlace(place: String, parent: Parent, open: 
     LibraryNav.record(LastSection.LIBRARY)
 }
 
-fun SimpleLightScreen<*>.openAlbum(albumId: String, parent: Parent) =
-    openPlace(albumPlace(albumId), parent) { go { AlbumDetailScreen(it, albumId) } }
+/** [downloaded]: from a Downloaded list, or a page under one — see [downloadedIdsIf]. */
+fun SimpleLightScreen<*>.openAlbum(albumId: String, parent: Parent, downloaded: Boolean = false) =
+    openPlace(albumPlace(albumId, downloaded), parent, downloaded) {
+        go { AlbumDetailScreen(it, albumId, downloaded) }
+    }
 
-fun SimpleLightScreen<*>.openArtist(name: String, parent: Parent, credit: ArtistCredit = ArtistCredit.ALBUM) {
+/** [downloaded] as for [openAlbum]. */
+fun SimpleLightScreen<*>.openArtist(
+    name: String,
+    parent: Parent,
+    credit: ArtistCredit = ArtistCredit.ALBUM,
+    downloaded: Boolean = false,
+) {
     if (name.isBlank()) return
-    openPlace(artistPlace(name), parent) { go { ArtistDetailScreen(it, name, credit) } }
+    openPlace(artistPlace(name, downloaded), parent, downloaded) {
+        go { ArtistDetailScreen(it, name, credit, downloaded) }
+    }
 }

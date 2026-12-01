@@ -27,6 +27,7 @@ import com.sublunar.amp.data.Album
 import com.sublunar.amp.data.ArtistAlbumOrder
 import com.sublunar.amp.data.ReleaseType
 import com.sublunar.amp.data.Track
+import com.sublunar.amp.data.among
 import com.sublunar.amp.data.nameKey
 import com.sublunar.amp.data.shuffled
 import com.sublunar.amp.ui.components.ActionList
@@ -77,9 +78,11 @@ class ArtistDetailScreen(
     private val name: String,
     /** SONG from the Artists list's Artist order: the records their songs are on. */
     private val credit: ArtistCredit = ArtistCredit.ALBUM,
+    /** Opened under Downloaded: their downloaded songs and the records those are on — see [downloadedIdsIf]. */
+    private val downloaded: Boolean = false,
 ) : AmpScreen<Unit>(sealed), LinkedPage {
 
-    override val place = artistPlace(name)
+    override val place = artistPlace(name, downloaded)
 
     /**
      * Popular, a heading that opens them all; under it its first
@@ -103,7 +106,7 @@ class ArtistDetailScreen(
             tight = true,
             tightHeightPx = headingPx,
         ) {
-            go { ArtistPopularScreen(it, name) }
+            go { ArtistPopularScreen(it, name, downloaded) }
         }
         popular.take(POPULAR_PREVIEW).forEachIndexed { index, track ->
             TrackRow(
@@ -116,7 +119,7 @@ class ArtistDetailScreen(
                 downloaded = false,
                 artworkHidden = true,
                 onClick = { playFromRow(popular, index) },
-                onLongClick = { openTrackActions(track.id, null, onArtistPage = name) },
+                onLongClick = { openTrackActions(track.id, null, onArtistPage = name, downloaded = downloaded) },
                 number = index + 1,
                 numberOnLine = true,
                 oneLinePx = POPULAR_ROW_PX,
@@ -131,26 +134,26 @@ class ArtistDetailScreen(
      * Popular is at the page's end — see [PopularPreview].
      */
     @Composable
-    private fun PlayShortcuts(records: List<Album>, headed: Boolean, sparePx: Int) {
+    private fun PlayShortcuts(songs: List<Track>, records: List<Album>, headed: Boolean, sparePx: Int) {
         // One block, the gap under it included: a grid cell lays its parts over
         // each other, where a list's item stacks them.
         val liked = name in App.library.likedArtistNames.collectAsState().value
         Column {
             GlyphPlayRow(
                 liked = liked,
-                onAdd = { go { ArtistAddScreen(it, name, songsInOrderOf(records), credit) } },
-                onPlay = { playAll(songsInOrderOf(records)) },
-                onShuffle = { playAll(shuffled(songsInOrderOf(records))) },
+                onAdd = { go { ArtistAddScreen(it, name, inOrderOf(records, songs), credit, downloaded) } },
+                onPlay = { playAll(inOrderOf(records, songs)) },
+                onShuffle = { playAll(shuffled(inOrderOf(records, songs))) },
                 heightPx = GLYPH_PLAY_ROW_PX + sparePx,
             )
             if (!headed) Spacer(Modifier.height(px(PLAY_ROW_GAP_PX)))
         }
     }
 
-    /** Their songs record by record, as the page lists [records], each in disc and track order. */
-    private fun songsInOrderOf(records: List<Album>): List<Track> {
+    /** Their [songs] record by record, as the page lists [records], each in disc and track order. */
+    private fun inOrderOf(records: List<Album>, songs: List<Track>): List<Track> {
         val place = records.withIndex().associate { it.value.id to it.index }
-        return App.library.tracksForArtist(name, credit).sortedWith(
+        return songs.sortedWith(
             compareBy({ place[it.albumId] ?: records.size }, { it.discNumber ?: 0 }, { it.trackNumber ?: 0 }),
         )
     }
@@ -184,7 +187,11 @@ class ArtistDetailScreen(
     override fun Content() {
         val tracks by App.library.tracks.collectAsState()
         val albums by App.library.albums.collectAsState()
-        val artistAlbums = remember(tracks, albums, name) { App.library.albumsForArtist(name, credit) }
+        // Apart from the narrowing, so a finished download isn't a pass over the library.
+        val theirs = remember(tracks, name) { App.library.tracksForArtist(name, credit) }
+        val onPhone = downloadedIdsIf(downloaded)
+        val songs = remember(theirs, onPhone) { theirs.among(onPhone) }
+        val artistAlbums = remember(songs, albums) { App.library.albumsOf(songs) }
         val downloadedAlbums by App.library.downloadedAlbumIds.collectAsState()
 
         // Empty where the server has none (Navidrome needs Last.fm set up).
@@ -195,7 +202,7 @@ class ArtistDetailScreen(
         LaunchedEffect(name, offered, showPopular) {
             if (offered && showPopular) topSongs = App.library.topSongsForArtist(name)
         }
-        val popular = if (showPopular) topSongs else emptyList()
+        val popular = if (showPopular) topSongs.among(onPhone) else emptyList()
 
         val grid = App.artistAlbumGrid.collectAsState().value
         val order by App.settings.artistAlbumOrder.state.collectAsState()
@@ -213,8 +220,8 @@ class ArtistDetailScreen(
         val shown = remember(groups, ordered) { groups?.flatMap { it.albums } ?: ordered }
         // The name at the page's top, the header taking it once it has scrolled
         // up under it, as an album's page does with its card.
-        val gridState = rememberGridAnchor("artist-albums:$name/grid")
-        val listState = rememberListAnchor("artist-albums:$name", headerCount = 0)
+        val gridState = rememberGridAnchor("$place/grid")
+        val listState = rememberListAnchor(place, headerCount = 0)
         var nameBottomPx by remember(name) { mutableStateOf(Int.MAX_VALUE) }
         val photo = rememberPhoto()
         val bleeds = photo != null
@@ -239,7 +246,8 @@ class ArtistDetailScreen(
                 header = {
                     AppHeader(
                         onBack = { goBack() },
-                        title = name,
+                        title = name.takeUnless { downloaded },
+                        titleContent = downloadedTitle(name, downloaded),
                         titleShown = nameScrolledAway,
                         rightAction = libraryCornerAction(LibraryPage.ARTIST, name),
                     )
@@ -254,7 +262,7 @@ class ArtistDetailScreen(
                             at += group.albums.size
                             start to @Composable {
                                 HeadingRow(group.heading.orEmpty(), first = start == 0) {
-                                    go { GroupPlayScreen(it, name, group.heading.orEmpty(), group.albums) }
+                                    go { GroupPlayScreen(it, name, group.heading.orEmpty(), group.albums, downloaded) }
                                 }
                             }
                         }
@@ -262,8 +270,8 @@ class ArtistDetailScreen(
                     AlbumGrid(
                         albums = shown,
                         headings = headings,
-                        onOpen = { album -> openAlbum(album.id, Parent.Here) },
-                        onLongPress = { album -> go { AlbumActionsScreen(it, album.id, onArtistPage = name) } },
+                        onOpen = { album -> openAlbum(album.id, Parent.Here, downloaded) },
+                        onLongPress = { album -> go { AlbumActionsScreen(it, album.id, onArtistPage = name, downloaded = downloaded) } },
                         // One anchor per artist. The ways into the songs come after the
                         // records, spanning the row.
                         state = gridState,
@@ -282,7 +290,7 @@ class ArtistDetailScreen(
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             Column {
                                 ArtistNameCard(name, photo, inList = false) { nameBottomPx = it }
-                                PlayShortcuts(shown, headed = !groups.isNullOrEmpty(), sparePx)
+                                PlayShortcuts(songs, shown, headed = !groups.isNullOrEmpty(), sparePx)
                             }
                         }
                     }
@@ -293,13 +301,13 @@ class ArtistDetailScreen(
                     item(key = "name") { ArtistNameCard(name, photo, inList = true) { nameBottomPx = it } }
                     // A discography, the ways into the songs around it: liking is on
                     // the artist's long-press.
-                    item(key = "song-shortcuts") { PlayShortcuts(shown, headed = !groups.isNullOrEmpty(), sparePx) }
+                    item(key = "song-shortcuts") { PlayShortcuts(songs, shown, headed = !groups.isNullOrEmpty(), sparePx) }
                     val sections = groups ?: listOf(RecordGroup(null, ordered))
                     sections.forEachIndexed { index, group ->
                         if (group.heading != null) {
                             item(key = "group-${group.heading}") {
                                 HeadingRow(group.heading, first = index == 0) {
-                                    go { GroupPlayScreen(it, name, group.heading, group.albums) }
+                                    go { GroupPlayScreen(it, name, group.heading, group.albums, downloaded) }
                                 }
                             }
                         }
@@ -314,8 +322,8 @@ class ArtistDetailScreen(
                                 fallback = AppIcons.Album,
                                 downloaded = album.id in downloadedAlbums,
                                 liked = album.liked,
-                                onClick = { openAlbum(album.id, Parent.Here) },
-                                onLongClick = { go { AlbumActionsScreen(it, album.id, onArtistPage = name) } },
+                                onClick = { openAlbum(album.id, Parent.Here, downloaded) },
+                                onLongClick = { go { AlbumActionsScreen(it, album.id, onArtistPage = name, downloaded = downloaded) } },
                                 tall = true,
                             )
                         }
@@ -397,6 +405,8 @@ class ArtistActionsScreen(
     sealed: SealedLightActivity,
     private val name: String,
     private val credit: ArtistCredit = ArtistCredit.ALBUM,
+    /** Opened under Downloaded: their downloaded songs only — see [downloadedIdsIf]. */
+    private val downloaded: Boolean = false,
 ) : AmpScreen<Unit>(sealed) {
 
     @Composable
@@ -404,9 +414,10 @@ class ArtistActionsScreen(
         val liked = name in App.library.likedArtistNames.collectAsState().value
         val source by App.source.collectAsState()
         val tracks by App.library.tracks.collectAsState()
-        val artistTracks = remember(tracks, name) { App.library.tracksForArtist(name, credit) }
+        val theirs = remember(tracks, name) { App.library.tracksForArtist(name, credit) }
+        val artistTracks = theirs.among(downloadedIdsIf(downloaded))
         val downloadedArtists by App.library.downloadedArtistNames(credit).collectAsState()
-        val fullyDownloaded = artistTracks.isNotEmpty() && name in downloadedArtists
+        val allOnPhone = downloaded || name in downloadedArtists
 
         ListScreen(onBack = { goBack() }, title = name, headingRows = true) {
             ActionList {
@@ -420,7 +431,7 @@ class ArtistActionsScreen(
                 PlayRows(artistTracks, queueName = name)
                 QueueRows(artistTracks)
                 if (artistTracks.isNotEmpty()) AddToPlaylistRow(artistTracks.map { it.id }) { goBack() }
-                DownloadRow(source, artistTracks, fullyDownloaded, "Download All Albums")
+                DownloadRow(source, artistTracks, allOnPhone, "Download All Albums")
             }
         }
     }
@@ -437,6 +448,8 @@ class ArtistAddScreen(
     /** Everything of theirs, in the page's order. */
     private val songs: List<Track>,
     private val credit: ArtistCredit,
+    /** Opened under Downloaded, where every one of [songs] is on the phone. */
+    private val downloaded: Boolean,
 ) : AmpScreen<Unit>(sealed) {
 
     @Composable
@@ -456,7 +469,7 @@ class ArtistAddScreen(
                 if (source.supportsArtistRatings) ArtistRatingRow(name)
                 if (songs.isNotEmpty()) QueueRows(songs)
                 if (songs.isNotEmpty()) AddToPlaylistRow(songs.map { it.id }) { goBack() }
-                DownloadRow(source, songs, name in downloadedArtists, "Download All Albums")
+                DownloadRow(source, songs, downloaded || name in downloadedArtists, "Download All Albums")
             }
         }
     }
@@ -469,18 +482,20 @@ class ArtistAddScreen(
 class ArtistPopularScreen(
     sealed: SealedLightActivity,
     private val name: String,
+    /** Opened under Downloaded: only those on the phone — see [downloadedIdsIf]. */
+    private val downloaded: Boolean,
 ) : AmpScreen<Unit>(sealed) {
 
     @Composable
     override fun Content() {
-        val songs = rememberPopular()
+        val songs = rememberPopular()?.among(downloadedIdsIf(downloaded))
         val downloadedIds by App.library.downloadedTrackIds.collectAsState()
         // Likes changed since the songs were read: see LibraryRepository.songLikes.
         val songLikes by App.library.songLikes.collectAsState()
         // The menu holds only what this hides, so trimmed there is none to open.
         val hasMenu = !moreMenuTrimmed()
         // Anchor and selection owner both.
-        val owner = "artist-top:$name"
+        val owner = "${artistPlace(name, downloaded)}/top"
         val selection = rememberSelection(owner)
 
         val selectionBar = @Composable {
@@ -496,7 +511,8 @@ class ArtistPopularScreen(
                 // led here already said which songs these are.
                 AppHeader(
                     onBack = { goBack() },
-                    title = name,
+                    title = name.takeUnless { downloaded },
+                    titleContent = downloadedTitle(name, downloaded),
                     rightAction = if (hasMenu) libraryCornerAction(LibraryPage.ARTIST_POPULAR, name) else null,
                     fitTitle = true,
                 )
@@ -534,7 +550,14 @@ class ArtistPopularScreen(
                                 }
                             },
                             onLongClick = {
-                                if (!selection.active) openTrackActions(track.id, selection, onArtistPage = name)
+                                if (!selection.active) {
+                                    openTrackActions(
+                                        track.id,
+                                        selection,
+                                        onArtistPage = name,
+                                        downloaded = downloaded,
+                                    )
+                                }
                             },
                         )
                     }
@@ -637,14 +660,18 @@ class GroupPlayScreen(
     private val artist: String,
     private val heading: String,
     private val albums: List<Album>,
+    /** Opened under Downloaded: its downloaded songs only — see [downloadedIdsIf]. */
+    private val downloaded: Boolean,
 ) : AmpScreen<Unit>(sealed) {
     @Composable
     override fun Content() {
         val tracks by App.library.tracks.collectAsState()
-        val songs = remember(tracks, albums) {
+        val onPhone = downloadedIdsIf(downloaded)
+        val songs = remember(tracks, albums, onPhone) {
             val place = albums.withIndex().associate { it.value.id to it.index }
             tracks
                 .filter { it.albumId in place }
+                .among(onPhone)
                 .sortedWith(compareBy({ place[it.albumId] }, { it.discNumber ?: 0 }, { it.trackNumber ?: 0 }))
         }
         ListScreen(onBack = { goBack() }, title = heading, subtitle = artist, headingRows = true) {
