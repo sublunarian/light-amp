@@ -185,6 +185,12 @@ class PlaybackController(
 
     private val _active = MutableStateFlow<ActiveOutput?>(null)
 
+    /** Whether a tap on play/pause would pause now, so the button can show it: see [tapWouldPause]. */
+    val tapPauses: StateFlow<Boolean> =
+        combine(_active, _waitingFor, _isPlaying, _buffering) { active, waiting, playing, buffering ->
+            tapWouldPause(casting = active != null, parked = waiting != null, playing, buffering)
+        }.stateIn(scope, SharingStarted.Eagerly, false)
+
     /** The output that has the sound, or null while it comes out of this phone. */
     val active: StateFlow<ActiveOutput?> = _active
 
@@ -1203,16 +1209,8 @@ class PlaybackController(
 
     fun togglePlayPause() {
         forgetPausedSpeaker()
-        val playing = when {
-            remote != null -> _isPlaying.value
-            player == null -> return
-            // Parked: a play on the player as it stands is silence — see [play].
-            parked -> false
-            // "Playing" includes a start that hasn't sounded yet: a press while a
-            // stream buffers means stop trying, not try again.
-            else -> _isPlaying.value || _buffering.value
-        }
-        if (playing) pause() else play()
+        if (!isCasting && player == null) return
+        if (tapWouldPause(isCasting, parked, _isPlaying.value, _buffering.value)) pause() else play()
     }
 
     private fun play() {

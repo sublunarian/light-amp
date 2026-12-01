@@ -181,3 +181,15 @@ internal fun connectLanding(
     playerRow == pickedIndex -> 0L
     else -> playerPositionMs
 }
+
+/**
+ * Whether a tap on play/pause pauses. "Playing" includes a start on the phone
+ * that hasn't sounded yet: a press while a stream buffers means stop trying,
+ * not try again. [parked], a play on the player as it stands is silence, so a
+ * press always tries again.
+ */
+internal fun tapWouldPause(casting: Boolean, parked: Boolean, playing: Boolean, buffering: Boolean): Boolean = when {
+    casting -> playing
+    parked -> false
+    else -> playing || buffering
+}

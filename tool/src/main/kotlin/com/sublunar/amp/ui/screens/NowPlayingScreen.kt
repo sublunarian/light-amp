@@ -500,7 +500,7 @@ class NowPlayingScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
     /** Rewind, play/pause, forward: full white, the only undimmed controls. */
     @Composable
     private fun BoxScope.TransportRow() {
-        val isPlaying by App.playback.isPlaying.collectAsState()
+        val tapPauses by App.playback.tapPauses.collectAsState()
         Band(TRANSPORT_UP_PX, TRANSPORT_ROW_PX) {
             Slot(SlotAt.FromStart(SIDE_X_PX)) {
                 ScrubButton(AppIcons.FastRewind, direction = -1, boxPx = SEEK_BOX_PX) {
@@ -509,11 +509,11 @@ class NowPlayingScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
             }
             Slot(SlotAt.Centre, onClick = { App.playback.togglePlayPause() }) {
                 AppIcon(
-                    if (isPlaying) AppIcons.Pause else AppIcons.PlayArrow,
+                    if (tapPauses) AppIcons.Pause else AppIcons.PlayArrow,
                     size = px(PLAY_BOX_PX),
                     // Light's play is centred on its outline; Material's sits right
                     // of centre so the triangle looks centred. The same nudge here.
-                    modifier = if (isPlaying) Modifier else Modifier.offset(x = px(PLAY_NUDGE_PX)),
+                    modifier = if (tapPauses) Modifier else Modifier.offset(x = px(PLAY_NUDGE_PX)),
                 )
             }
             Slot(SlotAt.FromEnd(SIDE_X_PX)) {
