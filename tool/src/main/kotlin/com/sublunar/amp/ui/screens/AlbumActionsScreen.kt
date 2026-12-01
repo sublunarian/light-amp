@@ -17,7 +17,7 @@ import com.sublunar.amp.ui.components.TextRow
 import com.thelightphone.sdk.SealedLightActivity
 import kotlinx.coroutines.launch
 
-/** An album's actions, from a long-press or its page's menu: play, queue or add it whole, like, rate, download, go to the artist. */
+/** An album's actions, from a long-press or its page's menu: like it, play, queue or add it whole, rate, download, go to the artist. */
 class AlbumActionsScreen(
     sealed: SealedLightActivity,
     private val albumId: String,
@@ -25,7 +25,7 @@ class AlbumActionsScreen(
     private val onArtistPage: String? = null,
     /** Opened from the album page's corner, where the tabs' layout offers Settings as a list's More page does. */
     private val fromAlbumPage: Boolean = false,
-) : AmpScreen<Unit>(sealed) {
+) : AmpScreen<Unit>(sealed), LinkingMenu {
 
     @Composable
     override fun Content() {
@@ -56,10 +56,6 @@ class AlbumActionsScreen(
                 return@ListScreen
             }
             ActionList {
-                // The album's own page plays from its first track already.
-                PlayRows(list, play = !fromAlbumPage)
-                QueueRows(list)
-                if (list.isNotEmpty()) AddToPlaylistRow(list.map { it.id }) { goBack() }
                 if (album != null && source.supportsLikes) {
                     TextRow(title = if (album.liked) "Unlike Album" else "Like Album") {
                         App.scope.launch { App.library.setAlbumLiked(album, !album.liked) }
@@ -69,12 +65,53 @@ class AlbumActionsScreen(
                 if (album != null && source.supportsRatings) {
                     RatingRow(album.id, album.title, album.rating, isAlbum = true)
                 }
+                // The album's own page plays from its first track already.
+                PlayRows(list, play = !fromAlbumPage)
+                QueueRows(list)
+                if (list.isNotEmpty()) AddToPlaylistRow(list.map { it.id }) { goBack() }
                 DownloadRow(source, list, fullyDownloaded, "Download Album")
                 if (album != null && album.artist.isNotBlank() && album.artist != onArtistPage) {
                     TextRow(title = "Go to Artist") {
                         openArtist(album.artist, Parent.tab(LibraryTab.ARTISTS))
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * The album page's "+" sheet, in place of its corner menu: like or rate
+ * it, or put its [songs] in the queue, a playlist or on the phone.
+ */
+class AlbumAddScreen(
+    sealed: SealedLightActivity,
+    private val albumId: String,
+    private val songs: List<Track>,
+) : AmpScreen<Unit>(sealed) {
+
+    @Composable
+    override fun Content() {
+        val source by App.source.collectAsState()
+        val albums by App.library.albums.collectAsState()
+        val album = remember(albums, albumId) { albums.firstOrNull { it.id == albumId } }
+        val downloadedIds by App.library.downloadedTrackIds.collectAsState()
+        val downloaded = songs.all { it.id in downloadedIds }
+
+        ListScreen(onBack = { goBack() }, title = album?.title ?: "Album", headingRows = true) {
+            ActionList {
+                if (album != null && source.supportsLikes) {
+                    TextRow(title = if (album.liked) "Unlike Album" else "Like Album") {
+                        App.scope.launch { App.library.setAlbumLiked(album, !album.liked) }
+                        goBack()
+                    }
+                }
+                if (album != null && source.supportsRatings) {
+                    RatingRow(album.id, album.title, album.rating, isAlbum = true)
+                }
+                QueueRows(songs)
+                AddToPlaylistRow(songs.map { it.id }) { goBack() }
+                DownloadRow(source, songs, downloaded, "Download Album")
             }
         }
     }

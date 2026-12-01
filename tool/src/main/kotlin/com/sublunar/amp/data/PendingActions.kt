@@ -21,7 +21,7 @@ data class PendingAction(
     val kind: Kind,
     /** Song id, album id, or artist *name* — artists are keyed by name here. */
     val id: String,
-    /** Stars for [Kind.RATE_SONG] and [Kind.RATE_ALBUM]; unused otherwise. */
+    /** Stars for the RATE kinds; unused otherwise. */
     val value: Int = 0,
     // Always written: left out, it would read back as the time it was read.
     @EncodeDefault val atMs: Long = System.currentTimeMillis(),
@@ -44,6 +44,7 @@ data class PendingAction(
         UNSTAR_ARTIST,
         RATE_SONG,
         RATE_ALBUM,
+        RATE_ARTIST,
     }
 }
 
@@ -99,6 +100,13 @@ class PendingActions(private val settings: AppSettings) {
             if (left.size == queue.size) return@withLock
             settings.setPendingActions(encode(left))
         }
+    }
+
+    /** The artists whose rating still waits for [sourceId]'s server, by name. */
+    suspend fun artistsRated(sourceId: String): Set<String> = lock.withLock {
+        decode(settings.pendingActions()).mapNotNull { it.action }
+            .filter { it.kind == PendingAction.Kind.RATE_ARTIST && (it.sourceId == null || it.sourceId == sourceId) }
+            .mapTo(HashSet()) { it.id }
     }
 
     /**
@@ -177,6 +185,8 @@ class PendingActions(private val settings: AppSettings) {
                 client.setLiked(target, id, liked)
             }
             action.kind == PendingAction.Kind.SCROBBLE -> client.scrobble(action.id, action.atMs)
+            action.kind == PendingAction.Kind.RATE_ARTIST ->
+                client.setRating(artistId(action.id) ?: throw RefusedWrite(NO_SUCH_ARTIST), action.value)
             else -> client.setRating(action.id, action.value)
         }
     }
@@ -284,7 +294,9 @@ internal fun PendingAction.Kind.like(): Pair<LikeTarget, Boolean>? = when (this)
     PendingAction.Kind.UNSTAR_ALBUM -> LikeTarget.ALBUM to false
     PendingAction.Kind.STAR_ARTIST -> LikeTarget.ARTIST to true
     PendingAction.Kind.UNSTAR_ARTIST -> LikeTarget.ARTIST to false
-    PendingAction.Kind.SCROBBLE, PendingAction.Kind.RATE_SONG, PendingAction.Kind.RATE_ALBUM -> null
+    PendingAction.Kind.SCROBBLE,
+    PendingAction.Kind.RATE_SONG, PendingAction.Kind.RATE_ALBUM, PendingAction.Kind.RATE_ARTIST,
+    -> null
 }
 
 /** Which actions describe the same piece of state, whichever way they set it. */
@@ -294,5 +306,6 @@ internal fun PendingAction.Kind.group(): String = when (this) {
     PendingAction.Kind.STAR_ARTIST, PendingAction.Kind.UNSTAR_ARTIST -> "like-artist"
     PendingAction.Kind.RATE_SONG -> "rate-song"
     PendingAction.Kind.RATE_ALBUM -> "rate-album"
+    PendingAction.Kind.RATE_ARTIST -> "rate-artist"
     PendingAction.Kind.SCROBBLE -> "scrobble"
 }

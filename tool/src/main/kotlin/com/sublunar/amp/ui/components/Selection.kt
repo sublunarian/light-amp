@@ -59,24 +59,14 @@ object Selections {
 fun rememberSelection(owner: String): SelectionState = remember(owner) { Selections.of(owner) }
 
 /**
- * The header a list wears while selecting: the count replaces the title, X leaves
- * the mode, and "+" takes the right corner. [onDelete], where the list can be
- * deleted from, takes the inner slot the tabs give search: destructive, so it is
- * its own button rather than a line in the "+" sheet.
+ * The header a list wears while selecting: the count replaces the title and X
+ * leaves the mode. What to do with the songs is in the bar at the page's foot.
  */
 @Composable
-fun SelectionHeader(
-    selection: SelectionState,
-    onDelete: (() -> Unit)? = null,
-    onConfirm: () -> Unit,
-) {
+fun SelectionHeader(selection: SelectionState) {
     AppHeader(
         leftAction = HeaderAction(AppIcons.Close) { selection.clear() },
         title = selectionTitle(selection.count),
-        innerAction = onDelete?.let { delete ->
-            HeaderAction(AppIcons.DeleteOutline, iconPx = INNER_GLYPH_PX) { if (selection.count > 0) delete() }
-        },
-        rightAction = HeaderAction(AppIcons.Add) { if (selection.count > 0) onConfirm() },
     )
 }
 

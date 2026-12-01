@@ -14,9 +14,8 @@ import com.sublunar.amp.ui.components.CenteredNote
 import com.sublunar.amp.ui.components.ListScreen
 import com.sublunar.amp.ui.components.TextRow
 import com.thelightphone.sdk.SealedLightActivity
-import kotlinx.coroutines.launch
 
-/** Long-press actions for a playlist row: play, download, rename, delete. */
+/** Long-press actions for a playlist row: play, queue, download, edit, rename, delete. */
 class PlaylistActionsScreen(
     sealed: SealedLightActivity,
     private val playlistId: String,
@@ -27,22 +26,20 @@ class PlaylistActionsScreen(
     override fun Content() {
         val source by App.source.collectAsState()
         var tracks by remember(playlistId) { mutableStateOf<List<Track>?>(null) }
-        var confirmDelete by remember { mutableStateOf(false) }
         LaunchedEffect(playlistId) {
             tracks = App.playlists.playlistTracks(playlistId)
         }
         val list = tracks ?: emptyList()
         val downloadedIds by App.library.downloadedTrackIds.collectAsState()
         val fullyDownloaded = list.isNotEmpty() && list.all { it.id in downloadedIds }
-        // A Plex smart playlist is offered neither Delete (it would really delete
-        // it) nor Rename (see Playlist.readOnly).
-        val readOnly = App.playlists.allPlaylists.collectAsState().value
-            .firstOrNull { it.id == playlistId }?.readOnly == true
-        val kind = if (readOnly) "Smart playlist" else "Playlist"
+        val playlist = App.playlists.allPlaylists.collectAsState().value.firstOrNull { it.id == playlistId }
+        // Its name now: it can be renamed from here.
+        val name = playlist?.name ?: playlistName
+        val kind = if (playlist?.readOnly == true) "Smart playlist" else "Playlist"
 
         ListScreen(
             onBack = { goBack() },
-            title = playlistName,
+            title = name,
             subtitle = kind,
             headingRows = true,
         ) {
@@ -57,25 +54,12 @@ class PlaylistActionsScreen(
                 PlayRows(list, onPlay = { notePlaylistPlayed(playlistId) })
                 QueueRows(list)
                 DownloadRow(source, list, fullyDownloaded, "Download Playlist")
-                if (!readOnly) {
-                    TextRow(title = "Rename") { rename() }
-                    TextRow(title = if (confirmDelete) "Tap again to delete" else "Delete Playlist") {
-                        if (confirmDelete) {
-                            App.scope.launch { App.playlists.deletePlaylist(playlistId) }
-                            goBack()
-                        } else {
-                            confirmDelete = true
-                        }
-                    }
+                // Its page, already editing, in this menu's place.
+                TextRow(title = "Edit") {
+                    goBack()
+                    go { PlaylistDetailScreen(it, playlistId, name, startInEdit = true) }
                 }
-            }
-        }
-    }
-
-    private fun rename() {
-        enterText("Rename Playlist", playlistName, TextKind.NAME) { newName ->
-            if (newName.isNotBlank()) {
-                App.scope.launch { App.playlists.renamePlaylist(playlistId, newName) }
+                RenameAndDeleteRows(playlistId, name, onDeleted = { goBack() })
             }
         }
     }

@@ -72,31 +72,35 @@ class CoverUpkeep(
                     .filter { view.showsAlbum(it.libraryId) }
                     .sortedByDescending { it.createdMs }
                     .mapNotNull { it.coverArtId }
-                // The artists' pictures too, unless they're switched off.
-                val artists = if (settings.hideArtistImages.first()) {
-                    emptyList()
-                } else {
-                    runCatching { daoFor(source).artistImages() }
-                        .noteOom("artist pictures of ${source.logRef}")
-                        .getOrDefault(emptyList())
-                        .map { it.imageId }
-                }
+                // The artists' pictures too, unless the lists don't show them: then
+                // only those their pages have fetched are here, kept fresh below.
+                val artistPictures = runCatching { daoFor(source).artistImages() }
+                    .noteOom("artist pictures of ${source.logRef}")
+                    .getOrDefault(emptyList())
+                    .map { it.imageId }
+                val artists = if (settings.hideArtistImages.first()) emptyList() else artistPictures
                 if (albums.isEmpty() && artists.isEmpty()) return@launch skipped("${source.logRef} has nothing to show$why")
-                // A picture whose id never changes when the picture does (an
-                // artist's, any cover on most Subsonic servers) can't be told
-                // stale from here, so once a month on a free link those are
-                // dropped and fetched again below as missing. Only on a free
+                // A cover whose id never changes when the cover does (any on
+                // most Subsonic servers) can't be told stale from here, so once
+                // a month on a free link those are dropped and fetched again
+                // below as missing. Artists' pictures have their own refresh. Only on a free
                 // link: dropped where they can't come back, lists go blank.
                 if (artwork.refreshDue(source.id) && rulesNow().maySyncCovers) {
-                    val unversioned = (albums + artists).filterNot(client::coverIdVersioned)
+                    val unversioned = albums.filterNot(client::coverIdVersioned)
                     artwork.drop(source.id, unversioned)
                     artwork.markRefreshed(source.id)
-                    Log.i("AmpArt", "cover refresh: ${source.logRef}: ${unversioned.size} pictures whose ids never change, fetched afresh")
+                    Log.i("AmpArt", "cover refresh: ${source.logRef}: ${unversioned.size} covers whose ids never change, fetched afresh")
                 }
                 // A sync may have changed how many albums there are.
                 reserve.recount()
                 Log.i("AmpArt", "cover sync: ${source.logRef} started$why: ${albums.size} covers, ${artists.size} artist pictures")
                 val startedMs = System.currentTimeMillis()
+                val mayContinue: suspend () -> Boolean = {
+                    yieldToPlayback()
+                    // Asked of the system, not of the flow: this is the
+                    // last look before bytes that must not cost anything.
+                    rulesNow().maySyncCovers && browsedSourceId() == source.id
+                }
                 val (small, full) = artwork.syncCovers(
                     sourceId = source.id,
                     client = client,
@@ -113,18 +117,23 @@ class CoverUpkeep(
                             )
                         }
                     },
-                    mayContinue = {
-                        yieldToPlayback()
-                        // Asked of the system, not of the flow: this is the
-                        // last look before bytes that must not cost anything.
-                        rulesNow().maySyncCovers && browsedSourceId() == source.id
-                    },
+                    mayContinue = mayContinue,
                 )
                 Log.i(
                     "AmpArt",
                     "cover sync: ${source.logRef} done in ${(System.currentTimeMillis() - startedMs) / 1000} s: " +
                         "${small.summary("small")}; ${full.summary("full")}",
                 )
+                // Artists' pictures whose ids never change, once a month as the
+                // covers above, but replaced in place: an artist's page draws
+                // the full one, which nothing would fetch again but a visit.
+                val pictures = "${source.id}/artists"
+                if (artwork.refreshDue(pictures) && rulesNow().maySyncCovers) {
+                    val unversionedPictures = artistPictures.filterNot(client::coverIdVersioned)
+                    if (artwork.refreshSaved(source.id, client, unversionedPictures, mayContinue)) {
+                        artwork.markRefreshed(pictures)
+                    }
+                }
             }
         }
     }

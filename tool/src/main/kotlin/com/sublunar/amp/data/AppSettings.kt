@@ -258,6 +258,8 @@ class AppSettings(
             p.remove(playlistEditsKey(id))
             val plays = p.playlistPlays()
             if (id in plays) p[PLAYLIST_PLAYS] = sourcesJson.encodeToString(plays - id)
+            val ratings = p.artistRatings()
+            if (id in ratings) p[ARTIST_RATINGS] = sourcesJson.encodeToString(ratings - id)
             p.remove(lastSyncedKey(id))
             p.remove(songCheckKey(id))
             val held = p.lastHoldings()
@@ -487,6 +489,23 @@ class AppSettings(
         }
     }
 
+    /** Each source's artist ratings, 1–5 by name, unrated left out: a song's and an album's are in the library's rows. */
+    val artistRatings: Stored<Map<String, Map<String, Int>>> = stored { it.artistRatings() }
+
+    private fun Preferences.artistRatings(): Map<String, Map<String, Int>> =
+        this[ARTIST_RATINGS]
+            ?.let { runCatching { sourcesJson.decodeFromString<Map<String, Map<String, Int>>>(it) }.getOrNull() }
+            .orEmpty()
+
+    /** [change] what is kept for [sourceId], read and written as one. */
+    suspend fun editArtistRatings(sourceId: String, change: (Map<String, Int>) -> Map<String, Int>) {
+        dataStore.edit { p ->
+            val all = p.artistRatings()
+            val now = change(all[sourceId].orEmpty()).filterValues { it > 0 }
+            if (now != all[sourceId].orEmpty()) p[ARTIST_RATINGS] = sourcesJson.encodeToString(all + (sourceId to now))
+        }
+    }
+
     /** Whether to use the simplified or standard layout mode. */
     val layoutMode: Pref<LayoutMode> = enum(LAYOUT_MODE.name, LayoutMode.SIMPLIFIED)
 
@@ -534,8 +553,8 @@ class AppSettings(
     /** An artist's popular songs at the end of their page, where the source can name them. Off until chosen. */
     val showPopularSongs: Pref<Boolean> = bool("pref.showPopularSongs", false)
 
-    /** Every music list's titles and rows about an eighth smaller, the grey lines as they are. Off until chosen. */
-    val smallerFont: Pref<Boolean> = bool("pref.smallerFont", false)
+    /** Trial: the simple layout's home page without its icons. */
+    val hideHomeIcons: Pref<Boolean> = bool("pref.hideHomeIcons", false)
 
     /** Which categories the simple layout's library home lists, and in what order — see [HomeLayout]. */
     val homeLayout: Pref<HomeLayout> =
@@ -731,6 +750,9 @@ class AppSettings(
         dataStore.edit { p ->
             p.forgetRemovedSorts()
             p.carryHiddenDownloadIcons()
+            // Smaller Library Font, released in 0.10.0 and since removed, and its name before that.
+            p.remove(booleanPreferencesKey("pref.smallerFont"))
+            p.remove(booleanPreferencesKey("pref.smallerListText"))
             if (p[SOURCES] == null) return@edit
             for ((key, change) in CHANGED_DEFAULTS) if (p[key] !in change.known) p[key] = change.was
             // Release Type was an order until it became its own switch.
@@ -774,6 +796,7 @@ class AppSettings(
         private val GROUP_RELEASE_TYPES = booleanPreferencesKey("pref.groupReleaseTypes")
         private val PLAYLIST_SORTS = stringPreferencesKey("pref.playlistSorts")
         private val PLAYLIST_PLAYS = stringPreferencesKey("pref.playlistPlays")
+        private val ARTIST_RATINGS = stringPreferencesKey("state.artistRatings")
         private val LAST_HOLDINGS = stringPreferencesKey("state.holdings")
         private val ROW_MARK = stringPreferencesKey("pref.rowMark")
         private val HIDE_DOWNLOAD_ICONS = booleanPreferencesKey("pref.hideDownloadIcons")

@@ -735,6 +735,7 @@ class SubsonicClient(
                 id = dto.id,
                 name = dto.name ?: return@mapNotNull null,
                 imageId = dto.id,
+                rating = dto.userRating ?: 0,
             )
         }
     }

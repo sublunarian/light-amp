@@ -65,6 +65,7 @@ class OutputScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
 
     // A speaker left paused long enough is let go before the page names it.
     override fun willShow() {
+        super.willShow()
         App.playback.forgetPausedSpeaker()
     }
 

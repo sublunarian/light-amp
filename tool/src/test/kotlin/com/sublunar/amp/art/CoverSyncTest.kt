@@ -7,6 +7,65 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 
+/** Pictures fetched again in place — see [refreshPictures]. */
+class RefreshPicturesTest {
+    /** What is on disk, by id, and a server that may have it, lack it or not answer. */
+    private val disk = mutableMapOf("a" to "old", "b" to "old", "c" to "old")
+    private val server = mutableMapOf<String, CoverFetch>()
+    private val asked = mutableListOf<String>()
+    private val done = mutableSetOf<String>()
+
+    private fun picture(text: String) = CoverFetch.Got(text.toByteArray())
+
+    private suspend fun refresh(mayContinue: () -> Boolean = { true }) = refreshPictures(
+        saved = disk.keys.toList(),
+        fetch = { id -> asked += id; server.getValue(id) },
+        replace = { id, bytes -> (String(bytes) != "a web page").also { if (it) disk[id] = String(bytes) } },
+        mayContinue = { mayContinue() },
+        done = done,
+    )
+
+    @Test
+    fun aNewPictureTakesTheOldOnesPlace() = runBlocking {
+        listOf("a", "b", "c").forEach { server[it] = picture("new") }
+        val result = refresh()
+        assertNull(result.stopped)
+        assertEquals(setOf("new"), disk.values.toSet())
+    }
+
+    @Test
+    fun theOldOneStaysWhateverGoesWrong() = runBlocking {
+        server["a"] = CoverFetch.Failed("timeout")
+        server["b"] = CoverFetch.None("HTTP 404")
+        server["c"] = picture("a web page")
+        refresh()
+        assertEquals(mapOf("a" to "old", "b" to "old", "c" to "old"), disk.toMap())
+    }
+
+    @Test
+    fun oneCutShortCarriesOnWhereItStopped() = runBlocking {
+        listOf("a", "b", "c").forEach { server[it] = picture("new") }
+        val first = refresh(mayContinue = { asked.size < 2 })
+        assertEquals("no longer allowed", first.stopped)
+        assertEquals(mapOf("a" to "new", "b" to "new", "c" to "old"), disk.toMap())
+        asked.clear()
+        assertNull(refresh().stopped)
+        assertEquals(listOf("c"), asked)
+        assertEquals("new", disk["c"])
+    }
+
+    @Test
+    fun oneItDidNotAnswerForIsAskedAgainAndOneItLacksIsNot() = runBlocking {
+        server["a"] = CoverFetch.Failed("timeout")
+        server["b"] = CoverFetch.None("HTTP 404")
+        server["c"] = picture("new")
+        refresh()
+        asked.clear()
+        refresh()
+        assertEquals(listOf("a"), asked)
+    }
+}
+
 class CoverSyncTest {
     /** A disk and a server small enough to read at a glance. */
     private class World(

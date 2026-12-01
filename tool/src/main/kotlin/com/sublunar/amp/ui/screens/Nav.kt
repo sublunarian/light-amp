@@ -212,7 +212,6 @@ enum class LibraryPage {
 
     /** An artist's pages, whose order is the discography's or the server's. */
     ARTIST,
-    ARTIST_SONGS,
     ARTIST_POPULAR,
 }
 
@@ -284,25 +283,24 @@ fun SimpleLightScreen<*>.openTrackActions(
 }
 
 /**
- * What the page being opened should have underneath it: where back leads.
+ * Where the page being opened belongs.
  *
- * Back is "up one level in this tab", not "undo my last move". Walking down a
- * tab, the page you are on is the parent, so a push is all it takes. A jump from
- * outside the library (the player's menu, the queue, a search result) lays the
- * walk down first: unwind to the library, choose the tab, push the ancestors.
- * Back then walks that hierarchy and the last step lands on a tab root.
+ * Back returns to the page you were on, so a page opens over the one it was
+ * opened from, a link sideways to an album or artist included (see [openPlace]).
+ * The bar's own buttons start again from the root, which is the quick way out.
  *
- * The caller names which applies. Laying ancestors down is right from a tab list
- * and wrong from a genre or a playlist, which are real parents.
+ * [Walk] is for such a link: once so many pages are open that one more could
+ * outrun [backToRoot], it unwinds to the library and lays down the page's own
+ * ancestors instead. Walking down a list is always [Here].
  */
 sealed interface Parent {
     /** The page doing the opening — so simply push onto it. */
     data object Here : Parent
 
     /**
-     * Nothing on the stack is the parent, so lay the ancestors down: unwind to
-     * the library, select [tab], and — for a page that lives under an artist,
-     * as an album lives under its artist's discography — push [artist] first.
+     * A link. Its ancestors, for when they have to be laid down: unwind to the
+     * library, select [tab], and — for a page that lives under an artist, as an
+     * album lives under its artist's discography — push [artist] first.
      */
     data class Walk(val tab: LibraryTab, val artist: String? = null) : Parent
 
@@ -368,13 +366,33 @@ private fun SimpleLightScreen<*>.layDown(parent: Parent) {
     parent.artist?.let { artist -> go { ArtistDetailScreen(it, artist) } }
 }
 
-fun SimpleLightScreen<*>.openAlbum(albumId: String, parent: Parent) {
-    layDown(parent)
-    go { AlbumDetailScreen(it, albumId) }
+/**
+ * Open the page at [place] with [open], over the page it was opened from, so
+ * back returns there. A link closes its menu on the way, and one to the page
+ * right behind goes back to it — see [Trail.stepTo] — unless the trail is so
+ * long that it starts again from the root, where [parent] says.
+ */
+private fun SimpleLightScreen<*>.openPlace(place: String, parent: Parent, open: () -> Unit) {
+    val overThisPage = parent is Parent.Walk && BackTrail.size < MAX_TRAIL
+    if (!overThisPage) {
+        layDown(parent)
+        open()
+        return
+    }
+    if (this is LinkingMenu) goBack()
+    when (BackTrail.stepTo(place)) {
+        Trail.Step.STAY -> Unit
+        Trail.Step.BACK -> goBack()
+        Trail.Step.OPEN -> open()
+    }
+    // The player can be under this page now, and Amp reopens on what shows.
+    LibraryNav.record(LastSection.LIBRARY)
 }
+
+fun SimpleLightScreen<*>.openAlbum(albumId: String, parent: Parent) =
+    openPlace(albumPlace(albumId), parent) { go { AlbumDetailScreen(it, albumId) } }
 
 fun SimpleLightScreen<*>.openArtist(name: String, parent: Parent, credit: ArtistCredit = ArtistCredit.ALBUM) {
     if (name.isBlank()) return
-    layDown(parent)
-    go { ArtistDetailScreen(it, name, credit) }
+    openPlace(artistPlace(name), parent) { go { ArtistDetailScreen(it, name, credit) } }
 }

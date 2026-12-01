@@ -98,6 +98,8 @@ data class ArtistIndexDto(val artist: List<ArtistDto> = emptyList())
 data class ArtistDto(
     val id: String,
     val name: String? = null,
+    /** 1–5; absent or 0 means unrated. */
+    val userRating: Int? = null,
 )
 
 @Serializable

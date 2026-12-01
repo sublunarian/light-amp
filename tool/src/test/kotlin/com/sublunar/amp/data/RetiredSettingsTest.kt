@@ -62,4 +62,16 @@ class RetiredSettingsTest {
         store.settings()
         assertEquals(mapOf<String, Any>("pref.rowMark" to "NONE"), store.all())
     }
+
+    @Test
+    fun `Smaller Library Font leaves nothing stored, under either name`() {
+        val store = MemoryDataStore(
+            mutablePreferencesOf(
+                booleanPreferencesKey("pref.smallerFont") to true,
+                booleanPreferencesKey("pref.smallerListText") to true,
+            ),
+        )
+        store.settings()
+        assertEquals(emptyMap<String, Any>(), store.all())
+    }
 }

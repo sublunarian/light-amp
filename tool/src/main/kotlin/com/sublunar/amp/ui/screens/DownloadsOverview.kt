@@ -222,19 +222,12 @@ class DownloadsOverviewScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sea
     }
 
     private fun confirmClear(asked: List<QueueGroup>) {
-        navigateTo<Boolean>(
-            {
-                ConfirmScreen(
-                    it,
-                    title = "Clear Queue",
-                    message = "Stops the downloads you asked for. What's already on the phone stays.",
-                    confirmLabel = "Clear",
-                )
-            },
-            resultCallback = { yes ->
-                if (yes == true) asked.forEach { App.downloader.cancelQueued(it.source.id, it.trackIds) }
-            },
-        )
+        confirm(
+            "Are you sure you want to clear the download queue?",
+            detail = "This stops the downloads you asked for. What's already on the phone stays.",
+        ) {
+            asked.forEach { App.downloader.cancelQueued(it.source.id, it.trackIds) }
+        }
     }
 
     /** The queue by album, asked-for first, then each source's automatic lane as one row. */

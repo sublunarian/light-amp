@@ -209,6 +209,8 @@ data class ArtistRef(
      * getCoverArt).
      */
     val imageId: String? = null,
+    /** Star rating 1–5, or 0 when unrated. */
+    val rating: Int = 0,
 )
 
 /** A server library: a Subsonic music folder, a Plex section, a Jellyfin library. */

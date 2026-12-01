@@ -47,7 +47,7 @@ import com.sublunar.amp.ui.components.HeaderAction
 import com.sublunar.amp.ui.components.LIST_EDGE_PX
 import com.sublunar.amp.ui.components.NOTICE_MS
 import com.sublunar.amp.ui.components.NoticePill
-import com.sublunar.amp.ui.components.listRowPx
+import com.sublunar.amp.ui.components.ROW_H_PX
 import com.sublunar.amp.ui.components.ShuffleRow
 import com.sublunar.amp.ui.components.SCROLLBAR_LANE_PX
 import com.sublunar.amp.ui.components.ScrollableList
@@ -72,6 +72,8 @@ class PlaylistDetailScreen(
     sealed: SealedLightActivity,
     private val playlistId: String,
     private val playlistName: String,
+    /** Opened by a menu's Edit: already in edit mode. */
+    private val startInEdit: Boolean = false,
 ) : AmpScreen<Unit>(sealed) {
 
     // Held on the screen instance (the SDK disposes the composition under a pushed
@@ -140,7 +142,11 @@ class PlaylistDetailScreen(
         LaunchedEffect(playlistId) {
             if (!settled) {
                 // Ticks left from an earlier visit name rows of a list read afresh here.
-                if (entries.value == null) Selections.of("playlist:$playlistId").clear()
+                if (entries.value == null) {
+                    val selection = Selections.of("playlist:$playlistId")
+                    selection.clear()
+                    if (startInEdit) startEditing(selection)
+                }
                 App.playlists.playlistViews(playlistId).collect { show(it) }
                 settled = true
             }
@@ -158,33 +164,31 @@ class PlaylistDetailScreen(
         val liveName = App.playlists.allPlaylists.collectAsState().value
             .firstOrNull { it.id == playlistId }?.name ?: playlistName
 
-        LibrarySubPage {
+        val selectionBar = @Composable {
+            SelectionBar(
+                selection,
+                // Neither with nothing ticked, and no delete at all where it could only fail.
+                onDelete = if (selection.count > 0 && canEdit()) ({ confirmRemoval(selection) }) else null,
+                onAdd = if (selection.count == 0) null else {
+                    {
+                        openSelectionActions(
+                            selection.pick(shownEntries()) { it.key }.map { it.track },
+                            selection,
+                        )
+                    }
+                },
+            )
+        }
+        LibrarySubPage(bar = selectionBar.takeIf { selection.active }) {
             Box(Modifier.fillMaxSize()) {
                 Column(Modifier.fillMaxSize()) {
                     if (selection.active) {
-                        SelectionHeader(
-                            selection = selection,
-                            // No delete at all where it could only fail.
-                            onDelete = if (!canEdit()) null else {
-                                {
-                                    removeSongs(selection.selected)
-                                    // Stay in edit mode, empty: pruning a playlist is
-                                    // usually more than one pass.
-                                    selection.begin()
-                                }
-                            },
-                            onConfirm = {
-                                openSelectionActions(
-                                    selection.pick(shownEntries()) { it.key }.map { it.track },
-                                    selection,
-                                )
-                            },
-                        )
+                        SelectionHeader(selection)
                     } else {
                         AppHeader(
                             onBack = { goBack() },
                             title = liveName,
-                            // More, as every library page has, with Edit at its top.
+                            // More, as every library page has, with the playlist's own rows at its top.
                             rightAction = HeaderAction(
                                 AppIcons.Sort,
                                 onLongClick = { go { SettingsScreen(it) } },
@@ -195,7 +199,10 @@ class PlaylistDetailScreen(
                                         LibraryPage.PLAYLIST,
                                         liveName,
                                         playlistSortKey = sortKey,
+                                        playlistId = playlistId,
                                         onEdit = { startEditing(selection) },
+                                        // The page goes with the playlist it was showing.
+                                        onDeleted = { goBack() },
                                     )
                                 }
                             },
@@ -253,8 +260,7 @@ class PlaylistDetailScreen(
     ) {
         val editing = selection.active
         val drag = rememberDragReorderState<String>()
-        // The rows' own height, so a drag's slots line up whatever size the lists are.
-        val rowPx = with(LocalDensity.current) { px(listRowPx(App.hideListArtwork.collectAsState().value)).toPx() }
+        val rowPx = with(LocalDensity.current) { px(ROW_H_PX).toPx() }
         val downloaded by App.library.downloadedTrackIds.collectAsState()
         // Likes changed since the list was read: see LibraryRepository.songLikes.
         val songLikes by App.library.songLikes.collectAsState()
@@ -427,6 +433,16 @@ class PlaylistDetailScreen(
         }
     }
 
+    /** Ask before removing what is ticked. Back from the question leaves edit mode too. */
+    private fun confirmRemoval(selection: SelectionState) {
+        val keys = selection.selected
+        confirm(removalQuestion(keys.size), onBack = { selection.clear() }) {
+            removeSongs(keys)
+            // Stay in edit mode, empty: pruning a playlist is usually more than one pass.
+            selection.begin()
+        }
+    }
+
     /**
      * Remove rows by their keys, not their songs: a playlist can hold a song twice,
      * and ticking one means that one. The server is told positions in the whole
@@ -460,6 +476,9 @@ class PlaylistDetailScreen(
         edit(newList) { App.playlists.reorderPlaylist(playlistId, newList.map { it.track.id }) }
     }
 }
+
+internal fun removalQuestion(count: Int): String =
+    "Are you sure you want to remove $count ${if (count == 1) "song" else "songs"} from this playlist?"
 
 /**
  * [entries] in [sort]'s order: as they come for the playlist's own, otherwise by

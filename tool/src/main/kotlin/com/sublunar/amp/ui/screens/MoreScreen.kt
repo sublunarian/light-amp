@@ -38,7 +38,7 @@ import kotlinx.coroutines.launch
 
 /**
  * A library page's own menu: where its music comes from, how it is drawn and
- * ordered, and a Filters section (liked, downloaded, genre), each row
+ * ordered, and a Filters section (genre, liked, downloaded), each row
  * stating its value. A modifier the page can't change has no row.
  */
 class MoreScreen(
@@ -51,6 +51,10 @@ class MoreScreen(
     private val playlistSortKey: String? = null,
     /** A playlist's page: Edit, at the top, starts selecting its songs there. */
     private val onEdit: (() -> Unit)? = null,
+    /** A playlist's page: which one, for Rename and Delete under Edit. */
+    private val playlistId: String? = null,
+    /** Runs once this menu has gone, where the playlist was deleted. */
+    private val onDeleted: () -> Unit = {},
 ) : AmpScreen<Unit>(sealed) {
 
     @Composable
@@ -85,9 +89,6 @@ class MoreScreen(
         val downloadedTab = downloadedOffered?.takeIf { tab ->
             downloaded || if (tab == LibraryTab.PLAYLISTS) playlistsDownloaded else holdings.downloads
         }
-        // An artist's songs carry their own, for the one visit — see ArtistSongsVisit.
-        val visit = ArtistSongsVisit.view.collectAsState().value.takeIf { page == LibraryPage.ARTIST_SONGS }
-        val visitHeld = ArtistSongsVisit.held.collectAsState().value
         val source = App.source.collectAsState().value
         val grouping = App.settings.groupReleaseTypes.state.collectAsState().value
         val trimmed = moreMenuTrimmed()
@@ -117,6 +118,20 @@ class MoreScreen(
                                 }
                             }
                         }
+                        if (playlistId != null) {
+                            item {
+                                RenameAndDeleteRows(
+                                    playlistId,
+                                    pageTitle.orEmpty(),
+                                    // Back to the page, where the new name is.
+                                    onRenamed = { goBack() },
+                                    onDeleted = {
+                                        goBack()
+                                        onDeleted()
+                                    },
+                                )
+                            }
+                        }
                         // There even with one source and one library: the page
                         // it opens is also where Sync Now lives.
                         if (!trimmed) {
@@ -142,6 +157,9 @@ class MoreScreen(
                         // What is in the list, last, and unlabelled: the rows name
                         // themselves. These stay on this page when used, since
                         // several are often set together; back shows the narrowed list.
+                        // In both layouts: the simple layout's Genres page lists them, but narrowing
+                        // the list in hand is quicker from here.
+                        if (genre != null) item { Setting("Genre", genre, stay = true) }
                         if (likedTab != null) {
                             item {
                                 // Plain "Favorites", as "Downloaded" is: the page is already
@@ -158,23 +176,6 @@ class MoreScreen(
                                 }
                             }
                         }
-                        if (visit != null && source.supportsLikes && (visit.liked || visitHeld.liked)) {
-                            item {
-                                ToggleRow("Favorites", visit.liked) {
-                                    ArtistSongsVisit.view.value = visit.copy(liked = !visit.liked)
-                                }
-                            }
-                        }
-                        if (visit != null && source.supportsDownloads && (visit.downloaded || visitHeld.downloaded)) {
-                            item {
-                                ToggleRow("Downloaded", visit.downloaded) {
-                                    ArtistSongsVisit.view.value = visit.copy(downloaded = !visit.downloaded)
-                                }
-                            }
-                        }
-                        // In both layouts: the simple layout's Genres page lists them, but narrowing
-                        // the list in hand is quicker from here.
-                        if (genre != null) item { Setting("Genre", genre, stay = true) }
                     }
                 }
             }
@@ -227,7 +228,7 @@ private fun defaultTitle(page: LibraryPage): String = when (page) {
     LibraryPage.ARTIST_POPULAR -> "Popular Songs"
     // Named after the artist, so the page hands its own title over — see
     // MoreScreen.pageTitle.
-    LibraryPage.ARTIST, LibraryPage.ARTIST_SONGS -> "Artist"
+    LibraryPage.ARTIST -> "Artist"
 }
 
 /**
@@ -305,11 +306,6 @@ private fun sortOf(page: LibraryPage, playlistSortKey: String?): PageSetting = w
         PageSetting(order.label, open = { ArtistAlbumOrderScreen(it) })
     }
     // Fixed orders, named as they actually are — see LibraryRepository.
-    // Its own order, for the visit — see ArtistSongsVisit.
-    LibraryPage.ARTIST_SONGS -> {
-        val view by ArtistSongsVisit.view.collectAsState()
-        PageSetting(view.sort.label, open = { ArtistSongSortScreen(it) })
-    }
     LibraryPage.PLAYLIST -> {
         val (order, reversed) = playlistSortOf(playlistSortKey.orEmpty())
         sortable(order.label, order.descendingByNature, reversed) { PlaylistTrackSortScreen(it, playlistSortKey.orEmpty()) }

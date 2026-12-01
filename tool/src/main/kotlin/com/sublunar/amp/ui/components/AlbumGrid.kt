@@ -42,6 +42,8 @@ fun AlbumGrid(
     headings: Map<Int, @Composable () -> Unit> = emptyMap(),
     /** Full-width rows after the last sleeve. */
     footer: LazyGridScope.() -> Unit = {},
+    /** See [ScrollableList]. */
+    barTopPx: Int = 0,
     header: LazyGridScope.() -> Unit,
 ) {
     // Read unconditionally: behind an `if` it stops following the state and the
@@ -83,7 +85,7 @@ fun AlbumGrid(
             }
             footer()
         }
-        OverlayScrollBar(target, scrolling = state.isScrollInProgress)
+        OverlayScrollBar(target, scrolling = state.isScrollInProgress, topPx = barTopPx)
     }
 }
 

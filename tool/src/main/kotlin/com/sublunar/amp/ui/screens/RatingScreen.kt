@@ -25,10 +25,9 @@ import kotlinx.coroutines.withContext
  */
 class RatingScreen(
     sealed: SealedLightActivity,
-    private val id: String,
     private val title: String,
     private val current: Int,
-    private val isAlbum: Boolean,
+    private val save: suspend (Int) -> WriteResult,
 ) : AmpScreen<Unit>(sealed) {
 
     /** Set once this page has been popped, so a save finishing late can't pop another. */
@@ -58,7 +57,7 @@ class RatingScreen(
                             saving = true
                             status = "Saving…"
                             App.scope.launch {
-                                val result = App.library.setRating(id, stars, isAlbum, previous = current)
+                                val result = save(stars)
                                 // Back on Main, and only while this page still shows:
                                 // App.scope is Default, and goBack pops whatever is on
                                 // top, so after a slow save it could pop the root and

@@ -45,25 +45,15 @@ class LogScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
                 }
                 item {
                     TextRow(title = "Clear Log") {
-                        navigateTo<Boolean>(
-                            {
-                                ConfirmScreen(
-                                    it,
-                                    title = "Clear Log",
-                                    message = "This erases Amp's log on this phone and the copies " +
-                                        "it saved to Download/Amp.",
-                                    confirmLabel = "Clear",
-                                )
-                            },
-                            resultCallback = { confirmed ->
-                                if (confirmed == true) {
-                                    App.scope.launch {
-                                        val result = withContext(Dispatchers.IO) { clear() }
-                                        withContext(Dispatchers.Main) { said = result }
-                                    }
-                                }
-                            },
-                        )
+                        confirm(
+                            "Are you sure you want to clear Amp's log?",
+                            detail = "This also erases the copies it saved to Download/Amp.",
+                        ) {
+                            App.scope.launch {
+                                val result = withContext(Dispatchers.IO) { clear() }
+                                withContext(Dispatchers.Main) { said = result }
+                            }
+                        }
                     }
                 }
                 said?.let { item { SectionLabel(it) } }

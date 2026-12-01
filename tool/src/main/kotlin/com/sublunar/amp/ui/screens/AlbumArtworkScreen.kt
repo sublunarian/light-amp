@@ -16,8 +16,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -28,6 +30,7 @@ import com.sublunar.amp.ui.PlayerTheme
 import com.sublunar.amp.ui.components.AppHeader
 import com.sublunar.amp.ui.components.AppIcon
 import com.sublunar.amp.ui.components.AppIcons
+import com.sublunar.amp.ui.components.TabGlyphs
 import com.sublunar.amp.ui.components.TitleCard
 import com.sublunar.amp.ui.components.rememberArtwork
 import com.sublunar.amp.ui.currentScale
@@ -61,75 +64,108 @@ class AlbumArtworkScreen(
                         TitleCard(album?.title.orEmpty(), album?.artist.orEmpty())
                     },
                 )
-                // Clipped here, on an untransformed box, rather than on the
-                // image's own layer: a layer's clip applies before its transform,
-                // so a zoomed picture would grow over the header, clip and all.
-                Box(modifier = Modifier.fillMaxSize().clipToBounds()) {
-                    if (image != null) {
-                        // Pinch to look closer, drag to move around inside it. The
-                        // player's cover has none of this: it shares the screen
-                        // with a seek line you drag.
-                        var zoom by remember { mutableStateOf(1f) }
-                        var pan by remember { mutableStateOf(Offset.Zero) }
-                        var frame by remember { mutableStateOf(IntSize.Zero) }
-
-                        // Keeps the picture over every pixel it covered at rest.
-                        // Scaling anchors the top-left, so the content runs from
-                        // `pan` to `pan + size * zoom`, which spans the frame
-                        // exactly while pan is between `-(size * (zoom - 1))` and
-                        // zero. At zoom 1 the picture sits back where it started.
-                        fun clamped(next: Offset, at: Float): Offset {
-                            val slackX = (frame.width * (at - 1f)).coerceAtLeast(0f)
-                            val slackY = (frame.height * (at - 1f)).coerceAtLeast(0f)
-                            return Offset(
-                                next.x.coerceIn(-slackX, 0f),
-                                next.y.coerceIn(-slackY, 0f),
-                            )
-                        }
-
-                        Image(
-                            bitmap = image,
-                            contentDescription = null,
-                            contentScale = ContentScale.FillWidth,
-                            alignment = Alignment.TopCenter,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .align(Alignment.TopCenter)
-                                .onSizeChanged { frame = it }
-                                .graphicsLayer {
-                                    scaleX = zoom
-                                    scaleY = zoom
-                                    translationX = pan.x
-                                    translationY = pan.y
-                                    // Top-left, so the clamp above is stated in
-                                    // the picture's own coordinates.
-                                    transformOrigin = TransformOrigin(0f, 0f)
-                                }
-                                .pointerInput(Unit) {
-                                    detectTransformGestures { centroid, drag, pinch, _ ->
-                                        val was = zoom
-                                        val now = (was * pinch).coerceIn(MIN_ZOOM, MAX_ZOOM)
-                                        // Whatever is under the fingers stays
-                                        // under them.
-                                        val focus = (centroid - pan) * (now / was)
-                                        // The drag is scaled by the zoom, so a
-                                        // swipe crosses the same fraction of the
-                                        // sleeve however far in you are.
-                                        zoom = now
-                                        pan = clamped(centroid - focus + drag * now, now)
-                                    }
-                                },
-                        )
-                    } else {
-                        AppIcon(
-                            AppIcons.Album,
-                            size = px(163),
-                            tint = LightThemeTokens.colors.contentSecondary,
-                            modifier = Modifier.align(Alignment.Center),
-                        )
-                    }
-                }
+                ZoomablePicture(image, AppIcons.Album)
             }
+        }
+    }
+}
+
+/**
+ * An artist's photo, from their own page, as [AlbumArtworkScreen] is a cover. Whole
+ * whatever its shape: a photo can be taller than it is wide, as a cover rarely is.
+ */
+class ArtistPhotoScreen(
+    sealed: SealedLightActivity,
+    private val name: String,
+    private val imageId: String,
+) : AmpScreen<Unit>(sealed) {
+
+    @Composable
+    override fun Content() {
+        val image = rememberArtwork(imageId, currentScale().windowWidthPx, ArtworkNeed.FOCUSED)
+
+        PlayerTheme {
+            Column(modifier = Modifier.fillMaxSize()) {
+                AppHeader(onBack = { goBack() }, title = name, fitTitle = true)
+                ZoomablePicture(image, TabGlyphs.Microphone, ContentScale.Fit)
+            }
+        }
+    }
+}
+
+/** [image] across the screen under a header, to pinch and drag, or [fallback] while there is none. */
+@Composable
+private fun ZoomablePicture(
+    image: ImageBitmap?,
+    fallback: ImageVector,
+    scale: ContentScale = ContentScale.FillWidth,
+) {
+    // Clipped here, on an untransformed box, rather than on the
+    // image's own layer: a layer's clip applies before its transform,
+    // so a zoomed picture would grow over the header, clip and all.
+    Box(modifier = Modifier.fillMaxSize().clipToBounds()) {
+        if (image != null) {
+            // Pinch to look closer, drag to move around inside it. The
+            // player's cover has none of this: it shares the screen
+            // with a seek line you drag.
+            var zoom by remember { mutableStateOf(1f) }
+            var pan by remember { mutableStateOf(Offset.Zero) }
+            var frame by remember { mutableStateOf(IntSize.Zero) }
+
+            // Keeps the picture over every pixel it covered at rest.
+            // Scaling anchors the top-left, so the content runs from
+            // `pan` to `pan + size * zoom`, which spans the frame
+            // exactly while pan is between `-(size * (zoom - 1))` and
+            // zero. At zoom 1 the picture sits back where it started.
+            fun clamped(next: Offset, at: Float): Offset {
+                val slackX = (frame.width * (at - 1f)).coerceAtLeast(0f)
+                val slackY = (frame.height * (at - 1f)).coerceAtLeast(0f)
+                return Offset(
+                    next.x.coerceIn(-slackX, 0f),
+                    next.y.coerceIn(-slackY, 0f),
+                )
+            }
+
+            Image(
+                bitmap = image,
+                contentDescription = null,
+                contentScale = scale,
+                alignment = Alignment.TopCenter,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.TopCenter)
+                    .onSizeChanged { frame = it }
+                    .graphicsLayer {
+                        scaleX = zoom
+                        scaleY = zoom
+                        translationX = pan.x
+                        translationY = pan.y
+                        // Top-left, so the clamp above is stated in
+                        // the picture's own coordinates.
+                        transformOrigin = TransformOrigin(0f, 0f)
+                    }
+                    .pointerInput(Unit) {
+                        detectTransformGestures { centroid, drag, pinch, _ ->
+                            val was = zoom
+                            val now = (was * pinch).coerceIn(MIN_ZOOM, MAX_ZOOM)
+                            // Whatever is under the fingers stays
+                            // under them.
+                            val focus = (centroid - pan) * (now / was)
+                            // The drag is scaled by the zoom, so a
+                            // swipe crosses the same fraction of the
+                            // sleeve however far in you are.
+                            zoom = now
+                            pan = clamped(centroid - focus + drag * now, now)
+                        }
+                    },
+            )
+        } else {
+            AppIcon(
+                fallback,
+                size = px(163),
+                tint = LightThemeTokens.colors.contentSecondary,
+                modifier = Modifier.align(Alignment.Center),
+            )
         }
     }
 }

@@ -925,6 +925,56 @@ class LibraryRepository(
         )
     }
 
+    /** The browsed source's artist ratings, by name — see [primeArtistRatings]. */
+    val artistRatings: StateFlow<Map<String, Int>> =
+        combine(settings.artistRatings, settings.activeSource) { all, source -> source?.let { all[it.id] }.orEmpty() }
+            .stateIn(scope, SharingStarted.Eagerly, emptyMap())
+
+    /** Artists rated here since the app started, as source and name: the server's answer may be older. */
+    private val artistsRatedHere: MutableSet<Pair<String, String>> = ConcurrentHashMap.newKeySet()
+
+    /** The source whose artist ratings this launch has read, until another is browsed. */
+    @Volatile
+    private var artistRatingsFrom: String? = null
+
+    /**
+     * The server's artist ratings, over what is kept: once per source per
+     * launch, asked by the menus that show one. One rated here, or still to be
+     * sent, stays as it is. Failure leaves them as they were.
+     */
+    suspend fun primeArtistRatings() {
+        val source = settings.activeSource.first() ?: return
+        if (!source.supportsArtistRatings || artistRatingsFrom == source.id || !metadataAllowed()) return
+        val client = serverClient.value ?: return
+        // All of them, as [artistIdFor] looks a name up among all of them.
+        val refs = runCatching { client.getArtistIndex() }.noteOom("artist ratings").getOrNull() ?: return
+        // A switch meanwhile: the answer is the other server's.
+        if (client !== serverClient.value) return
+        if (refs.isEmpty()) return
+        val waiting = pending.artistsRated(source.id)
+        settings.editArtistRatings(source.id) { kept ->
+            refs.associate { ref ->
+                val ours = ref.name in waiting || (source.id to ref.name) in artistsRatedHere
+                ref.name to if (ours) kept[ref.name] ?: 0 else ref.rating
+            }
+        }
+        artistRatingsFrom = source.id
+    }
+
+    /** Rate an artist, 0 to clear — as [setRating], by name as [setArtistLiked]. */
+    suspend fun setArtistRating(name: String, stars: Int, previous: Int): WriteResult {
+        val client = reachableClient()
+        val source = settings.activeSource.first()?.id ?: return WriteResult.Refused("No source")
+        val store: suspend (Int) -> Unit = { settings.editArtistRatings(source) { kept -> kept + (name to it) } }
+        // Before it is kept, so an answer read meanwhile can't go over it.
+        artistsRatedHere += source to name
+        store(stars)
+        return mirror(
+            PendingAction(PendingAction.Kind.RATE_ARTIST, name, value = stars, sourceId = source), client, say = false,
+            undo = { store(previous) },
+        )
+    }
+
     /**
      * Note a play against the cached row, so Recently Played is right at once;
      * the next sync brings the server's own figures, other clients' plays included.
@@ -1014,6 +1064,7 @@ class LibraryRepository(
         artistIds = null
         _artistImages.value = null
         artistImagesAsked = false
+        artistRatingsFrom = null
         haystack = null
         // Not lastTracksRead: the database hasn't changed over yet, and a write
         // the cancelled sync lands first is read against it; cachedTracks drops it

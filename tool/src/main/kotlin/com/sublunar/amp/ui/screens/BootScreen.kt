@@ -68,6 +68,7 @@ class BootScreen(private val sealed: SealedLightActivity) : LightScreen<Unit, Bo
 
     override fun willShow() {
         showing = true
+        BackTrail.clear()
     }
 
     override fun willHide() {

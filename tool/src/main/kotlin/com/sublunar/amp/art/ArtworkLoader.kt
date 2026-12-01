@@ -371,10 +371,7 @@ class ArtworkLoader(
                 }
             }
         }
-        val prefixes = coverArtIds.mapTo(HashSet()) { "$sourceId|$it@" }
-        memory.snapshot().keys
-            .filter { key -> key.substringBeforeLast('@') + "@" in prefixes }
-            .forEach { memory.remove(it) }
+        forgetDecoded(sourceId, coverArtIds.toSet())
         knownMissing[sourceId]?.removeAll(coverArtIds.toSet())
         if (removed > 0) {
             Log.i("AmpArt", "dropped $removed cover(s) the library no longer has, ${freed shr 10} KB")
@@ -439,13 +436,73 @@ class ArtworkLoader(
             onProgress = { fetched, missing -> onProgress(if (small) "small" else "full", fetched, missing) },
         )
         val smallResult = pass(small = true).run(everything)
-        // Artists are only ever drawn small.
+        // Artists' small alone: their full ones are for their own pages, a few of them, fetched when opened.
         val fullResult = if (smallResult.stopped == null) {
             pass(small = false).run(albumCoverIds)
         } else {
             CoverSyncResult(albumCoverIds.size, 0, 0, 0L, "small covers unfinished")
         }
         smallResult to fullResult
+    }
+
+    /** What a [refreshSaved] cut short has dealt with, by source and size, for the next to carry on from. */
+    private val refreshedSoFar = ConcurrentHashMap<String, MutableSet<String>>()
+
+    /**
+     * Fetch afresh those of [imageIds] that are on disk, in the sizes they are
+     * there in, the old copy standing until the new one takes its place — see
+     * [refreshPictures]. For artists' pictures, which nothing fetches again if
+     * they are dropped first, as a cover is. Says whether it got to the end.
+     */
+    suspend fun refreshSaved(
+        sourceId: String,
+        client: MusicServer,
+        imageIds: List<String>,
+        mayContinue: suspend () -> Boolean,
+    ): Boolean = withContext(Dispatchers.IO) {
+        val replaced = HashSet<String>()
+        try {
+            for (small in listOf(true, false)) {
+                val result = refreshPictures(
+                    saved = imageIds.filter { isOnDisk(sourceId, it, small) },
+                    fetch = { id ->
+                        gate.withPermit { download(client.coverArtUrl(id, if (small) SMALL_PX else panelWidthPx)) }
+                    },
+                    replace = { id, bytes ->
+                        // Not a use of it: the budget still drops what was looked at longest ago.
+                        val file = diskFile(sourceId, id, small)
+                        val lastUsed = file.lastModified()
+                        writeDisk(sourceId, id, small, bytes).also { kept ->
+                            if (kept) {
+                                replaced += id
+                                if (lastUsed > 0L) file.setLastModified(lastUsed)
+                            }
+                        }
+                    },
+                    mayContinue = { !artworkOff() && mayContinue() },
+                    done = refreshedSoFar.getOrPut("$sourceId|$small") { ConcurrentHashMap.newKeySet() },
+                )
+                Log.i(
+                    "AmpArt",
+                    "picture refresh (${if (small) "small" else "full"}): ${result.fetched} of ${result.missing} replaced, " +
+                        "${result.none} gone from the server, ${result.notPictures} not kept, ${result.failed} failed" +
+                        (result.stopped?.let { ", stopped: $it" } ?: ""),
+                )
+                if (result.stopped != null) return@withContext false
+            }
+        } finally {
+            forgetDecoded(sourceId, replaced)
+        }
+        listOf(true, false).forEach { refreshedSoFar.remove("$sourceId|$it") }
+        true
+    }
+
+    /** Let go of the decoded copies of these, so they are read from disk again. */
+    private fun forgetDecoded(sourceId: String, coverArtIds: Set<String>) {
+        val prefixes = coverArtIds.mapTo(HashSet()) { "$sourceId|$it@" }
+        memory.snapshot().keys
+            .filter { key -> key.substringBeforeLast('@') + "@" in prefixes }
+            .forEach { memory.remove(it) }
     }
 
     /**

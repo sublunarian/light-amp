@@ -1,5 +1,14 @@
 package com.sublunar.amp.ui.components
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.input.pointer.pointerInput
+import com.thelightphone.sdk.ui.LightThemeTokens
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
@@ -209,6 +218,59 @@ fun AppHeader(
         }
     }
 }
+
+/**
+ * A page's [header] over its [content], which starts under it or, where it [bleeds],
+ * at the top of the screen. The header is clear over the artwork there until
+ * [solid], and then black, for the rows that pass behind it: they can't be seen
+ * through it or tapped. Only for artwork in the middle, clear of its buttons.
+ */
+@Composable
+fun HeaderOverPage(
+    bleeds: Boolean,
+    solid: Boolean,
+    header: @Composable () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val covered = !bleeds || solid
+    val ground by animateFloatAsState(
+        targetValue = if (covered) 1f else 0f,
+        animationSpec = tween(TITLE_FADE_MS),
+        label = "headerGround",
+    )
+    val black = LightThemeTokens.colors.background
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(top = px(if (bleeds) 0 else HEADER_BAR_PX)),
+            content = content,
+        )
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(px(HEADER_BAR_PX))
+                .background(black.copy(alpha = ground))
+                // Enough to keep a tap from the rows behind.
+                .then(if (covered) Modifier.pointerInput(Unit) {} else Modifier),
+        ) {
+            header()
+        }
+    }
+}
+
+/**
+ * How far a page scrolls before its header takes over the title that ends
+ * [titleBottomPx] down its first item: until that is level with the header's foot,
+ * the same place on the screen whether or not the page [bleeds] behind it.
+ */
+@Composable
+fun headerTakesOverPx(titleBottomPx: Int, bleeds: Boolean): Int {
+    if (!bleeds) return titleBottomPx
+    val headerPx = with(LocalDensity.current) { px(HEADER_BAR_PX).roundToPx() }
+    return titleBottomPx - headerPx
+}
+
+/** What bleeding behind the header gains past one more row of a list. */
+const val BLEED_SPARE_PX = HEADER_BAR_PX - ROW_H_PX
 
 @Composable
 private fun HeaderSlot(

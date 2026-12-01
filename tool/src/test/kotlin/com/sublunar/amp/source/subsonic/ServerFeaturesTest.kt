@@ -121,6 +121,19 @@ class ServerFeaturesTest {
     }
 
     @Test
+    fun `artists are rated only on a server known to keep it`() {
+        fun on(version: String, missing: List<String> = emptyList()) =
+            subsonic(ServerFeatures(checkedVersion = version, missing = missing)).supportsArtistRatings
+        assertTrue(on("1.16.1/navidrome/0.59.0"))
+        assertTrue(on("1.15.0/gonic/v0.16.4"))
+        assertFalse(on("1.16.1/navidrome/0.59.0", missing = listOf(ServerFeatures.SET_RATING)))
+        // Airsonic doesn't name itself, and would take an artist's id for a file's.
+        assertFalse(on("1.15.0"))
+        assertFalse(on("1.12.0/supysonic/0.7.9"))
+        assertFalse(subsonic().supportsArtistRatings)
+    }
+
+    @Test
     fun `the servers that answer for everything are unchanged`() {
         val navidrome = subsonic(ServerFeatures(checkedVersion = "1.16.1/navidrome/0.58"))
         assertTrue(navidrome.supportsRatings)

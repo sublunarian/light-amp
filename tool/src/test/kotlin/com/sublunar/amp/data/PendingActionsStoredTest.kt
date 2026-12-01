@@ -36,6 +36,7 @@ class PendingActionsStoredTest {
         override suspend fun scrobble(songId: String, atMs: Long?, submission: Boolean) = take("play $songId")
         override suspend fun setLiked(target: LikeTarget, id: String, liked: Boolean) =
             take(if (liked) "star $id" else "unstar $id")
+        override suspend fun setRating(id: String, stars: Int) = take("rate $id $stars")
         override suspend fun ping() = Unit
         override fun close() = Unit
         override suspend fun getMusicFolders(): List<MusicFolder> = emptyList()
@@ -88,6 +89,19 @@ class PendingActionsStoredTest {
         val phone = Phone(UNKNOWN_KIND, STAR_X)
         phone.pending.forget(PendingAction(Kind.UNSTAR_SONG, "x", atMs = 9L, sourceId = "a"))
         assertEquals("[$UNKNOWN_KIND]", phone.stored)
+    }
+
+    @Test
+    fun `an artist's rating waits by name and goes by the server's id`() = runBlocking {
+        val phone = Phone()
+        phone.pending.add(PendingAction(Kind.RATE_ARTIST, "Nils Frahm", value = 3, sourceId = "a"))
+        phone.pending.add(PendingAction(Kind.RATE_ARTIST, "Nils Frahm", value = 5, sourceId = "a"))
+        assertEquals(setOf("Nils Frahm"), phone.pending.artistsRated("a"))
+        assertEquals(emptySet(), phone.pending.artistsRated("b"))
+        val server = Server()
+        phone.pending.flush(server, "a") { "ar-1" }
+        assertEquals(listOf("rate ar-1 5"), server.sent)
+        assertEquals(emptySet(), phone.pending.artistsRated("a"))
     }
 
     @Test

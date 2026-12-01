@@ -498,28 +498,21 @@ class SourceDetailScreen(
                         onClick = {
                             // Asked first: what goes with it can't be had back
                             // without the network.
-                            navigateTo<Boolean>(
-                                {
-                                    ConfirmScreen(
-                                        it,
-                                        title = if (local) "Remove Source" else "Log Out",
-                                        message = if (local) {
-                                            "This removes ${source.name} from Amp. The music " +
-                                                "files stay on this phone."
-                                        } else {
-                                            "This removes ${source.name} from Amp and deletes " +
-                                                "all of its downloads from this phone."
-                                        },
-                                        confirmLabel = if (local) "Remove" else "Log Out",
-                                    )
+                            confirm(
+                                if (local) {
+                                    "Are you sure you want to remove ${source.name} from Amp?"
+                                } else {
+                                    "Are you sure you want to log out of ${source.name}?"
                                 },
-                                resultCallback = { confirmed ->
-                                    if (confirmed == true) {
-                                        App.removeSource(source)
-                                        goBack()
-                                    }
+                                detail = if (local) {
+                                    "The music files stay on this phone."
+                                } else {
+                                    "This removes it from Amp and deletes all of its downloads from this phone."
                                 },
-                            )
+                            ) {
+                                App.removeSource(source)
+                                goBack()
+                            }
                         },
                     )
                 }

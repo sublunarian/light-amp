@@ -117,4 +117,6 @@ data class SourceCapabilities(
     val releaseTypes: Boolean,
     /** Whether it can name an artist's popular songs — see MusicSource.supportsPopularSongs. */
     val popularSongs: Boolean,
+    /** Whether an artist can be rated as a song or album can — see MusicSource.supportsArtistRatings. */
+    val artistRatings: Boolean = false,
 )

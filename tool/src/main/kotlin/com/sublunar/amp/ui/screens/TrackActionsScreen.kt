@@ -50,7 +50,7 @@ class TrackActionsScreen(
     /** The album or artist page this was opened on: no row that would go to it. */
     private val onAlbumPage: String? = null,
     private val onArtistPage: String? = null,
-) : AmpScreen<Unit>(sealed) {
+) : AmpScreen<Unit>(sealed), LinkingMenu {
 
     // What the radio row is up to, said above the menu. Held on the screen, not in
     // the composition: the request outlives a recomposition and its answer must land.
@@ -103,8 +103,13 @@ class TrackActionsScreen(
             }
             ActionList {
                 status?.let { SectionLabel(it) }
-                // First: it changes what the list is doing rather than acting on
-                // this one track.
+                // Like leads every menu that has it, with the rating under it.
+                if (!fromPlayer && source.supportsLikes) LikeTrackRow(track)
+                if (!fromPlayer && source.supportsRatings) {
+                    RatingRow(track.id, track.title, track.rating, isAlbum = false)
+                }
+                // Before the rest: it changes what the list is doing rather than
+                // acting on this one track.
                 if (onSelect != null) {
                     TextRow(title = "Select") {
                         onSelect.invoke()
@@ -199,11 +204,6 @@ class TrackActionsScreen(
                     ) {
                         onShowArtwork.invoke()
                     }
-                }
-                // Beside the rating: both say what you think of the track.
-                if (!fromPlayer && source.supportsLikes) LikeTrackRow(track)
-                if (!fromPlayer && source.supportsRatings) {
-                    RatingRow(track.id, track.title, track.rating, isAlbum = false)
                 }
                 // Opened from anywhere, so neither destination has a parent on the
                 // stack: both name the walk that leads to them. One artist, the

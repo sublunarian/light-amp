@@ -161,7 +161,7 @@ internal fun SimpleLightScreen<*>.SearchView() {
                                 imageId = artist.imageId,
                                 modifier = Modifier.padding(end = lane),
                                 onClick = {
-                                    LibraryNav.closeSearch()
+                                    // The results stay, for back to return to.
                                     openArtist(artist.name, Parent.tab(LibraryTab.ARTISTS))
                                 },
                             )
@@ -177,7 +177,6 @@ internal fun SimpleLightScreen<*>.SearchView() {
                                 fallback = AppIcons.Album,
                                 modifier = Modifier.padding(end = lane),
                                 onClick = {
-                                    LibraryNav.closeSearch()
                                     openAlbum(album.id, Parent.artist(album.artist))
                                 },
                                 onLongClick = {

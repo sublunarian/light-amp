@@ -50,15 +50,22 @@ fun SimpleLightScreen<*>.settingsAction(): HeaderAction {
 
 /**
  * Chrome for every library sub-page (album, artist, playlist, …): the page's own
- * content with the library's bottom bar kept underneath it.
+ * content with the library's bottom bar kept underneath it, or [bar] in its place.
  */
 @Composable
-fun SimpleLightScreen<*>.LibrarySubPage(content: @Composable ColumnScope.() -> Unit) {
+fun SimpleLightScreen<*>.LibrarySubPage(
+    bar: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     leaveOnLibraryChange()
     PlayerTheme(library = true) {
         Column(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.weight(1f)) {
                 Column(modifier = Modifier.fillMaxSize()) { content() }
+            }
+            if (bar != null) {
+                bar()
+                return@Column
             }
             val current by LibraryNav.currentTab.collectAsState()
             Navbar(

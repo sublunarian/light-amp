@@ -34,12 +34,17 @@ fun rememberScrollTarget(state: LazyListState): ScrollTarget {
     val shown = info.visibleItemsInfo.count {
         it.offset >= info.viewportStartOffset && it.offset + it.size <= info.viewportEndOffset
     }.coerceAtLeast(1)
-    val items = info.visibleItemsInfo
-    val top = items.firstOrNull()
-    val position = state.firstVisibleItemIndex +
-        if (top == null || top.size == 0) 0f else state.firstVisibleItemScrollOffset.toFloat() / top.size
-    val averageSize = if (items.isEmpty()) 0f else items.sumOf { it.size }.toFloat() / items.size
-    val extent = if (averageSize == 0f) shown.toFloat() else info.viewportSize.height / averageSize
+    val items = info.visibleItemsInfo.map { ShownItem(it.index, it.offset - info.viewportStartOffset, it.size) }
+    // Kept once seen: a page's head can be several rows tall, and the thumb would
+    // jump as it left the screen and counted as one.
+    val head = remember(state) { intArrayOf(0) }
+    items.firstOrNull { it.index == 0 }?.let { head[0] = it.size }
+    val (position, extent) = listPlace(
+        info.totalItemsCount,
+        items,
+        info.viewportEndOffset - info.viewportStartOffset,
+        head[0],
+    ) ?: (state.firstVisibleItemIndex.toFloat() to shown.toFloat())
     return remember(state, info.totalItemsCount, shown, position, extent) {
         ScrollTarget(
             firstVisibleIndex = state.firstVisibleItemIndex,
@@ -52,15 +57,74 @@ fun rememberScrollTarget(state: LazyListState): ScrollTarget {
     }
 }
 
+/** A list's item on screen, [offset] from the top of it, in pixels: or a grid's line of [count], [index] the first. */
+internal data class ShownItem(val index: Int, val offset: Int, val size: Int, val count: Int = 1)
+
+/**
+ * How far down a list is and how much of it the screen holds, as
+ * [ScrollTarget.position] and [ScrollTarget.extent], or null with nothing to go on.
+ *
+ * Worked out in pixels and only then put in items, so rows of different heights
+ * still add up: nothing is above at the top, nothing below at the end, and the
+ * thumb reaches both. What is off screen takes the average of the rows on it, an
+ * item of a grid's line its share of the line, except the first item, which is
+ * [headPx] tall where that is known (not 0).
+ */
+internal fun listPlace(total: Int, shown: List<ShownItem>, viewportPx: Int, headPx: Int): Pair<Float, Float>? {
+    val first = shown.firstOrNull() ?: return null
+    val last = shown.last()
+    val rows = shown.filter { it.index > 0 }.ifEmpty { shown }
+    val average = rows.sumOf { it.size }.toFloat() / rows.sumOf { it.count }
+    if (average <= 0f || viewportPx <= 0) return null
+
+    val head = if (headPx > 0) headPx.toFloat() else average
+    fun heightOf(row: ShownItem) = if (row.index == 0 && headPx > 0) head else average * row.count
+    fun heightBefore(index: Int) = if (index <= 0) 0f else head + (index - 1) * average
+    fun share(hiddenPx: Int, size: Int) = if (size <= 0) 0f else hiddenPx.coerceIn(0, size).toFloat() / size
+
+    val above = heightBefore(first.index) + share(-first.offset, first.size) * heightOf(first)
+    val below = heightBefore(total) - heightBefore(last.index + last.count) +
+        share(last.offset + last.size - viewportPx, last.size) * heightOf(last)
+    val items = total / (above + viewportPx + below)
+    return above * items to viewportPx * items
+}
+
 @Composable
 fun rememberScrollTarget(state: LazyGridState): ScrollTarget {
     val info = state.layoutInfo
-    return remember(state, state.firstVisibleItemIndex, info.totalItemsCount, info.visibleItemsInfo.size) {
+    // As a list's, a line of covers at a time: wholly on screen to count as shown,
+    // and placed by its pixels, so the thumb moves with the covers and not a line at a go.
+    val shown = info.visibleItemsInfo.count {
+        it.offset.y >= info.viewportStartOffset && it.offset.y + it.size.height <= info.viewportEndOffset
+    }.coerceAtLeast(1)
+    val lines = info.visibleItemsInfo.groupBy { it.offset.y }.map { (top, items) ->
+        val first = items.minOf { it.index }
+        val isLast = first + items.size >= info.totalItemsCount
+        ShownItem(
+            first,
+            top - info.viewportStartOffset,
+            // With the gap under it, which scrolls by as well.
+            items.maxOf { it.size.height } + if (isLast) 0 else info.mainAxisItemSpacing,
+            items.size,
+        )
+    }.sortedBy { it.index }
+    // The page's head, as in a list, where it has a line to itself.
+    val head = remember(state) { intArrayOf(0) }
+    lines.firstOrNull { it.index == 0 }?.let { head[0] = if (it.count == 1) it.size else 0 }
+    val (position, extent) = listPlace(
+        info.totalItemsCount,
+        lines,
+        info.viewportEndOffset - info.viewportStartOffset,
+        head[0],
+    ) ?: (state.firstVisibleItemIndex.toFloat() to shown.toFloat())
+    return remember(state, info.totalItemsCount, shown, position, extent) {
         ScrollTarget(
             firstVisibleIndex = state.firstVisibleItemIndex,
             totalItems = info.totalItemsCount,
-            visibleItems = info.visibleItemsInfo.size,
+            visibleItems = shown,
             scrollTo = { state.scrollToItem(it) },
+            position = position,
+            extent = extent.coerceAtMost(info.totalItemsCount.toFloat()),
         )
     }
 }

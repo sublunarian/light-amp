@@ -3,7 +3,6 @@ package com.sublunar.amp.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -19,6 +18,7 @@ import com.sublunar.amp.data.LayoutMode
 import com.sublunar.amp.ui.components.TabGlyphs
 import com.sublunar.amp.ui.components.AppIcon
 import com.sublunar.amp.ui.components.AppIcons
+import com.sublunar.amp.ui.components.SelectionState
 import com.sublunar.amp.ui.components.appClickable
 import com.sublunar.amp.ui.px
 import androidx.compose.material3.Icon
@@ -71,22 +71,16 @@ private fun SimplifiedNavbar(
     onHome: Boolean,
 ) {
     val white = LightThemeTokens.colors.content
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(px(BOTTOM_BAR_PX))
-            .padding(horizontal = px(EDGE_GLYPH_PX - (BOTTOM_BAR_PX - SDK_GLYPH_PX) / 2)),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        BarSlot(Alignment.CenterStart) {
+    ActionBar(
+        start = {
             // The home page is the library: no button for it there.
             if (!onHome) {
                 BarButton(onBrowse) {
                     AppIcon(AppIcons.Library, size = px(LIBRARY_GLYPH_PX), tint = white)
                 }
             }
-        }
-        BarSlot(Alignment.Center) {
+        },
+        centre = {
             BarButton(onSearch) {
                 Icon(
                     painterResource(LightIcons.SEARCH.drawableResource),
@@ -95,23 +89,71 @@ private fun SimplifiedNavbar(
                     modifier = Modifier.size(px(SDK_GLYPH_PX)),
                 )
             }
-        }
-        BarSlot(Alignment.CenterEnd) {
+        },
+        end = {
             BarButton(onNowPlaying) {
                 AppIcon(AppIcons.Waveform, size = px(SDK_GLYPH_PX), tint = white)
             }
-        }
+        },
+    )
+}
+
+/** A bar of up to three actions at the foot of a page, placed as the phone's own bar places them. */
+@Composable
+internal fun ActionBar(
+    modifier: Modifier = Modifier,
+    start: @Composable () -> Unit = {},
+    centre: @Composable () -> Unit = {},
+    end: @Composable () -> Unit = {},
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(px(BOTTOM_BAR_PX))
+            .padding(horizontal = px(EDGE_GLYPH_PX - (BOTTOM_BAR_PX - SDK_GLYPH_PX) / 2)),
+    ) {
+        Box(Modifier.align(Alignment.CenterStart)) { start() }
+        Box(Modifier.align(Alignment.Center)) { centre() }
+        Box(Modifier.align(Alignment.CenterEnd)) { end() }
     }
 }
 
+/**
+ * What a list's bar holds while its songs are being chosen: "+", what to do with
+ * them, at the left. Where they can be taken out of the list ([onDelete]) that is
+ * at the left instead, with "+" across from it. Neither does anything with none
+ * chosen, and a null [onAdd] leaves "+" out.
+ */
 @Composable
-private fun RowScope.BarSlot(align: Alignment, content: @Composable () -> Unit) {
-    Box(Modifier.weight(1f), contentAlignment = align) { content() }
+internal fun SelectionBar(
+    selection: SelectionState,
+    modifier: Modifier = Modifier,
+    onDelete: (() -> Unit)? = null,
+    onAdd: (() -> Unit)?,
+) {
+    val add = @Composable {
+        if (onAdd != null) {
+            BarButton({ if (selection.count > 0) onAdd() }) { AppIcon(AppIcons.Add, size = px(BAR_ADD_BOX_PX)) }
+        }
+    }
+    if (onDelete == null) {
+        ActionBar(modifier, start = add)
+    } else {
+        ActionBar(
+            modifier,
+            start = {
+                BarButton({ if (selection.count > 0) onDelete() }) {
+                    AppIcon(AppIcons.DeleteOutline, size = px(SDK_GLYPH_PX))
+                }
+            },
+            end = add,
+        )
+    }
 }
 
 /** The bar's height square, the glyph centred: a tap target the full height of the bar. */
 @Composable
-private fun BarButton(onClick: () -> Unit, glyph: @Composable () -> Unit) {
+internal fun BarButton(onClick: () -> Unit, glyph: @Composable () -> Unit) {
     Box(
         modifier = Modifier.size(px(BOTTOM_BAR_PX)).appClickable(onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -220,7 +262,10 @@ private const val LIGHT_MIC_DRAWN_PX = 108 // 38 of its 40 units
 
 
 /** The SDK's bar glyph: two grid units (LightBarButtonDefaults.ICON_SIZE_UNITS). */
-private const val SDK_GLYPH_PX = 80
+internal const val SDK_GLYPH_PX = 80
+
+/** The plus fills three fifths of its box: 52px across, as the SDK's X is at its own size. */
+private const val BAR_ADD_BOX_PX = 87
 
 /**
  * The library glyph's box. Its stack fills 18.5 of its 24 units, so at the SDK's
@@ -238,7 +283,7 @@ private const val ARTISTS_TARGET_PX = 75
 private fun navScale(drawnPx: Int, targetPx: Int): Float = targetPx.toFloat() / drawnPx
 
 /** A tab glyph's trim inside a [NAV_ICON_PX] box. */
-private fun tabGlyphScale(tab: LibraryTab): Float = when (tab) {
+internal fun tabGlyphScale(tab: LibraryTab): Float = when (tab) {
     LibraryTab.PLAYLISTS -> PLAYLISTS_SCALE
     LibraryTab.ARTISTS -> navScale(LIGHT_MIC_DRAWN_PX, ARTISTS_TARGET_PX)
     LibraryTab.ALBUMS -> navScale(ALBUMS_DRAWN_PX, TALL_TARGET_PX)
@@ -246,7 +291,7 @@ private fun tabGlyphScale(tab: LibraryTab): Float = when (tab) {
 }
 
 /** How far a tab glyph rises inside a [NAV_ICON_PX] box. */
-private fun tabGlyphLiftPx(tab: LibraryTab): Int = if (tab == LibraryTab.PLAYLISTS) PLAYLISTS_LIFT_PX else 0
+internal fun tabGlyphLiftPx(tab: LibraryTab): Int = if (tab == LibraryTab.PLAYLISTS) PLAYLISTS_LIFT_PX else 0
 
 /**
  * How far the outer edge of a glyph sits from the screen's edge, for the bars

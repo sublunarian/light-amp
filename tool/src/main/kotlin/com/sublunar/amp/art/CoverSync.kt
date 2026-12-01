@@ -131,3 +131,29 @@ class CoverSync(
         const val PROGRESS_EVERY = 500
     }
 }
+
+/**
+ * Fetch [saved] pictures again, each taking the place of its old copy only once
+ * the new one is here ([replace]): whatever goes wrong, the old one stays.
+ *
+ * [done] is what this refresh has dealt with, so one cut short carries on from
+ * there. A picture the server no longer has counts, and one it didn't answer
+ * for doesn't. Nothing is added, so there is no room to make.
+ */
+internal suspend fun refreshPictures(
+    saved: Collection<String>,
+    fetch: suspend (String) -> CoverFetch,
+    /** False when the bytes aren't a picture, or weren't written. */
+    replace: (String, ByteArray) -> Boolean,
+    mayContinue: suspend () -> Boolean,
+    done: MutableSet<String>,
+): CoverSyncResult = CoverSync(
+    isOnDisk = { it in done },
+    fetch = fetch,
+    store = { id, bytes -> replace(id, bytes).also { if (it) done += id } },
+    cacheBytes = { 0L },
+    makeRoom = { 0L },
+    budgetBytes = Long.MAX_VALUE,
+    mayContinue = mayContinue,
+    knownMissing = done,
+).run(saved)

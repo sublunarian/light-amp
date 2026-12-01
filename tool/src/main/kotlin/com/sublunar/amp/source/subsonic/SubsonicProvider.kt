@@ -62,7 +62,18 @@ object SubsonicProvider : SourceProvider {
         libraries = true,
         releaseTypes = true,
         popularSongs = true,
+        artistRatings = features.allows(ServerFeatures.SET_RATING) && features.ratesArtists(),
     )
+
+    /**
+     * Whether the server is one read to rate artists by the ids its getArtists
+     * gives, and to send the rating back there. Named, as it can't be asked
+     * without writing a rating, and a wrong guess isn't harmless: Airsonic
+     * numbers artists and files apart, so its artist's id may be another thing's.
+     * The name is what the server gave itself — see ServerFeatures.checkedVersion.
+     */
+    private fun ServerFeatures?.ratesArtists(): Boolean =
+        this?.checkedVersion?.split('/')?.getOrNull(1)?.lowercase() in ARTIST_RATERS
 
     // Built again whenever the record changes, its features with it, so a
     // server found to take playback reports is sent them from then on.
@@ -107,3 +118,5 @@ fun MusicSource.toSubsonicConfig(): SubsonicConfig? =
     } else {
         null
     }
+
+private val ARTIST_RATERS = setOf("navidrome", "gonic")

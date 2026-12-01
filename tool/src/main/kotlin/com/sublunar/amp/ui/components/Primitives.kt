@@ -265,8 +265,8 @@ fun AppText(
     /** A line height kept even where the text otherwise takes an SDK style whole (not [exact]). */
     lineHeightOverride: TextUnit = TextUnit.Unspecified,
     /**
-     * Lines of about even length where a title wraps, rather than the first filled
-     * and a word or two left on the next: "Part / One" becomes two halves.
+     * Lines of about even length where a sentence wraps, rather than the first filled
+     * and a word or two left on the next. Not for titles and names, which fill each line.
      */
     balanced: Boolean = false,
 ) {

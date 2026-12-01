@@ -9,7 +9,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.sublunar.amp.App
-import com.sublunar.amp.data.Pref
 import com.sublunar.amp.data.ArtworkMode
 import com.sublunar.amp.data.LayoutMode
 import com.sublunar.amp.data.MusicSource
@@ -76,6 +75,7 @@ class SettingsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
                     item { TextRow(title = "Streams & Downloads") { go { StreamsDownloadsScreen(it) } } }
                 }
                 item { TextRow(title = "About") { go { AboutScreen(it) } } }
+                item { TextRow(title = "Test") { go { TestScreen(it) } } }
             }
         }
     }
@@ -87,7 +87,6 @@ class AppearanceScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
     @Composable
     override fun Content() {
         val syncedLyrics by App.settings.syncedLyrics.state.collectAsState()
-        val smallerFont by App.settings.smallerFont.state.collectAsState()
         val rowMark by App.settings.rowMark.state.collectAsState()
         val sources by App.settings.sources.state.collectAsState()
         val layoutMode by App.settings.layoutMode.state.collectAsState()
@@ -100,12 +99,6 @@ class AppearanceScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
                 if (sources.any { it.supportsLikes || it.supportsDownloads }) {
                     item {
                         TextRow(title = "Indicator Icon", value = rowMark.label) { go { RowMarkScreen(it) } }
-                    }
-                }
-                item {
-                    // The music lists a size down, for more on a screen; the grey lines stay readable.
-                    ToggleRow("Smaller Library Font", smallerFont) {
-                        App.scope.launch { App.settings.smallerFont.set(!smallerFont) }
                     }
                 }
                 item {
@@ -170,8 +163,9 @@ class TestScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
 
     @Composable
     override fun Content() {
-        // None on trial now: the page stays for the next.
-        val trials = emptyList<Pair<String, Pref<Boolean>>>()
+        val trials = listOf(
+            "Hide Home Icons" to App.settings.hideHomeIcons,
+        )
 
         // Rows a step below the other settings pages', so a trial's whole name fits.
         ListScreen(onBack = { goBack() }, title = "Test") {
@@ -358,30 +352,25 @@ class ClearDownloadsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed
  * starts again straight after — see App.deleteAllDownloads. [then] runs once done.
  */
 private fun SimpleLightScreen<*>.confirmClearDownloads(source: MusicSource?, then: suspend () -> Unit) {
-    navigateTo<Boolean>(
-        {
-            ConfirmScreen(
-                it,
-                title = if (source == null) "Clear All Downloads" else "Clear ${source.name} Downloads",
-                message = if (source == null) {
-                    "This removes every source's downloaded music from this phone. Your " +
-                        "libraries on the servers are untouched."
-                } else {
-                    "This removes ${source.name}'s downloaded music from this phone. Its " +
-                        "library on the server is untouched."
-                },
-                confirmLabel = "Clear",
-            )
+    confirm(
+        if (source == null) {
+            "Are you sure you want to clear all downloads?"
+        } else {
+            "Are you sure you want to clear the downloads from ${source.name}?"
         },
-        resultCallback = { confirmed ->
-            if (confirmed == true) {
-                App.scope.launch {
-                    if (source == null) App.deleteAllDownloads() else App.deleteDownloadsFor(source)
-                    withContext(Dispatchers.Main) { then() }
-                }
-            }
+        detail = if (source == null) {
+            "This removes every source's downloaded music from this phone. Your " +
+                "libraries on the servers are untouched."
+        } else {
+            "This removes its downloaded music from this phone. Its library on " +
+                "the server is untouched."
         },
-    )
+    ) {
+        App.scope.launch {
+            if (source == null) App.deleteAllDownloads() else App.deleteDownloadsFor(source)
+            withContext(Dispatchers.Main) { then() }
+        }
+    }
 }
 
 /** A setting each server keeps its own of, set from [StreamsDownloadsScreen]. */

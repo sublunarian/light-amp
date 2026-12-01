@@ -15,6 +15,8 @@ import com.sublunar.amp.ui.components.LIST_EDGE_PX
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -122,8 +124,13 @@ fun SimpleLightScreen<*>.LibraryShell() {
                     TabContent(currentTab)
                 }
             }
-            // Search is a page of its own, with no bar.
-            if (!searchActive) {
+            val songs = rememberSelection("songs")
+            if (songs.active && currentTab == LibraryTab.SONGS && !libraryIndex && !searchActive) {
+                SelectionBar(songs) {
+                    openSelectionActions(songs.pick(App.sortedSongs.value.items) { it.id }, songs)
+                }
+            } else if (!searchActive) {
+                // Search is a page of its own, with no bar.
                 Navbar(
                     current = if (libraryIndex || searchActive) null else currentTab,
                     onSelect = { LibraryNav.tapTab(it) },
@@ -460,9 +467,7 @@ private fun SimpleLightScreen<*>.SongsTab(header: Boolean = true) {
     Column(Modifier.fillMaxSize()) {
         if (header) {
             if (selection.active) {
-                SelectionHeader(selection) {
-                    openSelectionActions(selection.pick(rows.items) { it.id }, selection)
-                }
+                SelectionHeader(selection)
             } else {
                 TabHeader(LibraryTab.SONGS)
             }
@@ -609,6 +614,7 @@ private fun SimpleLightScreen<*>.PlaylistsTab(header: Boolean = true) {
 @Composable
 private fun SimpleLightScreen<*>.LibraryIndex() {
     val page by LibraryNav.indexPage.collectAsState()
+    val noIcons by App.settings.hideHomeIcons.state.collectAsState()
 
     // A Column of its own: the shell hands each page a Box.
     Column(modifier = Modifier.fillMaxSize()) {
@@ -624,7 +630,17 @@ private fun SimpleLightScreen<*>.LibraryIndex() {
             val anchor = "index:${page.kind.name.lowercase()}:${page.downloaded}"
             val rows: LazyListScope.() -> Unit = {
                 lines.forEach { line ->
-                    item { IndexLine(line.title, line.icon, line.iconScale, pitch, line.onLongClick, line.onClick) }
+                    item {
+                        IndexLine(
+                            line.title,
+                            line.icon.takeUnless { noIcons },
+                            tabSizedScale(line),
+                            if (line.tab != null) tabGlyphLiftPx(line.tab) * TAB_TO_INDEX else 0f,
+                            pitch,
+                            line.onLongClick,
+                            line.onClick,
+                        )
+                    }
                 }
             }
             if (page.kind == IndexPage.Kind.GENRES) {
@@ -644,6 +660,10 @@ private class IndexEntry(
     val icon: ImageVector?,
     /** The glyph's size in its slot, for one that draws larger than the rest. */
     val iconScale: Float = 1f,
+    /** The tab whose glyph this is, where it is one's — see [tabSizedScale]. */
+    val tab: LibraryTab? = null,
+    /** Left at its own size by [tabSizedScale]: finer lines than the rest, which shrinking would lose. */
+    val keepsSize: Boolean = false,
     val onLongClick: (() -> Unit)? = null,
     val onClick: () -> Unit,
 )
@@ -728,7 +748,14 @@ private fun homeLines(page: IndexPage): List<IndexEntry> {
             HomeCategory.DOWNLOADED -> ({ LibraryNav.openLibraryIndex(IndexPage(IndexPage.Kind.HOME, downloaded = true)) })
         }
         val scale = if (category == HomeCategory.DOWNLOADED) DOWNLOADED_GLYPH_SCALE else 1f
-        IndexEntry(category.title, iconFor(category, downloadGlyph), scale, onClick = open)
+        IndexEntry(
+            category.title,
+            iconFor(category, downloadGlyph),
+            scale,
+            tabOf(category),
+            keepsSize = category == HomeCategory.GENRES,
+            onClick = open,
+        )
     }
 }
 
@@ -737,7 +764,7 @@ private fun homeLines(page: IndexPage): List<IndexEntry> {
 private fun favoriteLines(page: IndexPage): List<IndexEntry> {
     val holdings by App.library.holdings.collectAsState()
     return likedTabs(holdings, page.downloaded).map { tab ->
-        IndexEntry(tab.title, iconFor(tab)) {
+        IndexEntry(tab.title, iconFor(tab), tab = tab) {
             openNarrowed(tab, page, App.Narrowing(liked = true, downloaded = page.downloaded))
         }
     }
@@ -829,12 +856,34 @@ private fun iconFor(tab: LibraryTab): ImageVector = when (tab) {
     LibraryTab.SONGS -> AppIcons.MusicNote
 }
 
+/** The tab a home category is, if it is one. */
+private fun tabOf(category: HomeCategory): LibraryTab? = when (category) {
+    HomeCategory.PLAYLISTS -> LibraryTab.PLAYLISTS
+    HomeCategory.ARTISTS -> LibraryTab.ARTISTS
+    HomeCategory.ALBUMS -> LibraryTab.ALBUMS
+    HomeCategory.SONGS -> LibraryTab.SONGS
+    HomeCategory.GENRES, HomeCategory.FAVORITES, HomeCategory.DOWNLOADED -> null
+}
+
+/**
+ * [line]'s glyph in the tab bar's proportions. A tab's takes the bar's own
+ * trim (see [tabGlyphScale]); one the bar doesn't have keeps its size beside Albums',
+ * except Genres' masks, which keep their own.
+ */
+private fun tabSizedScale(line: IndexEntry): Float {
+    if (line.keepsSize) return line.iconScale
+    val trim = tabGlyphScale(line.tab ?: LibraryTab.ALBUMS)
+    return line.iconScale * trim * NAV_ICON_PX * TAB_TO_INDEX / INDEX_GLYPH_PX
+}
+
 /** A row of the home list, as 0.8.2 drew it: the glyph, then the name at Copy, [pitch] tall. */
 @Composable
 private fun IndexLine(
     title: String,
     icon: ImageVector?,
     iconScale: Float,
+    /** How far the glyph rises in its slot, in canvas pixels. */
+    iconLiftPx: Float,
     pitch: Dp,
     onLongClick: (() -> Unit)?,
     onClick: () -> Unit,
@@ -851,7 +900,12 @@ private fun IndexLine(
         if (icon != null) {
             // In a slot of the one size, so a smaller glyph moves no name.
             Box(Modifier.size(px(INDEX_GLYPH_PX)), contentAlignment = Alignment.Center) {
-                AppIcon(icon, size = px(INDEX_GLYPH_PX) * iconScale)
+                AppIcon(
+                    icon,
+                    // A glyph's box can be larger than the slot its ink fits in.
+                    modifier = Modifier.wrapContentSize(unbounded = true).offset(y = -px(1) * iconLiftPx),
+                    size = px(INDEX_GLYPH_PX) * iconScale,
+                )
             }
             Spacer(Modifier.width(px(INDEX_GLYPH_GAP_PX)))
         }
@@ -868,11 +922,16 @@ private fun IndexLine(
 private const val INDEX_ROWS_PER_SCREEN = 7
 
 /**
- * The glyph and the air after it, as an action row (Shuffle, All Songs) sets
+ * The glyph and the air after it, as an action row (Shuffle) sets
  * them beside its name, scaled from that row's Fine to this list's Copy.
  */
 private const val INDEX_GLYPH_PX = ROW_ACTION_ICON_PX * LightType.COPY_PX / LightType.FINE_PX
 private const val INDEX_GLYPH_GAP_PX = ROW_GAP_PX * LightType.COPY_PX / LightType.FINE_PX
+
+/**
+ * The home list's glyphs beside the tab bar's: Playlists', the widest, fits its slot.
+ */
+private const val TAB_TO_INDEX = 0.75f
 
 /** Light's download arrow drew 67px tall here, the tallest of the list: this brings it to the Albums stack's 63. */
 private const val DOWNLOADED_GLYPH_SCALE = 63f / 67f

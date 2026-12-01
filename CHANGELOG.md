@@ -2,9 +2,35 @@
 
 ## Unreleased
 
+### Added
+
+- Tap the artist on an album's page to open theirs.
+- Artist photos at the top of their pages, while artwork is on. Hold one to see it full screen.
+- Add to Playlist in an artist's menu.
+- Rate artists, on Navidrome and gonic.
+- Rename or delete a playlist from its page's menu, and edit one by holding it in the list.
+- Dots at the bottom of album pages and artists' lists show there's more below.
+
 ### Changed
 
+- Artist and album pages have +, Play and Shuffle icons. An album's menu is now its +.
+- The first release type on an artist's page sits closer to the icons above it.
+- Album pages have a larger cover, centred at the top of the screen.
+- Back returns to the page you came from, after you open an album or artist from a link, a menu or search.
+- The home page's icons match the tab icons' sizes.
+- Long titles and names fill each line before they wrap.
+- Like and Rating come first in every menu that has them.
+- While you select songs or edit a playlist, the actions are at the bottom of the page.
+- Deleting a playlist, or removing songs while editing one, asks first on its own page. Amp's other confirmations look the same.
+- Smaller Library Font is gone: lists are always the regular size.
+- The All Songs page is gone from artists' menus.
+- Song Info is a simple centred page, now with the release date. With no artwork in the player, tap the song's name to open it.
 - Built on Light's SDK 0.2.13.
+
+### Fixed
+
+- The scroll bar stopped short of the bottom on short albums.
+- In album grids, the scroll bar moves smoothly instead of a row at a time.
 
 ## 0.10.0
 

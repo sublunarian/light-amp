@@ -199,22 +199,3 @@ class SizeLimitScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
         }
     }
 }
-
-/** Generic destructive confirmation; returns true only if confirmed. */
-class ConfirmScreen(
-    sealed: SealedLightActivity,
-    private val title: String,
-    private val message: String,
-    private val confirmLabel: String,
-) : AmpScreen<Boolean>(sealed) {
-    @Composable
-    override fun Content() {
-        ListScreen(onBack = { goBack(false) }, title = title) {
-            ScrollableList {
-                item { SectionLabel(message) }
-                item { TextRow(title = confirmLabel) { goBack(true) } }
-                item { TextRow(title = "Cancel") { goBack(false) } }
-            }
-        }
-    }
-}

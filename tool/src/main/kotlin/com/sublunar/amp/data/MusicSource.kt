@@ -342,6 +342,9 @@ data class MusicSource(
     /** Star ratings — on a Subsonic server, only where it turned out to have `setRating`. */
     val supportsRatings: Boolean get() = capabilities.ratings
 
+    /** Star ratings for artists — on the Subsonic servers known to keep them, see SubsonicProvider. */
+    val supportsArtistRatings: Boolean get() = capabilities.artistRatings
+
     /**
      * A radio seeded by one song — see [MusicServer.getSimilarSongs]. Every
      * server has one: Subsonic's `getSimilarSongs`, Plex's stations, Jellyfin's

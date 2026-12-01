@@ -116,6 +116,7 @@ class NowPlayingScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
      * (willHide): the player is still where Amp should reopen.
      */
     override fun willShow() {
+        super.willShow()
         LibraryNav.record(LastSection.NOW_PLAYING)
     }
 
@@ -375,8 +376,9 @@ class NowPlayingScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                // A tap opens the text whole.
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().appClickable { go { SongInfoScreen(it, current) } },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     // Artist above the song, album below it, each one line, cut

@@ -1,5 +1,6 @@
 package com.sublunar.amp.ui.screens
 
+import com.sublunar.amp.ui.SDK_GREY
 import com.sublunar.amp.ui.components.SCROLLBAR_LANE_PX
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -57,7 +58,7 @@ import com.sublunar.amp.ui.components.LIST_EDGE_PX
 import com.sublunar.amp.ui.components.ListScrollBar
 import com.sublunar.amp.ui.components.ROW_ART_PX
 import com.sublunar.amp.ui.components.ROW_GAP_PX
-import com.sublunar.amp.ui.components.listRowPx
+import com.sublunar.amp.ui.components.ROW_H_PX
 import com.sublunar.amp.ui.components.RowSubtitle
 import com.sublunar.amp.ui.components.SelectionArtwork
 import com.sublunar.amp.ui.components.SelectionHeader
@@ -95,8 +96,8 @@ internal fun queueIndexOf(key: String, queue: List<Track>): Int? =
     key.substringBefore('-').toIntOrNull()?.takeIf { it in queue.indices && queueKey(it, queue[it]) == key }
 
 /**
- * The queue: a header naming the page (while selecting, the count and the
- * selection controls), the list, and shuffle and repeat in a bar at the foot.
+ * The queue: a header naming the page (while selecting, the count), the list, and
+ * shuffle and repeat in a bar at the foot (while selecting, what to do with the songs).
  */
 @Composable
 internal fun SimpleLightScreen<*>.QueuePlayer(queue: List<Track>, index: Int, onBack: () -> Unit) {
@@ -106,22 +107,7 @@ internal fun SimpleLightScreen<*>.QueuePlayer(queue: List<Track>, index: Int, on
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (selection.active) {
-            SelectionHeader(
-                selection = selection,
-                onDelete = {
-                    App.playback.removeFromQueue(selection.selected)
-                    // Stay in selection mode with nothing chosen: pruning a
-                    // queue is usually more than one pass.
-                    selection.begin()
-                },
-                onConfirm = {
-                    openSelectionActions(
-                        selection.pick(queue) { it.id },
-                        selection,
-                        fromQueue = true,
-                    )
-                },
-            )
+            SelectionHeader(selection)
         } else {
             AppHeader(
                 onBack = onBack,
@@ -159,6 +145,21 @@ internal fun SimpleLightScreen<*>.QueuePlayer(queue: List<Track>, index: Int, on
             // In the margin past the grab bars, as every list keeps it.
             ListScrollBar(listState)
         }
+        if (selection.active) {
+            SelectionBar(
+                selection,
+                Modifier.align(Alignment.BottomStart),
+                onDelete = {
+                    App.playback.removeFromQueue(selection.selected)
+                    // Stay in selection mode with nothing chosen: pruning a
+                    // queue is usually more than one pass.
+                    selection.begin()
+                },
+            ) {
+                openSelectionActions(selection.pick(queue) { it.id }, selection, fromQueue = true)
+            }
+            return@Box
+        }
         // Shuffle and repeat as a bar of their own: the queue is where you set
         // how it will be played.
         Row(
@@ -189,11 +190,12 @@ internal fun SimpleLightScreen<*>.QueuePlayer(queue: List<Track>, index: Int, on
 
 /**
  * The queue's page title: its name, and where in it you are. A column even with
- * nothing under it, so the title doesn't shift as a second line arrives.
+ * nothing under it, so the title doesn't shift as a second line arrives. The
+ * line is the SDK's grey, as the player's is.
  */
 @Composable
 private fun QueueTitle(title: String, subtitle: String?) {
-    TitleCard(title, subtitle.orEmpty())
+    TitleCard(title, subtitle.orEmpty(), bottomColour = SDK_GREY)
 }
 
 /**
@@ -234,8 +236,7 @@ private fun SimpleLightScreen<*>.QueueView(
 ) {
     val drag = rememberDragReorderState<String>()
     val artworkHidden by App.hideListArtwork.collectAsState()
-    val queueRowPx = listRowPx(artworkHidden)
-    val rowPx = with(LocalDensity.current) { px(queueRowPx).toPx() }
+    val rowPx = with(LocalDensity.current) { px(ROW_H_PX).toPx() }
     // Read unconditionally, branch on the result — see ARCHITECTURE.md on
     // conditional composable calls.
     val rules by App.rules.collectAsState()
@@ -301,7 +302,7 @@ private fun SimpleLightScreen<*>.QueueView(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(px(queueRowPx))
+                            .height(px(ROW_H_PX))
                             .onGloballyPositioned { drag.rowCoords[rowKey] = it }
                             // Real row goes invisible; DragOverlay draws the floating stand-in.
                             .alpha(if (isDragging) 0f else if (isPast || mustWait) LocalDimTextAlpha.current else 1f)
@@ -396,7 +397,7 @@ private fun BoxScope.DragOverlay(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(px(listRowPx(App.hideListArtwork.collectAsState().value)))
+                .height(px(ROW_H_PX))
                 .align(Alignment.TopStart)
                 .graphicsLayer { translationY = top + fingerOffsetY }
                 .padding(start = px(QUEUE_START_PX), end = px(QUEUE_HANDLE_END_PX)),

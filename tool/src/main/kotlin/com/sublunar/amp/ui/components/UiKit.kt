@@ -344,28 +344,6 @@ val LocalMenuListType = compositionLocalOf<RowType?> { null }
 /** The tick's size, as a multiple of the SDK icon's own. */
 private const val CHECK_SCALE = 1.4f
 
-/**
- * Something stated whole rather than a row that does something: its name small
- * above, its value on as many lines as it takes. For text cut short elsewhere.
- */
-@Composable
-fun InfoRow(label: String, value: String) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = px(MENU_ROW_INSET_PX), top = px(MENU_PAD_PX), bottom = px(MENU_PAD_PX)),
-    ) {
-        MenuLabel(label)
-        MenuLine(
-            value,
-            disabled = false,
-            heading = LocalMenuHeading.current,
-            list = LocalMenuListType.current,
-            maxLines = Int.MAX_VALUE,
-        )
-    }
-}
-
 /** A menu row's main line, in Light's Copy (see [TextRow]). */
 @Composable
 private fun MenuLine(
@@ -373,10 +351,9 @@ private fun MenuLine(
     disabled: Boolean,
     heading: Boolean = false,
     list: RowType? = null,
-    maxLines: Int = 1,
 ) {
     if (list != null) {
-        AppText(text, pxSp(list.titlePx), lineHeight = pxSp(list.titleLinePx), role = list.titleRole, disabled = disabled, maxLines = maxLines)
+        AppText(text, pxSp(list.titlePx), lineHeight = pxSp(list.titleLinePx), role = list.titleRole, disabled = disabled, maxLines = 1)
         return
     }
     AppText(
@@ -385,7 +362,7 @@ private fun MenuLine(
         lineHeight = pxSp(if (heading) LightType.HEADING_LINE_PX else MENU_LINE_PX),
         role = if (heading) TextRole.Heading else TextRole.Copy,
         disabled = disabled,
-        maxLines = maxLines,
+        maxLines = 1,
     )
 }
 

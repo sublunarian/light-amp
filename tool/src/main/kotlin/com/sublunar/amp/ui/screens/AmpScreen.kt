@@ -14,6 +14,11 @@ import com.thelightphone.sdk.SimpleLightScreen
  * PlaybackController.handleVolumeKey. The root, BootScreen, does the same.
  */
 abstract class AmpScreen<R>(sealed: SealedLightActivity) : SimpleLightScreen<R>(sealed) {
+    /** An override calls this one, which keeps [BackTrail] in step. */
+    override fun willShow() {
+        BackTrail.shown(this)
+    }
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean =
         App.playback.handleVolumeKey(keyCode) || super.onKeyDown(keyCode, event)
 }

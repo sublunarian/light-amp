@@ -70,9 +70,9 @@ won't show up.
 adb push ~/Music/some-album "/sdcard/Music/Amp/"
 ```
 
-Sub-folders are fine. Names come from the tags rather than the folders, and
-artwork has to be embedded in the files. A `cover.jpg` next to them won't show.
-APE, WavPack and DSD files are skipped.
+Sub-folders are fine. Names come from the tags rather than the folders. Artwork
+can be embedded in the files, or a `cover.jpg` next to them if you allow Amp to
+see photos. APE, WavPack and DSD files are skipped.
 
 Playlists live in `Music/Amp/Playlists` as `.m3u8`. One you drop in there shows
 up in Amp, but Amp can't change or delete it.

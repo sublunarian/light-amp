@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.width
@@ -165,7 +164,7 @@ fun TrackRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(px(if (big) TALL_ROW_H_PX else if (oneLine) oneLinePx ?: type.oneLinePx else listRowPx(artworkHidden)))
+            .height(px(if (big) TALL_ROW_H_PX else if (oneLine) oneLinePx ?: type.oneLinePx else type.rowPx))
             .rowClickable(onClick = onClick, onLongClick = onLongClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -268,30 +267,14 @@ class RowType(
     val rowPx: Int,
     /** The pitch of a one-line row (artists, playlists). */
     val oneLinePx: Int,
-    /** An album track's row with two lines under its title: the second takes some of the air between rows. */
-    val tallPx: Int,
 )
 
-private val LIST_TYPE = RowType(
+/** Every list's type and pitch, with covers or without. */
+val ROW_TYPE = RowType(
     ROW_TITLE_PX, ROW_TITLE_LINE_PX, TextRole.Fine,
     ROW_SUB_PX, ROW_SUB_LINE_PX, TextRole.Detail,
-    ROW_H_PX, ROW_TEXT_H_PX, ROW_H_PX + ROW_SUB_LINE_PX - 21,
+    ROW_H_PX, ROW_TEXT_H_PX,
 )
-
-/**
- * Smaller Library Font: 46/52 of every size above but the grey lines, which stay the SDK's detail,
- * the smallest of Light's own sizes: the title between the lists' and theirs.
- */
-private val SMALL_LIST_TYPE = RowType(46, 53, TextRole.Fine, ROW_SUB_PX, 53, TextRole.Detail, 134, 102, 169)
-
-/** Every list's type and pitch, with covers or without: a step smaller with Smaller Library Font on. */
-val ROW_TYPE: RowType
-    @Composable get() = if (App.settings.smallerFont.state.collectAsState().value) SMALL_LIST_TYPE else LIST_TYPE
-
-/** A two-line row's height: the type's without covers, the cover's own with them. */
-@Composable
-fun listRowPx(artworkHidden: Boolean): Int = if (artworkHidden) ROW_TYPE.rowPx else ROW_H_PX
-
 
 /**
  * The list's type and pitch, in canvas pixels: a notch under Light's own Music list
@@ -340,17 +323,12 @@ private const val DOWNLOAD_MARK_PX = 33
 /** An action row's icon, centred in the cover's box where a list has covers. */
 const val ROW_ACTION_ICON_PX = 57
 
-/** Light's play triangle fills its box solid, so it takes less of it to stand level with Shuffle's lines. */
-private const val PLAY_GLYPH_PX = 40
-
-/** Kept clear at each side of the screen before [CentredPlayRow] halves what is left. */
-private const val PLAY_ROW_MARGIN_PX = 80
 const val ROW_ACTION_H_PX = 102
 
 /** List padding, so a row's own left edge lines up with Light's music list. */
 const val LIST_EDGE_PX = 21
 
-/** The album page's margin inside the list, and the artist page's headings': with [LIST_EDGE_PX], 40px from the screen's edge. */
+/** Where a list's headings start, the artist page's and search's: with [LIST_EDGE_PX], 40px from the screen's edge. */
 const val ROW_LEAD_PX = 40 - LIST_EDGE_PX
 
 /** Where a library list row's content starts, 72px from the screen's edge: the download mark sits in the room it makes. */
@@ -501,7 +479,7 @@ fun PlayAllRow(
         !headsList -> ROW_ACTION_H_PX
         tall -> TALL_ROW_H_PX
         oneLineList && artworkHidden -> type.oneLinePx
-        else -> listRowPx(artworkHidden)
+        else -> type.rowPx
     }
     Row(
         modifier = Modifier
@@ -528,35 +506,65 @@ fun ShuffleRow(
     PlayAllRow(AppIcons.Shuffle, label, headsList = true, tallList = tallList, onClick = onClick)
 }
 
-/** Play and Shuffle, each centred in its own half of the screen inside [PLAY_ROW_MARGIN_PX]. */
+/**
+ * An artist's or an album's Add, Play and Shuffle as glyphs alone, side by side in
+ * the middle of the screen. Add is ringed once it is [liked], as the player's is.
+ */
 @Composable
-fun CentredPlayRow(onPlay: () -> Unit, onShuffle: () -> Unit, playLabel: String = "Play") {
+fun GlyphPlayRow(
+    liked: Boolean,
+    onAdd: () -> Unit,
+    onPlay: () -> Unit,
+    onShuffle: () -> Unit,
+    heightPx: Int = GLYPH_PLAY_ROW_PX,
+) {
     Row(
         modifier = Modifier
-            .height(px(ROW_TYPE.rowPx))
-            // The list insets its rows unevenly: the halves are the screen's, edge to edge.
+            .height(px(heightPx))
+            // The list insets its rows unevenly: this is centred on the screen, edge to edge.
             .wrapContentWidth(Alignment.Start, unbounded = true)
             .offset(x = -px(LIST_EDGE_PX))
-            .width(px(CANVAS_W_PX))
-            .padding(horizontal = px(PLAY_ROW_MARGIN_PX)),
+            .width(px(CANVAS_W_PX)),
+        horizontalArrangement = Arrangement.Center,
     ) {
-        HalfScreenAction(AppIcons.PlayArrow, playLabel, PLAY_GLYPH_PX, onPlay)
-        HalfScreenAction(AppIcons.Shuffle, "Shuffle", ROW_ACTION_ICON_PX, onShuffle)
+        GlyphAction(onAdd) {
+            AppIcon(
+                if (liked) AppIcons.AddCircle else AppIcons.Add,
+                size = px(if (liked) ROW_ACTION_ICON_PX else GLYPH_ADD_BOX_PX),
+            )
+        }
+        GlyphAction(onPlay) {
+            // Nudged so the triangle looks centred, as on the player.
+            AppIcon(
+                AppIcons.PlayArrow,
+                modifier = Modifier.offset(x = px(GLYPH_PLAY_NUDGE_PX)),
+                size = px(GLYPH_PLAY_PX),
+            )
+        }
+        GlyphAction(onShuffle) { AppIcon(AppIcons.Shuffle, size = px(ROW_ACTION_ICON_PX)) }
     }
 }
 
 @Composable
-private fun RowScope.HalfScreenAction(icon: ImageVector, label: String, iconPx: Int, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier.weight(1f).fillMaxHeight().appClickable(onClick = onClick),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AppIcon(icon, size = px(iconPx))
-        Spacer(Modifier.width(px(ROW_GAP_PX)))
-        RowTitle(label, type = ROW_TYPE)
-    }
+private fun GlyphAction(onClick: () -> Unit, glyph: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier.width(px(GLYPH_COLUMN_PX)).fillMaxHeight().appClickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { glyph() }
 }
+
+/** Each glyph's touch area, so their centres are this far apart: closer than the player's 260. */
+private const val GLYPH_COLUMN_PX = 200
+
+/** Play as tall as the player's, and its nudge. */
+private const val GLYPH_PLAY_PX = 80
+private const val GLYPH_PLAY_NUDGE_PX = 8
+
+/** The plus fills three fifths of its box: 44px here, beside Shuffle's 47. */
+private const val GLYPH_ADD_BOX_PX = 74
+
+/** On an artist's page, with a one-line name above and the gap below, leaves a list exactly four records' rows. */
+const val GLYPH_PLAY_ROW_PX = 198
 
 @Composable
 private fun ActionButton(
@@ -592,9 +600,6 @@ private const val NUMBERED_SUB_LINE_PX = ROW_SUB_LINE_PX
 private const val NUMBERED_ROW_H_PX = ROW_H_PX
 private const val NUMBERED_ROW_TALL_PX = ROW_H_PX + ROW_SUB_LINE_PX - 21
 
-/** The air a [NumberedRow] with one line under its title leaves above its lines. */
-fun numberedRowTopPx(): Int = (NUMBERED_ROW_H_PX - NUMBERED_TITLE_LINE_PX - NUMBERED_SUB_LINE_PX) / 2
-
 /** Air between a number's right edge and the title axis: a cover's gap less 8px, as a number is narrower than a cover. */
 private const val NUMBER_GAP_PX = ROW_GAP_PX - 8
 
@@ -607,10 +612,9 @@ private const val NUMBER_GAP_PX = ROW_GAP_PX - 8
  */
 @Composable
 fun rememberNumberColumn(numbers: List<Int>): Dp {
-    val type = ROW_TYPE
     val style = appTextStyle(
-        pxSp(type.titlePx),
-        lineHeight = pxSp(type.titleLinePx),
+        pxSp(NUMBERED_TITLE_PX),
+        lineHeight = pxSp(NUMBERED_TITLE_LINE_PX),
         role = TextRole.Fine,
         exact = true,
     )
@@ -647,9 +651,8 @@ fun NumberedRow(
 ) {
     // A long title wraps, the row growing a title line for each line past the
     // first, the air above and below its lines as a one-line title's.
-    val type = ROW_TYPE
-    val rowPx = if (subtitle.isNotBlank()) type.tallPx else type.rowPx
-    val linesPx = type.titleLinePx + type.subLinePx * (if (subtitle.isNotBlank()) 2 else 1)
+    val rowPx = if (subtitle.isNotBlank()) NUMBERED_ROW_TALL_PX else NUMBERED_ROW_H_PX
+    val linesPx = NUMBERED_TITLE_LINE_PX + NUMBERED_SUB_LINE_PX * (if (subtitle.isNotBlank()) 2 else 1)
     val numberLead = numberColumn + px(NUMBER_GAP_PX)
     Row(
         modifier = Modifier
@@ -680,7 +683,7 @@ fun NumberedRow(
                             .padding(end = px(NUMBER_GAP_PX))
                             .then(
                                 // The waveform on the first of a wrapped title's lines, not the middle of them all.
-                                if (current) Modifier.align(Alignment.Top).height(px(type.titleLinePx))
+                                if (current) Modifier.align(Alignment.Top).height(px(NUMBERED_TITLE_LINE_PX))
                                 else Modifier.alignByBaseline(),
                             ),
                         // To the right of the column, from the list's own edge: the
@@ -692,8 +695,8 @@ fun NumberedRow(
                         } else {
                             AppText(
                                 number.toString(),
-                                pxSp(type.titlePx),
-                                lineHeight = pxSp(type.titleLinePx),
+                                pxSp(NUMBERED_TITLE_PX),
+                                lineHeight = pxSp(NUMBERED_TITLE_LINE_PX),
                                 role = TextRole.Fine,
                                 exact = true,
                                 dim = true,
@@ -705,10 +708,8 @@ fun NumberedRow(
                 }
                 AppText(
                     title,
-                    pxSp(type.titlePx),
-                    lineHeight = pxSp(type.titleLinePx),
-                    // Wrapped in lines of about even length, not a word left over.
-                    balanced = true,
+                    pxSp(NUMBERED_TITLE_PX),
+                    lineHeight = pxSp(NUMBERED_TITLE_LINE_PX),
                     exact = true,
                     modifier = Modifier.weight(1f).alignByBaseline(),
                 )
@@ -716,8 +717,8 @@ fun NumberedRow(
             if (subtitle.isNotBlank()) {
                 AppText(
                     subtitle,
-                    pxSp(type.subPx),
-                    lineHeight = pxSp(type.subLinePx),
+                    pxSp(NUMBERED_SUB_PX),
+                    lineHeight = pxSp(NUMBERED_SUB_LINE_PX),
                     dim = true,
                     maxLines = 1,
                     exact = true,
@@ -726,8 +727,8 @@ fun NumberedRow(
             }
             AppText(
                 detail,
-                pxSp(type.subPx),
-                lineHeight = pxSp(type.subLinePx),
+                pxSp(NUMBERED_SUB_PX),
+                lineHeight = pxSp(NUMBERED_SUB_LINE_PX),
                 dim = true,
                 maxLines = 1,
                 exact = true,
@@ -757,8 +758,10 @@ fun ScrollableList(
     state: LazyListState = rememberLazyListState(),
     /** False for the few lists without the bar and its lane. */
     scrollBar: Boolean = true,
-    /** The bar only while the list moves, fading after, as the album grid's: the lane stays, so nothing shifts. */
+    /** The bar only while the list moves, fading after, as the album grid's, with dots for more below while it is away: the lane stays, so nothing shifts. */
     fadingBar: Boolean = false,
+    /** Where the fading bar starts: below a header the list runs behind. */
+    barTopPx: Int = 0,
     content: LazyListScope.() -> Unit,
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
@@ -771,7 +774,12 @@ fun ScrollableList(
             content = content,
         )
         if (scrollBar && fadingBar) {
-            OverlayScrollBar(rememberScrollTarget(state), scrolling = state.isScrollInProgress)
+            OverlayScrollBar(
+                rememberScrollTarget(state),
+                scrolling = state.isScrollInProgress,
+                moreBelow = state.canScrollForward,
+                topPx = barTopPx,
+            )
         } else if (scrollBar) {
             ListScrollBar(state)
         }

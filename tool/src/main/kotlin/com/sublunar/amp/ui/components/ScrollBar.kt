@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
@@ -26,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
+import com.sublunar.amp.ui.SDK_GREY
 import com.sublunar.amp.ui.px
 import com.thelightphone.sdk.ui.LightThemeTokens
 import kotlin.math.roundToInt
@@ -111,9 +113,18 @@ fun BoxScope.ListScrollBar(target: ScrollTarget, lane: Dp = px(SCROLLBAR_LANE_PX
  * tool shows it: over the content at the right edge while the list moves and for a
  * moment after, then gone. Grabbing it while it shows drags the list; hidden, it
  * takes no touches, so the covers under it stay tappable.
+ *
+ * [moreBelow] puts [MoreBelowDots] at its foot while it is away: they fade out as
+ * the list starts to move, and in only once it has stopped and the bar is going.
+ * [topPx] keeps the bar below a header the list runs behind.
  */
 @Composable
-fun BoxScope.OverlayScrollBar(target: ScrollTarget, scrolling: Boolean) {
+fun BoxScope.OverlayScrollBar(
+    target: ScrollTarget,
+    scrolling: Boolean,
+    moreBelow: Boolean = false,
+    topPx: Int = 0,
+) {
     var dragging by remember { mutableStateOf(false) }
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(scrolling || dragging) {
@@ -129,6 +140,16 @@ fun BoxScope.OverlayScrollBar(target: ScrollTarget, scrolling: Boolean) {
         animationSpec = tween(if (shown) OVERLAY_FADE_IN_MS else OVERLAY_FADE_OUT_MS),
         label = "overlayScrollBar",
     )
+    // A fade of their own, not the bar's turned round: scrolling up from the end puts
+    // more below before the bar is up, and they would flash in. [scrolling] is read
+    // beside [shown], which only follows it a frame later.
+    val dotsShown = moreBelow && !scrolling && !dragging && !shown
+    val dotsAlpha by animateFloatAsState(
+        targetValue = if (dotsShown) 1f else 0f,
+        animationSpec = tween(if (dotsShown) OVERLAY_FADE_IN_MS else OVERLAY_FADE_OUT_MS),
+        label = "moreBelowDots",
+    )
+    if (dotsAlpha > 0f) MoreBelowDots(dotsAlpha)
     val total = target.totalItems
     val visible = target.visibleItems
     if (alpha == 0f || total == 0 || visible == 0 || visible >= total) return
@@ -143,6 +164,7 @@ fun BoxScope.OverlayScrollBar(target: ScrollTarget, scrolling: Boolean) {
         modifier = Modifier
             .align(Alignment.TopEnd)
             // The list's whole height, as the lists' own bar takes.
+            .padding(top = px(topPx))
             .fillMaxHeight()
             // The lists' lane, so every bar in the app stands on one line.
             .width(px(SCROLLBAR_LANE_PX))
@@ -202,6 +224,30 @@ fun BoxScope.OverlayScrollBar(target: ScrollTarget, scrolling: Boolean) {
         )
     }
 }
+
+/**
+ * There is more to scroll to, as the stock Notes tool says it, here at the
+ * foot of the bar's lane, where it covers nothing. Grey and small, and takes no
+ * touches: the player's menu is the same glyph, large and white.
+ */
+@Composable
+private fun BoxScope.MoreBelowDots(alpha: Float) {
+    Box(
+        modifier = Modifier
+            .align(Alignment.BottomEnd)
+            .width(px(SCROLLBAR_LANE_PX))
+            .alpha(alpha),
+        contentAlignment = Alignment.Center,
+    ) {
+        AppIcon(AppIcons.More, size = px(MORE_DOTS_PX), tint = SDK_GREY)
+    }
+}
+
+/**
+ * Notes' dots: 38px across. The glyph is centred in a square box, which ends the
+ * dots 16px above the bar, level with the last track's line on an album's page.
+ */
+private const val MORE_DOTS_PX = 40
 
 /**
  * The SDK's inside bar on the LP3: a thumb between a tenth and most of the track.

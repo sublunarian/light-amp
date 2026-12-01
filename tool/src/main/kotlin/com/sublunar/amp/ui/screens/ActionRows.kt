@@ -2,9 +2,12 @@ package com.sublunar.amp.ui.screens
 
 import com.sublunar.amp.ui.components.RatingStars
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import com.sublunar.amp.App
 import com.sublunar.amp.data.MusicSource
 import com.sublunar.amp.data.Track
+import com.sublunar.amp.data.WriteResult
 import com.sublunar.amp.data.shuffled
 import com.sublunar.amp.ui.components.TextRow
 import com.thelightphone.sdk.SimpleLightScreen
@@ -62,9 +65,21 @@ fun SimpleLightScreen<Unit>.LikeTrackRow(track: Track) {
 }
 
 @Composable
-fun SimpleLightScreen<*>.RatingRow(id: String, title: String, rating: Int, isAlbum: Boolean) {
+fun SimpleLightScreen<*>.RatingRow(id: String, title: String, rating: Int, isAlbum: Boolean) =
+    RatingRow(title, rating) { App.library.setRating(id, it, isAlbum, previous = rating) }
+
+/** The same for an artist, whose rating is the server's as last read. */
+@Composable
+fun SimpleLightScreen<*>.ArtistRatingRow(name: String) {
+    val rating = App.library.artistRatings.collectAsState().value[name] ?: 0
+    LaunchedEffect(Unit) { App.library.primeArtistRatings() }
+    RatingRow(name, rating) { App.library.setArtistRating(name, it, previous = rating) }
+}
+
+@Composable
+private fun SimpleLightScreen<*>.RatingRow(title: String, rating: Int, save: suspend (Int) -> WriteResult) {
     TextRow(title = "Rating", value = "", valueContent = { RatingStars(rating) }) {
-        go { RatingScreen(it, id, title, rating, isAlbum) }
+        go { RatingScreen(it, title, rating, save) }
     }
 }
 
@@ -101,6 +116,34 @@ fun SimpleLightScreen<Unit>.DownloadRow(
         !downloaded && source.mayDownload -> TextRow(title = addLabel) {
             App.downloader.enqueue(tracks)
             goBack()
+        }
+    }
+}
+
+/**
+ * Rename and Delete for a playlist, each asking first. Neither for a Plex smart
+ * playlist: deleting one there really deletes it (see Playlist.readOnly).
+ * [onRenamed] and [onDeleted] run once it is done, for the menu to leave.
+ */
+@Composable
+fun SimpleLightScreen<*>.RenameAndDeleteRows(
+    playlistId: String,
+    name: String,
+    onRenamed: () -> Unit = {},
+    onDeleted: () -> Unit,
+) {
+    if (App.playlists.allPlaylists.collectAsState().value.firstOrNull { it.id == playlistId }?.readOnly == true) return
+    TextRow(title = "Rename") {
+        enterText("Rename Playlist", name, TextKind.NAME) { newName ->
+            if (newName.isBlank()) return@enterText
+            App.scope.launch { App.playlists.renamePlaylist(playlistId, newName) }
+            onRenamed()
+        }
+    }
+    TextRow(title = "Delete Playlist") {
+        confirm("Are you sure you want to delete this playlist?") {
+            App.scope.launch { App.playlists.deletePlaylist(playlistId) }
+            onDeleted()
         }
     }
 }
