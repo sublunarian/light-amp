@@ -26,7 +26,7 @@ class AlbumActionsScreen(
     private val onArtistPage: String? = null,
     /** Opened from the album page's corner, where the tabs' layout offers Settings as a list's More page does. */
     private val fromAlbumPage: Boolean = false,
-    /** Opened under Downloaded: its downloaded songs only — see [downloadedIdsIf]. */
+    /** Opened under Downloaded: its downloaded songs only, but for the download row — see [downloadedIdsIf]. */
     private val downloaded: Boolean = false,
 ) : AmpScreen<Unit>(sealed), LinkingMenu {
 
@@ -37,9 +37,10 @@ class AlbumActionsScreen(
         val album = remember(albums, albumId) { albums.firstOrNull { it.id == albumId } }
         var tracks by remember(albumId) { mutableStateOf<List<Track>?>(null) }
         LaunchedEffect(albumId) { tracks = App.library.getAlbumTracks(albumId) }
-        val list = tracks.orEmpty().among(downloadedIdsIf(downloaded))
+        val whole = tracks.orEmpty()
+        val list = whole.among(downloadedIdsIf(downloaded))
         val downloadedIds by App.library.downloadedTrackIds.collectAsState()
-        val fullyDownloaded = list.isNotEmpty() && list.all { it.id in downloadedIds }
+        val fullyDownloaded = whole.isNotEmpty() && whole.all { it.id in downloadedIds }
         val layout by App.settings.layoutMode.state.collectAsState()
 
         ListScreen(
@@ -72,7 +73,7 @@ class AlbumActionsScreen(
                 PlayRows(list, play = !fromAlbumPage)
                 QueueRows(list)
                 if (list.isNotEmpty()) AddToPlaylistRow(list.map { it.id }) { goBack() }
-                DownloadRow(source, list, fullyDownloaded, "Download Album")
+                DownloadRow(source, whole, fullyDownloaded, "Download Album")
                 if (album != null && album.artist.isNotBlank() && album.artist != onArtistPage) {
                     TextRow(title = "Go to Artist") {
                         openArtist(album.artist, Parent.tab(LibraryTab.ARTISTS), downloaded = downloaded)
@@ -85,12 +86,14 @@ class AlbumActionsScreen(
 
 /**
  * The album page's "+" sheet, in place of its corner menu: like or rate
- * it, or put its [songs] in the queue, a playlist or on the phone.
+ * it, put its [songs] in the queue or a playlist, or the [whole] album on the
+ * phone: under Downloaded the page has only some of it.
  */
 class AlbumAddScreen(
     sealed: SealedLightActivity,
     private val albumId: String,
     private val songs: List<Track>,
+    private val whole: List<Track>,
 ) : AmpScreen<Unit>(sealed) {
 
     @Composable
@@ -99,7 +102,7 @@ class AlbumAddScreen(
         val albums by App.library.albums.collectAsState()
         val album = remember(albums, albumId) { albums.firstOrNull { it.id == albumId } }
         val downloadedIds by App.library.downloadedTrackIds.collectAsState()
-        val downloaded = songs.all { it.id in downloadedIds }
+        val downloaded = whole.all { it.id in downloadedIds }
 
         ListScreen(onBack = { goBack() }, title = album?.title ?: "Album", headingRows = true) {
             ActionList {
@@ -114,7 +117,7 @@ class AlbumAddScreen(
                 }
                 QueueRows(songs)
                 AddToPlaylistRow(songs.map { it.id }) { goBack() }
-                DownloadRow(source, songs, downloaded, "Download Album")
+                DownloadRow(source, whole, downloaded, "Download Album")
             }
         }
     }

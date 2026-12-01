@@ -133,14 +133,23 @@ class ArtistDetailScreen(
      * Popular is at the page's end — see [PopularPreview].
      */
     @Composable
-    private fun PlayShortcuts(songs: List<Track>, records: List<Album>, headed: Boolean, sparePx: Int) {
+    private fun PlayShortcuts(
+        songs: List<Track>,
+        /** Everything of theirs, downloaded or not: what the "+" sheet downloads. */
+        theirs: List<Track>,
+        records: List<Album>,
+        headed: Boolean,
+        sparePx: Int,
+    ) {
         // One block, the gap under it included: a grid cell lays its parts over
         // each other, where a list's item stacks them.
         val liked = name in App.library.likedArtistNames.collectAsState().value
         Column {
             GlyphPlayRow(
                 liked = liked,
-                onAdd = { go { ArtistAddScreen(it, name, inOrderOf(records, songs), credit, downloaded) } },
+                onAdd = {
+                    go { ArtistAddScreen(it, name, inOrderOf(records, songs), inOrderOf(records, theirs), credit) }
+                },
                 onPlay = { playAll(inOrderOf(records, songs)) },
                 onShuffle = { playAll(shuffled(inOrderOf(records, songs))) },
                 heightPx = GLYPH_PLAY_ROW_PX + sparePx,
@@ -289,7 +298,7 @@ class ArtistDetailScreen(
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             Column {
                                 ArtistNameCard(name, photo, inList = false) { nameBottomPx = it }
-                                PlayShortcuts(songs, shown, headed = !groups.isNullOrEmpty(), sparePx)
+                                PlayShortcuts(songs, theirs, shown, headed = !groups.isNullOrEmpty(), sparePx)
                             }
                         }
                     }
@@ -300,7 +309,7 @@ class ArtistDetailScreen(
                     item(key = "name") { ArtistNameCard(name, photo, inList = true) { nameBottomPx = it } }
                     // A discography, the ways into the songs around it: liking is on
                     // the artist's long-press.
-                    item(key = "song-shortcuts") { PlayShortcuts(songs, shown, headed = !groups.isNullOrEmpty(), sparePx) }
+                    item(key = "song-shortcuts") { PlayShortcuts(songs, theirs, shown, headed = !groups.isNullOrEmpty(), sparePx) }
                     val sections = groups ?: listOf(RecordGroup(null, ordered))
                     sections.forEachIndexed { index, group ->
                         if (group.heading != null) {
@@ -404,7 +413,7 @@ class ArtistActionsScreen(
     sealed: SealedLightActivity,
     private val name: String,
     private val credit: ArtistCredit = ArtistCredit.ALBUM,
-    /** Opened under Downloaded: their downloaded songs only — see [downloadedIdsIf]. */
+    /** Opened under Downloaded: their downloaded songs only, but for the download row — see [downloadedIdsIf]. */
     private val downloaded: Boolean = false,
 ) : AmpScreen<Unit>(sealed) {
 
@@ -416,7 +425,6 @@ class ArtistActionsScreen(
         val theirs = remember(tracks, name) { App.library.tracksForArtist(name, credit) }
         val artistTracks = theirs.among(downloadedIdsIf(downloaded))
         val downloadedArtists by App.library.downloadedArtistNames(credit).collectAsState()
-        val allOnPhone = downloaded || name in downloadedArtists
 
         ListScreen(onBack = { goBack() }, title = name, headingRows = true) {
             ActionList {
@@ -430,7 +438,7 @@ class ArtistActionsScreen(
                 PlayRows(artistTracks, queueName = name)
                 QueueRows(artistTracks)
                 if (artistTracks.isNotEmpty()) AddToPlaylistRow(artistTracks.map { it.id }) { goBack() }
-                DownloadRow(source, artistTracks, allOnPhone, "Download All Albums")
+                DownloadRow(source, theirs, name in downloadedArtists, "Download All Albums")
             }
         }
     }
@@ -438,17 +446,16 @@ class ArtistActionsScreen(
 
 /**
  * The artist page's "+" sheet, everywhere the artist can be added: to the
- * likes, and their [songs] to the queue, a playlist or the phone. In
+ * likes, their [songs] to the queue or a playlist, and [theirs] to the phone. In
  * the order of their long-press sheet, less the plays, which the page has.
  */
 class ArtistAddScreen(
     sealed: SealedLightActivity,
     private val name: String,
-    /** Everything of theirs, in the page's order. */
+    /** What the page plays, in its order: under Downloaded, only some of [theirs]. */
     private val songs: List<Track>,
+    private val theirs: List<Track>,
     private val credit: ArtistCredit,
-    /** Opened under Downloaded, where every one of [songs] is on the phone. */
-    private val downloaded: Boolean,
 ) : AmpScreen<Unit>(sealed) {
 
     @Composable
@@ -468,7 +475,7 @@ class ArtistAddScreen(
                 if (source.supportsArtistRatings) ArtistRatingRow(name)
                 if (songs.isNotEmpty()) QueueRows(songs)
                 if (songs.isNotEmpty()) AddToPlaylistRow(songs.map { it.id }) { goBack() }
-                DownloadRow(source, songs, downloaded || name in downloadedArtists, "Download All Albums")
+                DownloadRow(source, theirs, name in downloadedArtists, "Download All Albums")
             }
         }
     }

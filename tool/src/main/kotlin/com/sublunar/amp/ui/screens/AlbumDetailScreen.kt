@@ -201,7 +201,7 @@ class AlbumDetailScreen(
                                     if (list.isNotEmpty()) {
                                         GlyphPlayRow(
                                             liked = card.liked,
-                                            onAdd = { go { AlbumAddScreen(it, card.id, list) } },
+                                            onAdd = { go { AlbumAddScreen(it, card.id, list, whole.orEmpty()) } },
                                             onPlay = { playWhole(list) },
                                             onShuffle = { playWhole(shuffled(list)) },
                                             heightPx = if (coverless) GLYPH_PLAY_ROW_PX else COVER_GLYPH_ROW_PX,

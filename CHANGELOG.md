@@ -17,6 +17,7 @@
 - Artist and album pages have +, Play and Shuffle icons. An album's menu is now its +.
 - Release types on an artist's page, and search's headings, start further left. The first release type sits closer to the icons above it.
 - Album pages have a larger cover, centred at the top of the screen.
+- Albums and artists opened from Downloaded show and play only what's downloaded.
 - Back returns to the page you came from, after you open an album or artist from a link, a menu or search.
 - The home page's icons match the tab icons' sizes.
 - Long titles and names fill each line before they wrap.
@@ -30,7 +31,6 @@
 
 ### Fixed
 
-- Albums and artists opened from Downloaded show and play only what's downloaded.
 - The scroll bar stopped short of the bottom on short albums.
 - In album grids, the scroll bar moves smoothly instead of a row at a time.
 - Sync Now could miss new music when the server was slow to answer during its scan.
