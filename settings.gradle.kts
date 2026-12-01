@@ -10,12 +10,16 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        // The LP3 keyboard, which the SDK pulls from JitPack; no credentials needed.
-        // Light's group only: anyone can publish to JitPack, so it is never a fallback.
+        // The LP3 keyboard and the Tool Manager library, which the SDK pulls from
+        // JitPack; no credentials needed. Light's groups only: anyone can publish
+        // to JitPack, so it is never a fallback.
         maven {
             name = "JitPack"
             url = uri("https://jitpack.io")
-            content { includeGroup("com.github.lightphone") }
+            content {
+                includeGroup("com.github.lightphone")
+                includeGroup("com.github.lightphone.light-tool-manager")
+            }
         }
     }
     versionCatalogs {
