@@ -7,7 +7,6 @@ import android.media.MediaFormat
 import android.os.SystemClock
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.media3.common.PlaybackException
-import androidx.media3.common.Player
 import com.sublunar.amp.App
 import com.sublunar.amp.art.ArtworkNeed
 import com.sublunar.amp.data.AppSettings
@@ -47,6 +46,7 @@ import com.thelightphone.sdk.audio.LightAudioPlayer
 import com.thelightphone.sdk.audio.LightAudioPlayerAvailability
 import com.thelightphone.sdk.audio.LightAudioSource
 import com.thelightphone.sdk.audio.LightPlayerSpec
+import com.thelightphone.sdk.audio.LightRepeatMode
 import java.io.File
 import kotlin.math.abs
 import java.io.ByteArrayOutputStream
@@ -1308,7 +1308,7 @@ class PlaybackController(
         }
         // Only if it is meant to be making sound: next on a paused player
         // starts nothing, and would be left "buffering".
-        if (p.playWhenReady) markStarting(pickedIndex)
+        if (p.playWhenReady.value) markStarting(pickedIndex)
         p.skipToNext()
     }
 
@@ -1365,7 +1365,7 @@ class PlaybackController(
 
     /** Main only. Go to queue [row], which the player doesn't hold next door, playing on if it was. */
     private fun moveOutside(p: LightAudioPlayer, row: Int) {
-        val wanted = p.playWhenReady
+        val wanted = p.playWhenReady.value
         rebuildQueueAt(p, _queue.value, row, 0L)
         playOrCue(p, row, wanted)
     }
@@ -1580,13 +1580,13 @@ class PlaybackController(
      * a file, which has nothing to fetch.
      */
     private fun bufferAfterSeek(p: LightAudioPlayer) {
-        if (!p.playWhenReady) return
+        if (!p.playWhenReady.value) return
         if (queuedSourceAt(_index.value) !is LightAudioSource.UrlSource) return
         val generation = ++seekBufferingGeneration
         scope.launch(Dispatchers.Main.immediate) {
             delay(SEEK_BUFFERING_GRACE_MS)
             if (generation != seekBufferingGeneration || player !== p || isCasting) return@launch
-            if (p.isPlaying.value || !p.playWhenReady) return@launch
+            if (p.isPlaying.value || !p.playWhenReady.value) return@launch
             bufferingSinceMs = SystemClock.elapsedRealtime()
             _buffering.value = true
         }
@@ -1770,7 +1770,7 @@ class PlaybackController(
         // looking for the wrong thing.
         val reason = because ?: rules.waitingFor
             ?: if (App.streamProxy.isOn) LinkRules.WAITING_FOR_SERVER else STREAM_UNAVAILABLE
-        val wanted = p.playWhenReady
+        val wanted = p.playWhenReady.value
         val next = when {
             !wanted || at == pickedIndex || at == lastSkipTarget -> null
             else -> nextPlayableAfter(at, rules)
@@ -1905,7 +1905,7 @@ class PlaybackController(
         // Arrived on it by itself and not yet heard of here: landed on as the
         // index collector would, so it is announced and timed from its start.
         if (index != _index.value) landedOn(p, index, startMs = 0L)
-        val wanted = p.playWhenReady
+        val wanted = p.playWhenReady.value
         rebuildQueueAt(p, _queue.value, index, _positionMs.value)
         if (wanted) startWhenDecided(index) else p.pause()
         return true
@@ -1963,7 +1963,7 @@ class PlaybackController(
                     if (there && App.rulesNow().mayStream) {
                         val at = _positionMs.value
                         Log.i("AmpNet", "stream died, server answers — resuming at $at")
-                        val wanted = p.playWhenReady
+                        val wanted = p.playWhenReady.value
                         rebuildQueueAt(p, _queue.value, _index.value, at)
                         playOrCue(p, _index.value, wanted)
                     } else {
@@ -2001,7 +2001,7 @@ class PlaybackController(
         scope.launch(Dispatchers.Main.immediate) {
             // Read before the rebuild: a stream can die while paused (the player
             // buffers regardless), which is no reason to start the copy playing.
-            val wanted = p.playWhenReady
+            val wanted = p.playWhenReady.value
             // A rebuild like any other, so what the controller holds for the row
             // says file, as what plays now is.
             rebuildQueueAt(p, _queue.value, _index.value, resumeAt)
@@ -2058,7 +2058,7 @@ class PlaybackController(
         if (!hasPlayed) return
         val wraps = _repeatMode.value == RepeatMode.QUEUE && !playerLoops
         if (_repeatMode.value != RepeatMode.OFF && !wraps) return
-        if (wraps && (!stoppedHere || !p.playWhenReady)) return
+        if (wraps && (!stoppedHere || !p.playWhenReady.value)) return
         val last = _queue.value.lastIndex
         if (last < 0 || _index.value != last) return
         if (!endReached(p, _positionMs.value)) return
@@ -2168,13 +2168,13 @@ class PlaybackController(
             settleRestartCopy()
             // Intent, not the momentary state: isPlaying is false during a
             // rebuffer, and a seek then left the new stream paused.
-            val wasPlaying = p.playWhenReady
+            val wasPlaying = p.playWhenReady.value
             val at = window.positionOf(_index.value) ?: return@launch
             // Repeat-one is lifted for the swap. With the playing item replaced,
             // Media3 looks for what plays after it, under repeat-one that same
             // item, now gone, and jumps to the first track of the queue.
-            val repeatOne = p.repeatMode == Player.REPEAT_MODE_ONE
-            if (repeatOne) p.repeatMode = Player.REPEAT_MODE_OFF
+            val repeatOne = p.repeatMode == LightRepeatMode.One
+            if (repeatOne) p.repeatMode = LightRepeatMode.Off
             // Replaced in place, not removed and re-added: that moves the
             // player's index away and back, which the index collector reads as
             // a new track, clearing streamOffsetMs.
@@ -2189,7 +2189,7 @@ class PlaybackController(
             if (repeatOne && target > 0L) {
                 armRestartCopy(p, at, track)
             } else if (repeatOne) {
-                p.repeatMode = Player.REPEAT_MODE_ONE
+                p.repeatMode = LightRepeatMode.One
             }
             if (wasPlaying) p.play()
             bufferAfterSeek(p)
@@ -2198,7 +2198,7 @@ class PlaybackController(
 
     /** Main only. Queue the whole song after the remainder at player position [at], with the player's repeat off — see [restartCopyAt]. */
     private fun armRestartCopy(p: LightAudioPlayer, at: Int, track: Track) {
-        p.repeatMode = Player.REPEAT_MODE_OFF
+        p.repeatMode = LightRepeatMode.Off
         p.addMediaItem(at + 1, sources.item(track))
         restartCopyAt = at + 1
     }
@@ -2222,7 +2222,7 @@ class PlaybackController(
         }
         restartCopyAt = -1
         p.removeMediaItem(copy)
-        if (_repeatMode.value == RepeatMode.TRACK) p.repeatMode = Player.REPEAT_MODE_ONE
+        if (_repeatMode.value == RepeatMode.TRACK) p.repeatMode = LightRepeatMode.One
     }
 
     /** Main only. The remainder ended into the copy: the copy takes its slot, and repeat-one is the player's again. */
@@ -2235,7 +2235,7 @@ class PlaybackController(
         _positionMs.value = 0L
         seedDuration(_queue.value.getOrNull(_index.value))
         p.removeMediaItem(copy - 1)
-        if (_repeatMode.value == RepeatMode.TRACK) p.repeatMode = Player.REPEAT_MODE_ONE
+        if (_repeatMode.value == RepeatMode.TRACK) p.repeatMode = LightRepeatMode.One
         bufferAfterSeek(p)
     }
 
@@ -2358,7 +2358,7 @@ class PlaybackController(
         } else {
             streamOffsetMs = 0
             offsetItemTrackId = null
-            p.setMediaQueueAt(itemsFrom(rows, resolved), position, at)
+            p.setMediaQueue(itemsFrom(rows, resolved), position, at.coerceAtLeast(0L))
             if (at > 0L) verifyNativeSeek(p, track, at, awaitStream = true)
         }
         syncQueueRepeat(p)
@@ -2407,7 +2407,7 @@ class PlaybackController(
         if (moves) {
             val at = _positionMs.value
             Log.i("AmpNet", "link now metered — the playing song moves to its file at $at")
-            val wanted = p.playWhenReady
+            val wanted = p.playWhenReady.value
             rebuildQueueAt(p, tracks, _index.value, at)
             playOrCue(p, _index.value, wanted)
             return
@@ -2432,7 +2432,7 @@ class PlaybackController(
                     ?.let { (changed, _) -> (side.first + changed.first)..(side.first + changed.last) }
                     ?: continue
             }
-            p.replaceRange(stretch.first, stretch.last + 1, itemsFrom(rows.slice(stretch), rebuilt.slice(stretch)))
+            p.replaceMediaItems(stretch.first, stretch.last + 1, itemsFrom(rows.slice(stretch), rebuilt.slice(stretch)))
         }
         rearmSoon()
     }
@@ -2492,7 +2492,7 @@ class PlaybackController(
      */
     private fun replaceInPlayer(p: LightAudioPlayer, from: Int, to: Int, rows: List<Track>) {
         val resolved = rows.map(sources::source)
-        p.replaceRange(from, to, itemsFrom(rows, resolved))
+        p.replaceMediaItems(from, to, itemsFrom(rows, resolved))
         queuedSources = queuedSources.take(from) + resolved + queuedSources.drop(to)
     }
 
@@ -2667,7 +2667,7 @@ class PlaybackController(
         val q = _queue.value
         val change = edit(q) ?: return
         val playing = q.getOrNull(_index.value)
-        val wanted = p.playWhenReady
+        val wanted = p.playWhenReady.value
         val held = queuePlayer?.let {
             change.onPlayer(it)
             window
@@ -2788,10 +2788,10 @@ class PlaybackController(
         remote?.repeatChanged(mode)
     }
 
-    private fun RepeatMode.forPlayer(): Int = when (this) {
-        RepeatMode.OFF -> Player.REPEAT_MODE_OFF
-        RepeatMode.TRACK -> Player.REPEAT_MODE_ONE
-        RepeatMode.QUEUE -> if (window.isWhole(_queue.value.size)) Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF
+    private fun RepeatMode.forPlayer(): LightRepeatMode = when (this) {
+        RepeatMode.OFF -> LightRepeatMode.Off
+        RepeatMode.TRACK -> LightRepeatMode.One
+        RepeatMode.QUEUE -> if (window.isWhole(_queue.value.size)) LightRepeatMode.All else LightRepeatMode.Off
     }
 
     /**
@@ -2809,7 +2809,7 @@ class PlaybackController(
      */
     private fun syncQueueRepeat(p: LightAudioPlayer, alone: Boolean = false) {
         if (_repeatMode.value != RepeatMode.QUEUE) return
-        val wanted = if (alone) Player.REPEAT_MODE_ALL else RepeatMode.QUEUE.forPlayer()
+        val wanted = if (alone) LightRepeatMode.All else RepeatMode.QUEUE.forPlayer()
         if (p.repeatMode != wanted) p.repeatMode = wanted
     }
 
@@ -2841,7 +2841,7 @@ class PlaybackController(
             return
         }
         _volume.value = v
-        player?.setSystemVolume(v)
+        player?.setDeviceVolume(v)
     }
 
     // --- Where the sound goes ------------------------------------------------
@@ -3171,7 +3171,7 @@ class PlaybackController(
             reports.playbackSession.value != gone.session ||
             _index.value != gone.index ||
             abs(_positionMs.value - gone.positionMs) > REJOIN_POSITION_SLACK_MS ||
-            _isPlaying.value || _buffering.value || player?.playWhenReady == true
+            _isPlaying.value || _buffering.value || player?.playWhenReady?.value == true
 
     /** Make [gone]'s output the one with the sound again where [found] says it got to: paused, or playing on after a short drop. Main only. */
     private fun rejoin(gone: Lost, found: Refound) {
@@ -3347,7 +3347,7 @@ class PlaybackController(
         }
 
         override fun setPhoneVolume(level: Float) {
-            player?.setSystemVolume(level)
+            player?.setDeviceVolume(level)
         }
 
         override fun dropped(output: Output, target: OutputTarget) {
@@ -3391,7 +3391,7 @@ class PlaybackController(
         if (remote != null) return _isPlaying.value
         val p = player ?: return false
         if (p.availability.value != LightAudioPlayerAvailability.Ready || parked) return false
-        return p.isPlaying.value || p.playWhenReady || _buffering.value
+        return p.isPlaying.value || p.playWhenReady.value || _buffering.value
     }
 
     companion object {

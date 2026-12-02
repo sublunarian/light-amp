@@ -91,7 +91,7 @@ internal fun windowAround(queueSize: Int, row: Int): QueueWindow {
     return QueueWindow(start, minOf(queueSize, start + PLAYER_WINDOW))
 }
 
-/** Put queue [rows] where the player's positions [from] until [to] are: one replaceRange. */
+/** Put queue [rows] where the player's positions [from] until [to] are: one replaceMediaItems. */
 internal data class WindowEdit(val from: Int, val to: Int, val rows: IntRange)
 
 /**

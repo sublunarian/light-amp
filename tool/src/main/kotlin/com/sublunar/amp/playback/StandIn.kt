@@ -1,12 +1,12 @@
 package com.sublunar.amp.playback
 
 import android.os.SystemClock
-import androidx.media3.common.Player
 import com.sublunar.amp.data.Track
 import com.sublunar.amp.log.Log
 import com.sublunar.amp.log.logName
 import com.thelightphone.sdk.audio.LightAudioPlayer
 import com.thelightphone.sdk.audio.LightAudioSource
+import com.thelightphone.sdk.audio.LightRepeatMode
 import java.io.File
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
@@ -212,8 +212,8 @@ internal class StandIn(
                 watch.expect(at, outputPlaying, now)
                 // The output repeats, not this. A wrap here would read as a
                 // press back to the top.
-                p.repeatMode = Player.REPEAT_MODE_OFF
-                p.setMediaQueueAt(listOf(track.toAudioItem(LightAudioSource.FileSource(file))), 0, at)
+                p.repeatMode = LightRepeatMode.Off
+                p.setMediaQueue(listOf(track.toAudioItem(LightAudioSource.FileSource(file))), 0, at.coerceAtLeast(0L))
                 if (outputPlaying) p.play() else p.pause()
                 Log.i(TAG, "standing in for idx=${index.value} at=$at playing=$outputPlaying")
                 // Only now: until the new item was in, the player could still

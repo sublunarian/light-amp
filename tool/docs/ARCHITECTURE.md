@@ -115,7 +115,7 @@ source is being browsed.
 **`PlaybackController`** owns the player, the queue, position and duration,
 and keeps that state on Main. Amp keeps the whole queue; the player holds a
 window of it (`playback/QueueWindow.kt`: at most `PLAYER_WINDOW` rows,
-`WINDOW_BEHIND` of them before the playing one), which slides with `replaceRange` as
+`WINDOW_BEHIND` of them before the playing one), which slides with `replaceMediaItems` as
 playback nears an edge (`keepWindowAround`) and is rebuilt around a jump outside
 it. The queue index is the window's start plus the player's. An edit applies to
 the whole queue, and to the player only where it falls in the window.

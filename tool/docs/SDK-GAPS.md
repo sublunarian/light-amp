@@ -2,21 +2,20 @@
 
 Amp ships today, but parts of it are built around the SDK because there is no
 supported route. Each item below is a workaround we would delete the day an API
-exists. Checked against SDK 0.2.7 (`e81295e`, 12 Nov 2026), which is where the
-`light-sdk` submodule is pinned. 0.2.0 closed one gap, plain `http://` (see
-Data modes below), and 0.2.1 brought single-item queue edits; 0.2.2 only moved
-the Tool Manager library on, and 0.2.3 let a tool configure its Room database
-(Room migrations below). 0.2.4 to 0.2.7 added `largeHeap`, notifications, and
-the image, video and contacts permissions; none of them closes a gap here. The
-rest stand.
+exists. Checked against SDK 0.2.15 (`caf6f41`, 2 Dec 2026), which is where the
+`light-sdk` submodule is pinned. 0.2.0 closed plain `http://` (see Data modes
+below), 0.2.1 brought single-item queue edits and 0.2.3 let a tool configure its
+Room database. 0.2.14 merged Amp's own player additions (light-sdk#390): playback
+state, a start position, multi-item queue edits, pausing when headphones
+disconnect, player volume, repeat mode, the phone's media volume, and the
+detached-player crash fix (#299). That retired `audio-player.patch`. The rest
+stand.
 
 Built the way Light's store builder builds it (a pristine SDK, via
-`scripts/store-build-check.sh`), Amp stops at 44 compile errors on 0.2.7
-(checked 12 Nov; three of them follow from one missing `deviceVolume`), every
-one a call into our patches. It was 164 on 21 Sep. Most used first:
-`playWhenReady`, `repeatMode`, `replaceRange`,
-`deviceVolume`/`setSystemVolume`, `setMediaQueueAt`, `hasRuntimePermission`,
-the transfer service and `LightDisplayColor`.
+`scripts/store-build-check.sh`), Amp stops at 9 compile errors on 0.2.15
+(checked 2 Dec), every one a call into the patches still left:
+`hasRuntimePermission`, the transfer service, `LightDisplayColor` and
+`lightOsVersion`. It was 164 on 21 Sep and 47 on 1 Dec.
 
 ## Workarounds we would drop
 
@@ -25,9 +24,8 @@ the transfer service and `LightDisplayColor`.
 The gap that started the spikes is gone: Amp declares
 `capabilities = ["detached-audio"]` and plays through the SDK's own
 `LightAudioService`. The `LightMediaService` spike was deleted in full.
-What remains ours: two player defaults, `setDeviceVolumeControlEnabled` and
-`setHandleAudioBecomingNoisy`, set once in `SdkExoPlayer.kt` for both players
-since 0.2.1 (`audio-player.patch`). The session's `sessionActivity` patch was
+Nothing of ours is left in it since 0.2.14: the SDK now pauses music and speech
+when headphones disconnect, and reads the phone's media volume itself. The session's `sessionActivity` patch was
 dropped on 20 Oct 2026; since 0.2.3 the SDK sets one itself, to the tool's
 launch intent, and marks the session as music, which LightOS reads to pick its
 now-playing layout. One
@@ -166,7 +164,13 @@ any tool. #189 is still open upstream.
 - **Revert:** delete `MaterialGlyphs.kt`, and restore the `implementation` line
   in `tool/build.gradle.kts` and the icon imports in `Primitives.kt`.
 
-### The detached player is bound to the activity, not the app
+### The detached player is bound to the activity, not the app — FIXED in 0.2.14
+
+Fixed upstream by Amp's own commit in light-sdk#390 (2 Dec 2026): the controller
+is built from the application context. Proven on Audio Demo on LightOS 606, with
+and without the fix. Amp's `LateUnbindGuard` can go once that's confirmed in
+everyday use; the history below is kept for reference.
+
 
 - **Need:** a detached player that outlives its screens — the feature's whole
   point — without the process dying when the activity behind it goes.
@@ -357,7 +361,8 @@ what the workaround costs. **These are requests, not blockers.**
 ## Smaller additions
 
 Already written as patches; see [SDK-PATCHES.md](SDK-PATCHES.md), which is the
-authority. None of these is upstream as of 0.2.7 (`e81295e`). The last column
+authority. The player rows went upstream in 0.2.14 (light-sdk#390, merged 2 Dec
+2026), and Amp now uses the SDK's own names. The last column
 says what we mean to do about each: some are worth asking Light for, and some
 Amp could stop needing on its own.
 
@@ -371,13 +376,13 @@ follows the green light. The asks went in on 23 Oct 2026: issues
 
 | Gap | Why | Next |
 |---|---|---|
-| Playback state, `playWhenReady` | `isPlaying` is false both when paused and while rebuffering, so a tool can't tell a pause from a wait, nor see a finished queue (Amp infers it from the position). Amp reads `playWhenReady` in nine places. | Ask: [#218](https://github.com/lightphone/light-sdk/issues/218) is open with Light's "PR welcome"; a comment proposing `playWhenReady` and a `LightPlaybackState` is posted. |
-| `repeatMode` | Repeat off / all / one. Done in the tool it isn't gapless, and it stops once you leave a detached tool. | Asked in #298, as an SDK enum. |
-| `setMediaQueueAt` | Restoring a queue mid-song: `seekTo` right after `setMediaQueue` lands at 0, because the duration isn't known yet. | Asked in #298, as a start position on `setMediaQueue`. |
-| `playbackGain` | ReplayGain, which Amp has taken out until this exists: there is no other way to set a player's volume. | Asked in #298, shaped like `speed`. |
-| `deviceVolume`, `setSystemVolume` | The Output page's fader on This device. A tool can't reach `AudioManager`. | Asked in #298; Light may see volume as LightOS's. |
-| `setHandleAudioBecomingNoisy(true)` | One line on the builder. Without it, unplugging headphones leaves music playing out of the speaker. Doing it by hand needs a `BroadcastReceiver`, which the sandbox blocks. | Reported as #300. |
-| `replaceRange()` | One queue update instead of one per item; an empty range appends. Reordering by repeated `moveMediaItem` rebuilds the session queue per move, and a few hundred moves exhausts memory. | Asked for list versions on [#217](https://github.com/lightphone/light-sdk/issues/217), with a 500-song shuffle timed on the phone. |
+| ~~Playback state, `playWhenReady`~~ — **closed in 0.2.14** | `isPlaying` is false both when paused and while rebuffering, so a tool can't tell a pause from a wait, nor see a finished queue (Amp infers it from the position). Amp reads `playWhenReady` in nine places. | Amp reads `playWhenReady.value`; `playbackState` is there too. |
+| ~~`repeatMode`~~ — **closed in 0.2.14** | Repeat off / all / one. Done in the tool it isn't gapless, and it stops once you leave a detached tool. | Amp sets `LightRepeatMode`. |
+| ~~`setMediaQueueAt`~~ — **closed in 0.2.14** | Restoring a queue mid-song: `seekTo` right after `setMediaQueue` lands at 0, because the duration isn't known yet. | `setMediaQueue(items, index, startPositionMs)`. |
+| ~~`playbackGain`~~ — **closed in 0.2.14** | ReplayGain, which Amp has taken out until this exists: there is no other way to set a player's volume. | `LightAudioPlayer.volume`. ReplayGain can come back; not done yet. |
+| ~~`deviceVolume`, `setSystemVolume`~~ — **closed in 0.2.14** | The Output page's fader on This device. A tool can't reach `AudioManager`. | `deviceVolume` and `setDeviceVolume`. |
+| ~~`setHandleAudioBecomingNoisy(true)`~~ — **closed in 0.2.14** | One line on the builder. Without it, unplugging headphones leaves music playing out of the speaker. Doing it by hand needs a `BroadcastReceiver`, which the sandbox blocks. | The SDK sets it for music and speech. |
+| ~~`replaceRange()`~~ — **closed in 0.2.14** | One queue update instead of one per item; an empty range appends. Reordering by repeated `moveMediaItem` rebuilds the session queue per move, and a few hundred moves exhausts memory. | `replaceMediaItems` and `addMediaItems`. |
 | ~~Room migrations~~ — **closed in 0.2.3** | `buildDatabase` took no builder, so a tool could not register a migration. [#281](https://github.com/lightphone/light-sdk/pull/281) added a `configure` block; `App.kt` now sets `fallbackToDestructiveMigration` itself and the patch is gone. Every schema change still wipes the user's cache and download index. | Amp's own call: real migrations are possible now. |
 | `hasRuntimePermission` | LightOS answers music access from its policy, and can say Blocked to a phone that granted it. | Could drop: any audio file visible in `Music/Amp` proves access. |
 | ~~`TextInputKeyboardCallback`~~ — **dropped 24 Nov 2026** | Was copied to put a keyboard under the search results. Search now uses the keyboard library's public `TextFieldKeyboardCallback`. | Nothing copied any more. |

@@ -64,6 +64,8 @@ edits replaced four that the August count had (`addItemAt`, `removeItem`,
 `moveItem`, `seekToIndex`), and three more went the same day
 (`onPlaybackError`, `isCurrentItemSeekable`, `onItemRepeated`): Amp gets what
 they told it from its own `StreamProxy` and restart copy now.
+All six went upstream in 0.2.14 (light-sdk#390, 2 Dec 2026), and
+`audio-player.patch` is gone.
 
 ---
 
@@ -86,38 +88,18 @@ whether the app's own rule refused the stream. Every stream now goes through
 `StreamProxy`, which saw both, so Amp reads the flow for what failed and asks
 the door what the server said (`StreamProxy.lastOutcome`).
 
-### 3. `LightAudioPlayer.replaceRange(fromIndex, toIndex, items)`
+### 3. ~~`LightAudioPlayer.replaceRange(fromIndex, toIndex, items)`~~ — upstream in 0.2.14
 
-Swap a range of the queue in one operation, leaving an item outside the range
-playing. Reordering by repeated `moveMediaItem` is a timeline update per move, and a
-few hundred of those with a media session attached rebuilds the legacy queue —
-artwork and all — each time, until the process runs out of memory.
+Light merged it as `replaceMediaItems`, alongside `addMediaItems`
+(light-sdk#390, 2 Dec 2026). One queue update however many items change, so a
+big reorder no longer rebuilds the session queue per move.
 
-An empty range inserts, so the same call appends: Add to Queue, and the window
-of the queue Amp's player holds (at most 500 rows of a queue of any length),
-which slides along by replacing its ends.
+### 4. ~~The rest of `LightAudioPlayer`~~ — upstream in 0.2.14
 
-### 4. The rest of `LightAudioPlayer`
-
-SDK 0.2.1 (light-sdk #127) brought the single-item queue edits, `addMediaItem`,
-`removeMediaItem`, `moveMediaItem`, `replaceMediaItem` and
-`seekToDefaultPosition`, and Amp uses those directly. The members below are
-still missing upstream, all additive. They are grouped here rather than given a
-section each because they are one thing: the player the SDK ships can start a
-queue and move through it, and a music tool also has to edit that queue in bulk,
-restore it, and be driven by the phone's own controls.
-
-| Member | Why a music tool needs it |
-|---|---|
-| `setMediaQueueAt(items, index, positionMs)` | Restoring a saved queue mid-track. The position has to go in at prepare time: `seekTo` clamps to a duration that isn't known yet, so it lands on 0. |
-| `deviceVolume`, `setSystemVolume` | The Output page's fader on This device, and matching the phone's level to a speaker's when a cast starts. A tool can't reach `AudioManager` itself. |
-| `repeatMode` | Repeat off / all / one. |
-| `playWhenReady` | The caller's intent, distinct from `isPlaying`, which is false mid-rebuffer — a seek issued in that window read "paused" and never resumed. |
-
-None of them is novel — every one is a `Player` method or property that media3
-already exposes and the SDK does not forward. That is also why they would survive
-the detached-audio migration: upstream's detached player holds a `Player`, and
-both `ExoPlayer` and `MediaController` implement it. See SDK-GAPS.md.
+`setMediaQueueAt` became a `startPositionMs` on `setMediaQueue`, `repeatMode` a
+`LightRepeatMode`, `playWhenReady` a `StateFlow` with `playbackState` beside it,
+and `deviceVolume`/`setSystemVolume` became `deviceVolume`/`setDeviceVolume`.
+`volume`, for ReplayGain, came with them. All in light-sdk#390.
 
 ### 5. ~~`buildDatabase` — `fallbackToDestructiveMigration`~~ — moved into Amp 5 Nov 2026
 
@@ -138,7 +120,11 @@ wrapped the paths of `loading_text_icon.xml` in
 
 ---
 
-### 7. `setHandleAudioBecomingNoisy(true)` and `setDeviceVolumeControlEnabled(true)`
+### 7. ~~`setHandleAudioBecomingNoisy(true)` and `setDeviceVolumeControlEnabled(true)`~~ — upstream in 0.2.14
+
+The SDK now pauses music and speech when headphones disconnect, and reads the
+phone's media volume through `AudioManager`. The original reasoning:
+
 
 Two lines on the `ExoPlayer.Builder` in `SdkExoPlayer.kt`, which builds both
 players since 0.2.1. The first default is wrong for anything that plays audio:

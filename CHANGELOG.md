@@ -27,7 +27,7 @@
 - Smaller Library Font is gone: lists are always the regular size.
 - The All Songs page is gone from artists' menus.
 - Song Info is a simple centred page, now with the release date. With no artwork in the player, tap the song's name to open it.
-- Built on Light's SDK 0.2.13.
+- Built on Light's SDK 0.2.15.
 
 ### Fixed
 
