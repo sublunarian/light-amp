@@ -1699,6 +1699,19 @@ class PlaybackController(
         }.getOrDefault(false)
     }
 
+    /**
+     * A song's file was moved or deleted since the phone was last read: read it
+     * again now, so the library stops offering what isn't there and finds what
+     * was only moved. Only for the phone's own library, the one the scan
+     * rebuilds: a missing download is the downloads' business.
+     */
+    private fun rescanForMissingFile() {
+        val track = _queue.value.getOrNull(_index.value) ?: return
+        if (serverClient.value != null || !PhoneFiles.isPhoneFile(track.id)) return
+        Log.i("AmpLocal", "a song's file is gone: reading the phone again")
+        App.librarySync.syncInBackground(force = true)
+    }
+
     private fun playerFailed(p: LightAudioPlayer, error: LightAudioError) {
         // The stand-in's silence, not the music: nothing to park or blame.
         if (standIn.active) {
@@ -1728,7 +1741,14 @@ class PlaybackController(
         when (failure) {
             // Neither retried nor blamed on the link or the server. It says what
             // it is, and playback moves on if it was moving.
-            PlayFailure.FILE -> blockedAtCurrent(because = if (isAppleLossless(source)) CANT_PLAY_ALAC else CANT_PLAY_FILE)
+            PlayFailure.FILE -> when {
+                (source as? LightAudioSource.FileSource)?.file?.isFile == false -> {
+                    rescanForMissingFile()
+                    blockedAtCurrent(because = FILE_NOT_FOUND)
+                }
+                isAppleLossless(source) -> blockedAtCurrent(because = CANT_PLAY_ALAC)
+                else -> blockedAtCurrent(because = CANT_PLAY_FILE)
+            }
             PlayFailure.FORMAT -> blockedAtCurrent(because = if (isAppleLossless(source)) CANT_PLAY_ALAC else CANT_PLAY_FORMAT)
             // The server isn't unreachable, it is unasked, so there is nothing
             // to fall back to or latch.
@@ -3411,6 +3431,9 @@ class PlaybackController(
 
         /** A file on the phone that wouldn't open or decode. */
         private const val CANT_PLAY_FILE = "Can't play this file"
+
+        /** A file on the phone that was moved or deleted after the library was read. */
+        private const val FILE_NOT_FOUND = "File not found"
 
         /** A stream that arrived and wouldn't decode. */
         private const val CANT_PLAY_FORMAT = "Can't play this format"

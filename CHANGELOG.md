@@ -28,6 +28,7 @@
 - The All Songs page is gone from artists' menus.
 - Song Info is a simple centred page, now with the release date. With no artwork in the player, tap the song's name to open it.
 - Built on Light's SDK 0.2.15.
+- Reading the phone's music is much faster: only new or changed songs are read again.
 
 ### Fixed
 
@@ -35,6 +36,7 @@
 - In album grids, the scroll bar moves smoothly instead of a row at a time.
 - Sync Now could miss new music when the server was slow to answer during its scan.
 - The player showed the play icon while a song was buffering. It now shows pause.
+- A phone song whose file was moved or deleted showed "Waiting for server". It now says "File not found" and the phone's music is read again.
 
 ## 0.10.0
 

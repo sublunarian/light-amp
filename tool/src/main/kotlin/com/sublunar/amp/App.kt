@@ -52,6 +52,7 @@ import com.sublunar.amp.log.loggableWord
 import com.sublunar.amp.playback.LateUnbindGuard
 import com.sublunar.amp.log.StallWatch
 import com.sublunar.amp.playback.PlaybackController
+import com.sublunar.amp.source.Providers
 import com.sublunar.amp.ui.screens.LibraryNav
 import com.sublunar.amp.ui.components.NOTICE_MS
 import com.sublunar.amp.ui.components.indexLetterOf
@@ -525,6 +526,7 @@ object App {
                 "heap ${Runtime.getRuntime().maxMemory() shr 20} MB",
         )
         ToolManagerFolders.attach(context.filesDir)
+        Providers.all.forEach { it.phoneLibrary?.attach(context.filesDir) }
         // First, before anything below can make or release a player handle,
         // and outside the once-only block because it keeps its own flag — see
         // LateUnbindGuard for why it has to be a raw post from right here.

@@ -205,8 +205,10 @@ internal class TrackSources(
      * a download from its file.
      */
     fun source(track: Track): LightAudioSource {
-        // A phone file is the file, always: no stream to prefer, no server to ask.
-        PhoneFiles.fileOf(track.id)?.let { return LightAudioSource.FileSource(it) }
+        // A phone file is the file, always: no stream to prefer, no server to
+        // ask. Even when it has gone since the last scan, so the player fails
+        // on the file and says so, rather than on a server the phone hasn't got.
+        PhoneFiles.pathOf(track.id)?.let { return LightAudioSource.FileSource(File(it)) }
         val local = localFiles[track.id]
         if (local != null) {
             val (file, downloadedFormat) = local

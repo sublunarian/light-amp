@@ -3,6 +3,7 @@ package com.sublunar.amp.source
 import com.sublunar.amp.data.Album
 import com.sublunar.amp.data.Playlist
 import com.sublunar.amp.data.Track
+import java.io.File
 
 /**
  * Music that is files on this phone: nothing to sign in to, no client, and
@@ -33,6 +34,9 @@ interface PhoneLibrary {
 
     /** Every track and album in the folder, with [onProgress] told the count as it goes. */
     suspend fun scan(onProgress: (Int) -> Unit): PhoneScan
+
+    /** Where [scan] may keep what it remembers between scans, in the app's own storage. Called at boot. */
+    fun attach(filesDir: File) {}
 
     /** The lyrics tagged into [trackId]'s file, as written there, or null. */
     suspend fun taggedLyrics(trackId: String): String?

@@ -113,9 +113,19 @@ object LocalLibrary : PhoneLibrary {
     private fun roots(): List<File> =
         ROOTS.filter { it.isDirectory }.distinctBy { it.canonicalPath }
 
+    /** Set by [attach]: what the last scan read, so the next reads only what changed. */
+    @Volatile
+    private var scanIndex: ScanIndexFile? = null
+
+    override fun attach(filesDir: File) {
+        scanIndex = ScanIndexFile(File(filesDir, "phone-scan.json"))
+    }
+
     /**
-     * Walk the folders and read every file's tags, on IO and cancellable
-     * between files: a few thousand tracks is a few thousand retriever opens.
+     * Walk the folders, listing every file, and read the tags of those that
+     * are new or changed since the last scan (see [ScanIndex]); on IO and
+     * cancellable between files: a few thousand tracks is a few thousand
+     * retriever opens when they all have to be read.
      */
     override suspend fun scan(onProgress: (Int) -> Unit): PhoneScan = withContext(Dispatchers.IO) {
         val startedMs = System.currentTimeMillis()
@@ -127,6 +137,13 @@ object LocalLibrary : PhoneLibrary {
         // with nothing in it, and they look the same from the library screen.
         Log.i(TAG, "scan: ${roots.size} music folder(s), ${files.size} audio files")
 
+        val store = scanIndex
+        val previous = store?.load()
+        val readAll = previous == null || previous.fullReadDue(startedMs)
+        val known = previous.takeUnless { readAll }
+        val entries = mutableMapOf<String, ScanIndex.Entry>()
+        var opened = 0
+
         val retriever = MediaMetadataRetriever()
         val tracks = mutableListOf<Track>()
         val modifiedMs = mutableMapOf<String, Long>()
@@ -135,20 +152,28 @@ object LocalLibrary : PhoneLibrary {
         try {
             files.forEachIndexed { index, file ->
                 coroutineContext.ensureActive()
-                readTrack(retriever, file, unreadable)?.let { (track, releaseType) ->
+                val path = file.absolutePath
+                val size = file.length()
+                val modified = file.lastModified()
+                val read = known?.unchanged(path, size, modified)?.toTrack(path)
+                    ?: readTrack(retriever, file, unreadable).also { opened++ }
+                read?.let { (track, releaseType) ->
                     tracks += track
-                    modifiedMs[track.id] = file.lastModified()
+                    modifiedMs[track.id] = modified
                     releaseTypes[track.id] = releaseType
+                    entries[path] = ScanIndex.Entry.of(track, releaseType, size, modified)
                 }
                 if (index % PROGRESS_EVERY == 0) onProgress(index)
             }
         } finally {
             runCatching { retriever.release() }
         }
+        store?.save(ScanIndex(fullReadAtMs = known?.fullReadAtMs ?: startedMs, files = entries))
         val albums = albumsFrom(tracks, modifiedMs, releaseTypes)
         Log.i(
             TAG,
-            "scan done: ${tracks.size} tracks, ${albums.size} albums in ${System.currentTimeMillis() - startedMs} ms" +
+            "scan done: ${tracks.size} tracks, ${albums.size} albums in ${System.currentTimeMillis() - startedMs} ms, " +
+                "$opened file(s) read${if (readAll) " (all)" else ""}" +
                 if (unreadable.isEmpty()) "" else "; unreadable: " + unreadable.entries.joinToString { "${it.value} ${it.key}" },
         )
         PhoneScan(tracks, albums)
