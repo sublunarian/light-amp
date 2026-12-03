@@ -504,8 +504,6 @@ class ArtistPopularScreen(
         val downloadedIds by App.library.downloadedTrackIds.collectAsState()
         // Likes changed since the songs were read: see LibraryRepository.songLikes.
         val songLikes by App.library.songLikes.collectAsState()
-        // The menu holds only what this hides, so trimmed there is none to open.
-        val hasMenu = !moreMenuTrimmed()
         // Anchor and selection owner both.
         val owner = "${artistPlace(name, downloaded)}/top"
         val selection = rememberSelection(owner)
@@ -525,7 +523,6 @@ class ArtistPopularScreen(
                     onBack = { goBack() },
                     title = name.takeUnless { downloaded },
                     titleContent = downloadedTitle(name, downloaded),
-                    rightAction = if (hasMenu) libraryCornerAction(LibraryPage.ARTIST_POPULAR, name) else null,
                     fitTitle = true,
                 )
             }

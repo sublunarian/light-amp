@@ -16,7 +16,6 @@ import androidx.compose.ui.text.style.TextAlign
 import com.sublunar.amp.App
 import com.sublunar.amp.BuildConfig
 import com.sublunar.amp.data.ArtistAlbumOrder
-import com.sublunar.amp.data.LayoutMode
 import com.sublunar.amp.data.StreamProxy
 import com.sublunar.amp.data.descendingByNature
 import com.sublunar.amp.ui.LightType
@@ -63,7 +62,6 @@ class MoreScreen(
         // page it was opened over may not be in the new library: back from here
         // then goes to the root list rather than to that page.
         val stale = libraryChangedSinceOpened()
-        val active by App.settings.activeSource.state.collectAsState()
         // Read here rather than at the row: a list's items are built outside
         // composition, where a @Composable can't be called.
         val view = viewOf(page)
@@ -92,7 +90,6 @@ class MoreScreen(
         val source = App.source.collectAsState().value
         val grouping = App.settings.groupReleaseTypes.state.collectAsState().value
         val topSongs = App.settings.showPopularSongs.state.collectAsState().value
-        val trimmed = moreMenuTrimmed()
 
         // Covers the tab bar: a menu that leaves the navigation showing reads as
         // another page rather than something on top of the one you were on.
@@ -103,11 +100,6 @@ class MoreScreen(
                     title = pageTitle ?: defaultTitle(page),
                     fitTitle = true,
                     onBack = { if (stale) backToRoot() else goBack() },
-                    rightAction = if (trimmed) {
-                        null
-                    } else {
-                        settingsAction()
-                    },
                 )
                 CompositionLocalProvider(LocalMenuHeading provides true) {
                     ScrollableList {
@@ -130,17 +122,6 @@ class MoreScreen(
                                         goBack()
                                         onDeleted()
                                     },
-                                )
-                            }
-                        }
-                        // There even with one source and one library: the page
-                        // it opens is also where Sync Now lives.
-                        if (!trimmed) {
-                            item {
-                                TextRow(
-                                    title = "Source",
-                                    value = active?.name,
-                                    onClick = { go { SourcesScreen(it) } },
                                 )
                             }
                         }
@@ -220,14 +201,6 @@ class MoreScreen(
     }
 }
 
-/**
- * Whether the More pages go without their Source row and Settings: in the simple
- * layout, whose home reaches both. The tabs have no other way.
- */
-@Composable
-internal fun moreMenuTrimmed(): Boolean =
-    App.settings.layoutMode.state.collectAsState().value == LayoutMode.SIMPLIFIED
-
 /** What the page is called, for the pages whose name never changes. */
 @Composable
 private fun defaultTitle(page: LibraryPage): String = when (page) {
@@ -237,7 +210,6 @@ private fun defaultTitle(page: LibraryPage): String = when (page) {
     LibraryPage.PLAYLISTS -> LibraryTab.PLAYLISTS.title
     LibraryPage.LIBRARY -> "Library"
     LibraryPage.PLAYLIST -> "Playlist"
-    LibraryPage.ARTIST_POPULAR -> "Popular Songs"
     // Named after the artist, so the page hands its own title over — see
     // MoreScreen.pageTitle.
     LibraryPage.ARTIST -> "Artist"
@@ -324,7 +296,6 @@ private fun sortOf(page: LibraryPage, playlistSortKey: String?): PageSetting = w
         val (order, reversed) = playlistSortOf(playlistSortKey.orEmpty())
         sortable(order.label, order.descendingByNature, reversed) { PlaylistTrackSortScreen(it, playlistSortKey.orEmpty()) }
     }
-    LibraryPage.ARTIST_POPULAR -> PageSetting("Frequently Played")
     // A menu of places, in the order the app lists them.
     LibraryPage.LIBRARY -> PageSetting("Fixed")
 }

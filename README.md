@@ -34,9 +34,6 @@ server.
 - Play counts, ratings, likes and playlist edits sync back to the server.
 - Cast to a DLNA speaker or receiver. The music passes through the phone, so
   your server login stays on it. Keep the phone on the same Wi-Fi while casting.
-- Two looks, in Settings → Library. New installs start simple: the phone's
-  own three buttons and no artwork. Turn on Library Tabs and Enable Artwork for
-  tabs along the bottom and album covers.
 - A log of what Amp did, kept on the phone for up to two weeks (1 MB at most)
   so a problem can be looked into later. It shows when you used Amp, your
   servers' kinds and versions and how big your library is. It never holds
@@ -57,8 +54,7 @@ adb install -r amp-*.apk
 To update, install the new APK the same way. Don't uninstall first: that
 deletes your downloads, sign-ins and settings.
 
-Hold a song, album or playlist for its options. Hold the top-right button on
-any page for Settings. In the simple look, Settings is also the gear at the top
+Hold a song, album or playlist for its options. Settings is the gear at the top
 of the Library page.
 
 ## Music on the phone

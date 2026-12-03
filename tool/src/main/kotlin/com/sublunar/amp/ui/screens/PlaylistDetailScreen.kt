@@ -189,10 +189,7 @@ class PlaylistDetailScreen(
                             onBack = { goBack() },
                             title = liveName,
                             // More, as every library page has, with the playlist's own rows at its top.
-                            rightAction = HeaderAction(
-                                AppIcons.Sort,
-                                onLongClick = { go { SettingsScreen(it) } },
-                            ) {
+                            rightAction = HeaderAction(AppIcons.Sort) {
                                 go {
                                     MoreScreen(
                                         it,

@@ -585,7 +585,7 @@ private fun SimpleLightScreen<*>.DownloadedPage(
                     titleContent = subtitle?.let { { TitleCard(title, it) } },
                     fitTitle = true,
                     // More, as the library's pages have: Edit, then Sort by.
-                    rightAction = HeaderAction(AppIcons.Sort, onLongClick = { go { SettingsScreen(it) } }) {
+                    rightAction = HeaderAction(AppIcons.Sort) {
                         go { DownloadsMenuScreen(it, title, queued, onEdit = if (hasRows) ({ selection.begin() }) else null) }
                     },
                 )

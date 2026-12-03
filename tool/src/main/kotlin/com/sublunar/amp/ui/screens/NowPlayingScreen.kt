@@ -251,10 +251,7 @@ class NowPlayingScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
                     // Nothing in the card's place in hero mode, where the
                     // title lives on the stage instead — see heroTitle.
                     titleContent = if (heroTitle) null else ({ TitleCard(current.title, credit, bottomColour = SDK_GREY) }),
-                    rightAction = HeaderAction(
-                        AppIcons.More,
-                        onLongClick = { go { SettingsScreen(it) } },
-                    ) { openOptions(current.id, hasCover = !noCover, coverOnly) },
+                    rightAction = HeaderAction(AppIcons.More) { openOptions(current.id, hasCover = !noCover, coverOnly) },
                 )
             }
             Box(modifier = Modifier.fillMaxSize()) {

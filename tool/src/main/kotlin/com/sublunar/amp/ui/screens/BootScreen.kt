@@ -13,7 +13,6 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.lifecycle.viewModelScope
 import com.sublunar.amp.App
 import com.sublunar.amp.data.LastSection
-import com.sublunar.amp.data.LayoutMode
 import com.sublunar.amp.source.Providers
 import com.sublunar.amp.ui.LightType
 import com.sublunar.amp.ui.PlayerTheme
@@ -156,11 +155,9 @@ class BootScreen(private val sealed: SealedLightActivity) : LightScreen<Unit, Bo
         }
     }
 
-    /** The library's front page: the index under Simplified, the current tab otherwise. */
-    private suspend fun openLibrary() {
-        if (App.settings.layoutMode.first() == LayoutMode.SIMPLIFIED) {
-            LibraryNav.libraryIndex.value = true
-        }
+    /** The library's front page: the index. */
+    private fun openLibrary() {
+        LibraryNav.libraryIndex.value = true
     }
 
     @Composable

@@ -56,7 +56,7 @@ object LibraryNav {
     val typing = MutableStateFlow(false)
 
     /**
-     * The library index, where the simplified bar's library button leads.
+     * The library index, where the bar's library button leads.
      *
      * A state of the shell rather than a screen, because what it opens onto is a
      * tab, and tabs are states too. The index takes the shell's place the way
@@ -105,7 +105,7 @@ object LibraryNav {
     }
 
     /**
-     * The simplified bar's library button, pressed while the shell is showing.
+     * The bar's library button, pressed while the shell is showing.
      *
      * From search it comes back to the library as it was left. On the library it
      * goes up to the index, and pressing it there again does nothing: it is not
@@ -144,18 +144,6 @@ object LibraryNav {
         App.scope.launch { App.settings.lastSection.set(section) }
     }
 
-    /**
-     * The bar's tab, tapped. Tapping the one you are already on means back to the
-     * top of it. A pushed page's bar pops to the root before it selects.
-     */
-    fun tapTab(tab: LibraryTab) {
-        if (currentTab.value == tab && !searchActive.value && !libraryIndex.value) {
-            ScrollAnchors.requestTop("tab:${tab.name.lowercase()}")
-            return
-        }
-        selectTab(tab)
-    }
-
     fun selectTab(tab: LibraryTab) {
         closeSearch()
         // Choosing from the index is leaving it — see [libraryIndex].
@@ -164,7 +152,7 @@ object LibraryNav {
         // A selection belongs to the list it was made in: changing tabs abandons
         // it rather than leaving a stale count waiting on some other page.
         Selections.clearAll()
-        // The tab keeps its scroll position. Asking for the top is [tapTab]'s job.
+        // The tab keeps its scroll position.
         currentTab.value = tab
         if (App.isReady) App.scope.launch { App.settings.lastTab.set(tab.name) }
     }
@@ -204,7 +192,7 @@ enum class LibraryPage {
     ARTISTS,
     PLAYLISTS,
 
-    /** The simplified layout's index of everything there is to browse. */
+    /** The library index of everything there is to browse. */
     LIBRARY,
 
     /** A playlist's own page, whose songs can be put in another order. */
@@ -212,7 +200,6 @@ enum class LibraryPage {
 
     /** An artist's pages, whose order is the discography's or the server's. */
     ARTIST,
-    ARTIST_POPULAR,
 }
 
 /**

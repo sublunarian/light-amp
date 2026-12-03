@@ -9,6 +9,9 @@
   asks for music and photos access. Playlists and likes move to the Tool
   Manager's Playlists folder, where you can add your own.
 - Artwork stays grey, like the rest of the phone.
+- The library always uses the phone's own three buttons: Library Tabs is gone.
+- Settings opens from the gear on the Library page. Holding a page's top-right
+  button no longer opens it.
 - Downloads slow right down when you leave Amp, unless music is playing.
 - Needs LightOS 596 or later.
 - Updating from before 0.11.0 can reset a few display settings, such as the

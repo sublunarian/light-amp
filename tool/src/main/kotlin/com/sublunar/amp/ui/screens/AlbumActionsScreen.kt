@@ -8,7 +8,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.sublunar.amp.App
-import com.sublunar.amp.data.LayoutMode
 import com.sublunar.amp.data.Track
 import com.sublunar.amp.data.among
 import com.sublunar.amp.ui.components.ActionList
@@ -39,17 +38,11 @@ class AlbumActionsScreen(
         LaunchedEffect(albumId) { tracks = App.library.getAlbumTracks(albumId) }
         val whole = tracks.orEmpty()
         val list = whole.among(downloadedIdsIf(downloaded))
-        val layout by App.settings.layoutMode.state.collectAsState()
 
         ListScreen(
             onBack = { goBack() },
             title = album?.title ?: "Album",
             headingRows = true,
-            rightAction = if (fromAlbumPage && layout == LayoutMode.STANDARD) {
-                settingsAction()
-            } else {
-                null
-            },
         ) {
             // Nothing until the songs are known, as on a playlist's menu: rows
             // that need them would arrive late and push the rest down.

@@ -150,10 +150,7 @@ class AlbumDetailScreen(
                             rightAction = if (card != null) {
                                 null
                             } else {
-                                HeaderAction(
-                                    AppIcons.Sort,
-                                    onLongClick = { go { SettingsScreen(it) } },
-                                ) {
+                                HeaderAction(AppIcons.Sort) {
                                     go { AlbumActionsScreen(it, albumId, fromAlbumPage = true, downloaded = downloaded) }
                                 }
                             },

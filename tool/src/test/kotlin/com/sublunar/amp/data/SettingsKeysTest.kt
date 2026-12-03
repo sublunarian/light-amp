@@ -79,7 +79,6 @@ class SettingsKeysTest {
     @Test
     fun `display and playback`() = runBlocking {
         settings.latinLyrics.set(true)
-        settings.layoutMode.set(LayoutMode.SIMPLIFIED)
         settings.lastSection.set(LastSection.NOW_PLAYING)
         settings.lastTab.set("SONGS")
         settings.albumGrid.set(true)
@@ -91,7 +90,6 @@ class SettingsKeysTest {
         assertEquals(
             mapOf(
                 "pref.latinLyrics" to true,
-                "pref.layoutMode" to "SIMPLIFIED",
                 "pref.lastSection" to "NOW_PLAYING",
                 "pref.lastTab" to "SONGS",
                 "pref.albumGrid" to true,

@@ -25,7 +25,7 @@ fun SimpleLightScreen<*>.openLibrarySearch() {
 }
 
 /**
- * A library page's right-hand corner: More, or Settings when held.
+ * A library page's right-hand corner: More.
  *
  * [page] tells More whose view, sort and filter it is showing, since the corner
  * is drawn by the page itself.
@@ -36,17 +36,12 @@ fun SimpleLightScreen<*>.libraryCornerAction(
     /** Only where the page's name isn't a constant — see [MoreScreen]. */
     pageTitle: String? = null,
 ): HeaderAction =
-    HeaderAction(
-        AppIcons.Sort,
-        onLongClick = { go { SettingsScreen(it) } },
-    ) { go { MoreScreen(it, page, pageTitle) } }
+    HeaderAction(AppIcons.Sort) { go { MoreScreen(it, page, pageTitle) } }
 
-/** The Settings gear in a header's corner: a tap or a hold both open Settings, as a hold on the corner's other buttons does. */
+/** The Settings gear in a header's corner. */
 @Composable
-fun SimpleLightScreen<*>.settingsAction(): HeaderAction {
-    val open = { go { SettingsScreen(it) } }
-    return HeaderAction(AppIcons.Settings, iconPx = SETTINGS_GLYPH_PX, onLongClick = open, onClick = open)
-}
+fun SimpleLightScreen<*>.settingsAction(): HeaderAction =
+    HeaderAction(AppIcons.Settings, iconPx = SETTINGS_GLYPH_PX) { go { SettingsScreen(it) } }
 
 /**
  * Chrome for every library sub-page (album, artist, playlist, …): the page's own
@@ -67,16 +62,7 @@ fun SimpleLightScreen<*>.LibrarySubPage(
                 bar()
                 return@Column
             }
-            val current by LibraryNav.currentTab.collectAsState()
             Navbar(
-                // The tab you came from stays lit however deep this page is: a
-                // branch is still that tab, and back walks up it one level at a
-                // time.
-                current = current,
-                onSelect = { tab ->
-                    LibraryNav.selectTab(tab)
-                    backToRoot()
-                },
                 onSearch = { openLibrarySearch() },
                 onNowPlaying = { go { NowPlayingScreen(it) } },
                 // The top of the library, however deep this page is.

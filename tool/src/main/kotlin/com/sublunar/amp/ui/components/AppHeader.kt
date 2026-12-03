@@ -37,17 +37,12 @@ import com.sublunar.amp.ui.pxSp
 import com.thelightphone.sdk.ui.LightIcon
 import com.thelightphone.sdk.ui.LightIcons
 
-/**
- * The corner button: what a tap does, and optionally what a hold does (on library
- * pages, Settings, instead of a gear on every page). [onLongClick] comes before
- * [onClick] so the trailing lambda every call site uses is the tap.
- */
+/** The corner button and what a tap on it does. */
 data class HeaderAction(
     /** The glyph, or null for a word in its place — see [label]. */
     val icon: ImageVector? = null,
     /** The glyph's box: [CORNER_ICON_PX], or the gear's own — see [SETTINGS_GLYPH_PX]. */
     val iconPx: Int = CORNER_ICON_PX,
-    val onLongClick: (() -> Unit)? = null,
     /** A word in the glyph's place, as the stock tools' EDIT. */
     val label: String? = null,
     val onClick: () -> Unit,
@@ -60,20 +55,6 @@ data class HeaderAction(
  * this its ink is about the back arrow's height.
  */
 const val SETTINGS_GLYPH_PX = 58
-
-/**
- * The inner slot's glyphs, Light's magnifier and bin, fill their boxes as the gear
- * does: at this they stand as wide as the sort lines beside them.
- */
-const val INNER_GLYPH_PX = 52
-
-/**
- * The inner slot beside the right corner: search on the tabs, delete while
- * selecting. The two read as a pair: the corner keeps its full square (icon
- * centred at 1000px), and the inner slot is an 80px square hard against it, its
- * icon 120px to the left. The hit boxes meet at 920px without overlapping.
- */
-const val INNER_SLOT_PX = 80
 
 /** The corner glyph's box, the same size the player's header gives its More. */
 const val CORNER_ICON_PX = 66
@@ -142,8 +123,7 @@ const val HEADER_BAR_PX = 160
 /**
  * The header every page wears: a [HEADER_BAR_PX] band with a full-height square at
  * each end so hit zones line up. Left is back or a custom action, centre a title or
- * custom content, right an optional action, with an optional [INNER_SLOT_PX] slot
- * beside it.
+ * custom content, right an optional action.
  */
 @Composable
 fun AppHeader(
@@ -152,7 +132,6 @@ fun AppHeader(
     onBack: (() -> Unit)? = null,
     leftAction: HeaderAction? = null,
     rightAction: HeaderAction? = null,
-    innerAction: HeaderAction? = null,
     /**
      * Let a title that will not fit drop to a smaller size rather than being cut.
      * Library pages only: elsewhere titles are the app's own short words.
@@ -183,10 +162,6 @@ fun AppHeader(
                 else -> {}
             }
         }
-        // Balances the inner slot's width on the right, so the title stays
-        // centred on screen.
-        if (innerAction != null) Spacer(Modifier.width(px(INNER_SLOT_PX)).height(headerHeight))
-
         BoxWithConstraints(
             modifier = Modifier.weight(1f).fillMaxHeight(),
             contentAlignment = Alignment.Center,
@@ -199,21 +174,10 @@ fun AppHeader(
             }
         }
 
-        if (innerAction != null) {
-            HeaderSlot(
-                px(INNER_SLOT_PX),
-                px(INNER_SLOT_PX),
-                onClick = innerAction.onClick,
-                onLongClick = innerAction.onLongClick,
-            ) {
-                innerAction.icon?.let { AppIcon(it, size = px(innerAction.iconPx)) }
-            }
-        }
         HeaderSlot(
             headerHeight,
             headerHeight,
             onClick = rightAction?.onClick,
-            onLongClick = rightAction?.onLongClick,
         ) {
             when {
                 // A word as large as the title it sits beside.
@@ -287,15 +251,9 @@ private fun HeaderSlot(
     width: Dp,
     height: Dp,
     onClick: (() -> Unit)?,
-    /** A hold, where the slot has one: the same slow press every row uses. */
-    onLongClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    val press = when {
-        onLongClick != null -> Modifier.rowClickable(onClick = onClick ?: {}, onLongClick = onLongClick)
-        onClick != null -> Modifier.appClickable(onClick = onClick)
-        else -> Modifier
-    }
+    val press = if (onClick != null) Modifier.appClickable(onClick = onClick) else Modifier
     Box(
         modifier = Modifier
             .width(width)

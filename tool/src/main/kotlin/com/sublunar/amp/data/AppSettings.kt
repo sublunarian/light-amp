@@ -151,20 +151,6 @@ enum class PlaylistSort { NAME, DATE_CREATED, RECENTLY_PLAYED, RECENTLY_UPDATED,
 enum class LastSection { LIBRARY, NOW_PLAYING }
 
 /**
- * How the bottom bar is arranged, and what that implies for the pages above it.
- *
- * [SIMPLIFIED] is the default, as Light's own tools are laid out; Library Tabs is
- * the heavier choice.
- */
-enum class LayoutMode {
-    /** Expanded: the four library tabs along the bar, with search as a fifth. */
-    STANDARD,
-
-    /** Library, the player and search — the library being a page of its own. */
-    SIMPLIFIED,
-}
-
-/**
  * One stored value, two ways. As a Flow it is read from the DataStore, so code
  * that has just written sees its write. As [state] it is held for the life of
  * the process, starting from what was stored at launch, for screens: a Flow
@@ -539,8 +525,6 @@ class AppSettings(
         }
     }
 
-    /** Whether to use the simplified or standard layout mode. */
-    val layoutMode: Pref<LayoutMode> = enum("pref.layoutMode", LayoutMode.SIMPLIFIED)
 
     /** Where the app was when it was last closed — see [LastSection]. */
     val lastSection: Pref<LastSection> = enum("pref.lastSection", LastSection.LIBRARY)

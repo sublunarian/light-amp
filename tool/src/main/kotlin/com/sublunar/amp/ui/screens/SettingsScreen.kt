@@ -15,7 +15,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.sublunar.amp.App
 import com.sublunar.amp.data.ArtworkMode
-import com.sublunar.amp.data.LayoutMode
 import com.sublunar.amp.data.MusicSource
 import com.sublunar.amp.data.StreamFormat
 import com.sublunar.amp.data.formatBytes
@@ -86,7 +85,6 @@ class LibrarySettingsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(seale
         val rowMark by App.settings.rowMark.state.collectAsState()
         val favoriteRating by App.settings.favoriteRating.state.collectAsState()
         val sources by App.settings.sources.state.collectAsState()
-        val layoutMode by App.settings.layoutMode.state.collectAsState()
 
         ListScreen(onBack = { goBack() }, title = "Library", headingRows = true) {
             ScrollableList {
@@ -105,25 +103,7 @@ class LibrarySettingsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(seale
                     }
                 }
                 item { TextRow(title = "Artwork") { go { ArtworkScreen(it) } } }
-                // The home list is the simple layout's alone: the tabs' bar is fixed.
-                if (layoutMode == LayoutMode.SIMPLIFIED) {
-                    item { TextRow(title = "Library Home") { go { HomeLayoutScreen(it) } } }
-                }
-                item {
-                    // On, the default, is the phone's own three buttons with the
-                    // library as a page. Off spreads the four tabs across the bar.
-                    val simple = layoutMode == LayoutMode.SIMPLIFIED
-                    ToggleRow("Simple Library View", simple) {
-                        // Each layout's own front page, as at launch: the index
-                        // for the three buttons, the last tab for the tabs.
-                        LibraryNav.libraryIndex.value = !simple
-                        App.scope.launch {
-                            App.settings.layoutMode.set(
-                                if (simple) LayoutMode.STANDARD else LayoutMode.SIMPLIFIED,
-                            )
-                        }
-                    }
-                }
+                item { TextRow(title = "Library Home") { go { HomeLayoutScreen(it) } } }
             }
         }
     }

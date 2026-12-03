@@ -27,8 +27,6 @@ class SettingsStateTest {
         assertEquals(true, settings.latinLyrics.value)
         assertEquals(ArtworkMode.SMALL, settings.artwork.value)
         assertEquals(DataMode.WIFI_ONLY, settings.dataMode.value)
-        // Never written: the default.
-        assertEquals(LayoutMode.SIMPLIFIED, settings.layoutMode.value)
     }
 
     @Test

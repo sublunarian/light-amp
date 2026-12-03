@@ -11,7 +11,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.sublunar.amp.ui.components.ROW_TYPE
 import com.sublunar.amp.ui.components.TabGlyphs
-import com.sublunar.amp.ui.components.INNER_GLYPH_PX
 import com.sublunar.amp.ui.components.LIST_EDGE_PX
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -41,7 +40,6 @@ import com.sublunar.amp.data.MusicSource
 import com.sublunar.amp.data.Album
 import com.sublunar.amp.data.HomeCategory
 import com.sublunar.amp.data.titleKey
-import com.sublunar.amp.data.LayoutMode
 import com.sublunar.amp.data.SyncState
 import com.sublunar.amp.data.TagFilter
 import com.sublunar.amp.data.among
@@ -100,7 +98,7 @@ enum class LibraryTab(val title: String) {
 }
 
 /**
- * The library: a tab list, search or Simplified's index, over the bottom bar.
+ * The library: a tab list, search or the index, over the bottom bar.
  * Drawn by the root screen, so everything it opens is pushed from there.
  */
 @Composable
@@ -128,8 +126,6 @@ fun SimpleLightScreen<*>.LibraryShell() {
             } else if (!searchActive) {
                 // Search is a page of its own, with no bar.
                 Navbar(
-                    current = if (libraryIndex || searchActive) null else currentTab,
-                    onSelect = { LibraryNav.tapTab(it) },
                     onSearch = { startSearch() },
                     onNowPlaying = { go { NowPlayingScreen(it) } },
                     onBrowse = { LibraryNav.pressLibrary() },
@@ -157,13 +153,11 @@ internal fun SimpleLightScreen<*>.TabContent(tab: LibraryTab, header: Boolean = 
 }
 
 /**
- * The header every tab shares: the page's name, More at the right corner (held,
- * Settings), and search beside it. Under Simplified, where the bar holds search,
- * the left corner is the way back to the library index instead.
+ * The header every tab shares: the page's name, the way back to the library
+ * index, and More at the right corner.
  */
 @Composable
 private fun SimpleLightScreen<*>.TabHeader(tab: LibraryTab) {
-    val simplified = App.settings.layoutMode.state.collectAsState().value == LayoutMode.SIMPLIFIED
     val liked = likedOnly(tab)
     val title = tabTitle(tab, liked)
     // Ratings decide favorites, and the marks beside a list's rows.
@@ -176,14 +170,7 @@ private fun SimpleLightScreen<*>.TabHeader(tab: LibraryTab) {
     AppHeader(
         title = if (filters == null) title else null,
         titleContent = filters?.let { line -> { TitleCard(title, line) } },
-        onBack = if (simplified) ({ LibraryNav.openLibraryIndex(LibraryNav.tabParent) }) else null,
-        // Beside the page's menu, as a way of narrowing the list like the sort
-        // and filters. Straight to the keyboard: a magnifier is a request to type.
-        innerAction = if (simplified) {
-            null
-        } else {
-            HeaderAction(AppIcons.Search, iconPx = INNER_GLYPH_PX) { startSearch() }
-        },
+        onBack = { LibraryNav.openLibraryIndex(LibraryNav.tabParent) },
         fitTitle = true,
         rightAction = libraryCornerAction(tab.page),
     )

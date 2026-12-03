@@ -14,7 +14,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.sublunar.amp.App
-import com.sublunar.amp.data.LayoutMode
 import com.sublunar.amp.ui.components.TabGlyphs
 import com.sublunar.amp.ui.components.AppIcon
 import com.sublunar.amp.ui.components.AppIcons
@@ -27,42 +26,24 @@ import com.thelightphone.sdk.ui.LightIcons
 import com.thelightphone.sdk.ui.LightThemeTokens
 
 /**
- * The bottom bar, in whichever shape the Layout setting asks for. Both shapes
- * take the same handlers and each uses what it needs, so a caller doesn't have
- * to know which one is showing.
- */
-@Composable
-fun Navbar(
-    current: LibraryTab?,
-    /**
-     * Every tab goes through here, never LibraryNav directly: from a sub-page,
-     * choosing a tab has to unwind the stack as well, and only the caller knows.
-     */
-    onSelect: (LibraryTab) -> Unit,
-    onSearch: () -> Unit,
-    onNowPlaying: () -> Unit,
-    /** Simplified's library button — see [LibraryNav.libraryIndex]. */
-    onBrowse: () -> Unit,
-    /** On the library's home page, where the library's slot stands empty. */
-    onHome: Boolean = false,
-) {
-    // The eager state rather than the preference Flow: the bar is on every
-    // screen, and a fresh collect draws a frame of the wrong bar.
-    val simplified = App.settings.layoutMode.state.collectAsState().value == LayoutMode.SIMPLIFIED
-    if (simplified) {
-        SimplifiedNavbar(onSearch, onNowPlaying, onBrowse, onHome)
-    } else {
-        StandardNavbar(current, onSelect, onNowPlaying)
-    }
-}
-
-/**
- * Simplified layout: the library, search and the player as the phone's own three
+ * The bottom bar: the library, search and the player as the phone's own three
  * buttons, laid out as the SDK's LightBottomBar lays out three: start, centre and
  * end, each glyph two grid units, its outer edge two units from the screen's.
  * Plain buttons, not tabs: all three white, none lit. On the home page the
  * library's slot stands empty, the others keeping their places.
  */
+@Composable
+fun Navbar(
+    onSearch: () -> Unit,
+    onNowPlaying: () -> Unit,
+    /** The library button — see [LibraryNav.libraryIndex]. */
+    onBrowse: () -> Unit,
+    /** On the library's home page, where the library's slot stands empty. */
+    onHome: Boolean = false,
+) {
+    SimplifiedNavbar(onSearch, onNowPlaying, onBrowse, onHome)
+}
+
 @Composable
 private fun SimplifiedNavbar(
     onSearch: () -> Unit,
@@ -160,87 +141,8 @@ internal fun BarButton(onClick: () -> Unit, glyph: @Composable () -> Unit) {
     ) { glyph() }
 }
 
-/**
- * Standard layout: the four tabs across the bar, then the player: the tab you
- * are on white, the rest the grey.
- */
-@Composable
-private fun StandardNavbar(
-    current: LibraryTab?,
-    onSelect: (LibraryTab) -> Unit,
-    onNowPlaying: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(px(BOTTOM_BAR_PX)),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        NavIcon(
-            AppIcons.QueueMusic,
-            current == LibraryTab.PLAYLISTS,
-            scale = tabGlyphScale(LibraryTab.PLAYLISTS),
-            lift = tabGlyphLiftPx(LibraryTab.PLAYLISTS),
-        ) { onSelect(LibraryTab.PLAYLISTS) }
-        // LightOS's own microphone.
-        NavIcon(
-            TabGlyphs.Microphone,
-            current == LibraryTab.ARTISTS,
-            scale = tabGlyphScale(LibraryTab.ARTISTS),
-        ) { onSelect(LibraryTab.ARTISTS) }
-        NavIcon(
-            AppIcons.AlbumStack,
-            current == LibraryTab.ALBUMS,
-            scale = tabGlyphScale(LibraryTab.ALBUMS),
-        ) { onSelect(LibraryTab.ALBUMS) }
-        NavIcon(
-            AppIcons.MusicNote,
-            current == LibraryTab.SONGS,
-            scale = tabGlyphScale(LibraryTab.SONGS),
-        ) { onSelect(LibraryTab.SONGS) }
-        // The player after the four ways of looking at the library: the one
-        // thing here you arrive at rather than browse to. Never lit, since it
-        // hides this bar.
-        NavIcon(
-            AppIcons.Waveform,
-            active = false,
-            scale = NOW_PLAYING_SCALE,
-        ) { onNowPlaying() }
-    }
-}
-
-@Composable
-private fun NavIcon(
-    icon: ImageVector,
-    /** The tab you are on: white, where the rest are the grey. */
-    active: Boolean,
-    /** Trims a glyph that draws larger than the rest at the same box size. */
-    scale: Float = 1f,
-    /** Nudges the glyph up inside its box. */
-    lift: Int = 0,
-    onClick: () -> Unit,
-) {
-    Box(
-        modifier = Modifier
-            .size(px(NAV_BOX_PX))
-            .appClickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        AppIcon(
-            icon = icon,
-            size = px(NAV_ICON_PX) * scale,
-            tint = if (active) LightThemeTokens.colors.content else LightThemeTokens.colors.contentSecondary,
-            modifier = Modifier.offset(y = -px(lift)),
-        )
-    }
-}
-
 /** Height of the library's bottom bar: 4 grid units, as the stock LightOS bar. */
 private const val BOTTOM_BAR_PX = 160
-
-/** A bar button's square, and its tap target. */
-private const val NAV_BOX_PX = 144
 
 /** The glyph box every bar icon is scaled from. */
 internal const val NAV_ICON_PX = 114
@@ -305,11 +207,3 @@ private const val PLAYLISTS_SCALE = 0.94f
 private const val PLAYLISTS_LIFT_PX = 5
 
 
-/**
- * The waveform at the 80px box LightOS itself gives it, two grid units: 2px to
- * each unit of its 40-unit viewport, so its bars land on whole pixels. A size
- * rather than an equalisation like the tab scales above, so the scale falls out
- * of it.
- */
-private const val NOW_PLAYING_PX = 80
-private val NOW_PLAYING_SCALE = NOW_PLAYING_PX.toFloat() / NAV_ICON_PX
