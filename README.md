@@ -5,10 +5,10 @@ Bandcamp collection, or your own Plex, Jellyfin, Navidrome or other Subsonic
 server.
 <p align="center"><sub>Without artwork (default):</sub></p>
 <p align="center">
-  <img src="docs/screenshots/albums-plain.png" width="24%" alt="All albums, with the A–Z index">
   <img src="docs/screenshots/now-playing-plain.png" width="24%" alt="Now playing">
+  <img src="docs/screenshots/library.png" width="24%" alt="The library">
+  <img src="docs/screenshots/albums-plain.png" width="24%" alt="All albums, with the A–Z index">
   <img src="docs/screenshots/lyrics.png" width="24%" alt="Synced lyrics">
-  <img src="docs/screenshots/artist-plain.png" width="24%" alt="An artist's albums">
 </p>
 <p align="center"><sub>With artwork manually turned on:</sub></p>
 <p align="center">
