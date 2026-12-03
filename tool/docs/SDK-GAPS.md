@@ -1,23 +1,23 @@
 # What Amp needs from the SDK
 
-Amp ships today, but parts of it are built around the SDK because there is no
-supported route. Each item below is a workaround we would delete the day an API
-exists. Checked against SDK 0.2.15 (`caf6f41`, 2 Dec 2026), which is where the
+What Amp would do with an API it doesn't have yet. Since 3 Dec 2026 it builds
+on the SDK as published, as a Tool Library build must, so each gap below is now
+a feature Amp goes without, or one it does a supported way, rather than a
+workaround in the SDK. Checked against SDK 0.2.15 (`caf6f41`, 2 Dec 2026), which is where the
 `light-sdk` submodule is pinned. 0.2.0 closed plain `http://` (see Data modes
 below), 0.2.1 brought single-item queue edits and 0.2.3 let a tool configure its
 Room database. 0.2.14 merged Amp's own player additions (light-sdk#390): playback
 state, a start position, multi-item queue edits, pausing when headphones
 disconnect, player volume, repeat mode, the phone's media volume, and the
-detached-player crash fix (#299). That retired `audio-player.patch`. The rest
-stand.
+detached-player crash fix (#299). That retired `audio-player.patch`.
 
 Built the way Light's store builder builds it (a pristine SDK, via
-`scripts/store-build-check.sh`), Amp stops at 9 compile errors on 0.2.15
-(checked 2 Dec), every one a call into the patches still left:
-`hasRuntimePermission`, the transfer service, `LightDisplayColor` and
-`lightOsVersion`. It was 164 on 21 Sep and 47 on 1 Dec.
+`scripts/store-build-check.sh`), Amp builds with no errors since 3 Dec 2026,
+when the last four patches went: `hasRuntimePermission`, the transfer service,
+`LightDisplayColor` and `lightOsVersion`. It was 164 on 21 Sep, 47 on 1 Dec and
+9 on 2 Dec.
 
-## Workarounds we would drop
+## Gaps
 
 ### Background audio — CLOSED, adopted 31 Aug 2026
 
@@ -35,8 +35,9 @@ minutes, where the spike held on indefinitely.
 ### Background downloads
 
 - **Need:** finish downloading an album after the user leaves the app.
-- **Now:** a `dataSync` foreground service (`LightTransferService`) held for the
-  length of a transfer.
+- **Now:** downloads move while Amp is open or playing. Until 3 Dec 2026 a
+  `dataSync` foreground service (`LightTransferService`, an SDK spike) kept
+  them going after the user left.
 - **Measured:** without it, a backgrounded tool is throttled about 9x on the LP3.
 - **Would replace it:** an SDK transfer primitive — fetch this URL to this file,
   keep going in the background. A podcast or photo tool would want the same.
@@ -46,8 +47,6 @@ minutes, where the spike held on indefinitely.
   shape, with the throttle measurements attached. Light agrees in principle,
   but is waiting on a LightOS way to show and cancel work in progress; no
   movement since 1 Sep.
-- **Revert:** delete `LightTransferService.kt`, its calls in `Downloader.kt`, and
-  the service and permission from the SDK manifest.
 
 ### Hardware volume keys — CLOSED by LightOS, 16 Nov 2026
 
@@ -76,18 +75,15 @@ any tool. #189 is still open upstream.
 
 - **Need:** album art in colour. The LP3's greyscale is a device-wide
   accessibility filter, not the panel — a screenshot comes out in full colour.
-- **Now:** `LightDisplayColor` writes `Settings.Secure` to switch the filter off
-  while Amp is in the foreground, with a marker file so a crash cannot strand the
-  phone in colour. Needs `WRITE_SECURE_SETTINGS`, granted once over adb.
-- **Not in a submitted build:** it lives in the debug and release manifest
-  overlays, never in `src/main`.
+- **Now:** greyscale, like every tool. Until 3 Dec 2026 `LightDisplayColor`, an
+  SDK spike, wrote `Settings.Secure` to switch the filter off while Amp was in
+  front, with `WRITE_SECURE_SETTINGS` granted once over adb. A submitted build
+  could never carry it.
 - **Would replace it:** a per-tool exemption requested in `lighttool.toml`. A
   photo, camera or maps tool would want it too.
 - **Requested upstream:**
   [#190](https://github.com/lightphone/light-sdk/issues/190).
   Light was checking with its designer (3 Sep 2026); nothing since.
-- **Revert:** delete `display/LightDisplayColor.kt`, its two calls in
-  `LightActivity`, the app's toggles, and the permission from the debug manifest.
 
 ### Bluetooth
 
@@ -295,18 +291,16 @@ everyday use; the history below is kept for reference.
 
 ## Answered upstream, not yet adopted
 
-### Tool Manager — Bandcamp Login IN USE; music from a computer PARKED until the Tool Manager is finished (24 Nov 2026)
+### Tool Manager — IN USE for Local Music and Bandcamp's login (3 Dec 2026)
 
-Amp declares `tool-manager-provider` with two folders, Music and Playlists
-(`data/ToolManagerFolders.kt`). For now only the Bandcamp Login form is
-offered: Local Music stays on `Music/Amp` until the Tool Manager is finished
-(user, 24 Nov), and the Music and Playlists folders come back then (commits
-6c7f60a, 19b0cca, b6342f4). The Tool Manager (0.0.18) can't make folders or
-upload into one; asked of Light. Light confirmed on
+Amp declares `tool-manager-provider` with three entries
+(`data/ToolManagerFolders.kt`): Music, the only place Local Music reads, so no
+storage permission is asked; Playlists, where Amp keeps its playlists and likes
+and a computer can add more; and the Bandcamp Login form. Light confirmed on
 [#350](https://github.com/lightphone/light-sdk/issues/350) that uploads only go
-to the tool's private folder; LightOS lists SDK tools in its Tool Manager from
-the beta after 600. The notes below are from before.
-
+to the tool's private folder. LightOS 606 still lists no SDK tools in its Tool
+Manager; the release that opens the Tool Library is expected to. The notes
+below are from before.
 
 - **What it is:** a tool that declares `tool-manager-provider` in
   `lighttool.toml` shows up in LightOS's Tool Manager, a page the user opens in
@@ -384,7 +378,7 @@ follows the green light. The asks went in on 23 Oct 2026: issues
 | ~~`setHandleAudioBecomingNoisy(true)`~~ — **closed in 0.2.14** | One line on the builder. Without it, unplugging headphones leaves music playing out of the speaker. Doing it by hand needs a `BroadcastReceiver`, which the sandbox blocks. | The SDK sets it for music and speech. |
 | ~~`replaceRange()`~~ — **closed in 0.2.14** | One queue update instead of one per item; an empty range appends. Reordering by repeated `moveMediaItem` rebuilds the session queue per move, and a few hundred moves exhausts memory. | `replaceMediaItems` and `addMediaItems`. |
 | ~~Room migrations~~ — **closed in 0.2.3** | `buildDatabase` took no builder, so a tool could not register a migration. [#281](https://github.com/lightphone/light-sdk/pull/281) added a `configure` block; `App.kt` now sets `fallbackToDestructiveMigration` itself and the patch is gone. Every schema change still wipes the user's cache and download index. | Amp's own call: real migrations are possible now. |
-| `hasRuntimePermission` | LightOS answers music access from its policy, and can say Blocked to a phone that granted it. | Could drop: any audio file visible in `Music/Amp` proves access. |
+| ~~`hasRuntimePermission`~~ — **dropped 3 Dec 2026** | LightOS answers music access from its policy, and can say Blocked to a phone that granted it. | Local Music reads only Amp's own Tool Manager folder, which needs no permission. |
 | ~~`TextInputKeyboardCallback`~~ — **dropped 24 Nov 2026** | Was copied to put a keyboard under the search results. Search now uses the keyboard library's public `TextFieldKeyboardCallback`. | Nothing copied any more. |
 
 ## Blocked above the API

@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Music on the phone comes from a computer, through LightOS's Tool Manager:
+  upload albums into Amp's Music folder. Amp no longer reads `Music/Amp` or
+  asks for music and photos access. Playlists and likes move to the Tool
+  Manager's Playlists folder, where you can add your own.
+- Artwork stays grey, like the rest of the phone.
+- Downloads slow right down when you leave Amp, unless music is playing.
+- Needs LightOS 596 or later.
+
 ## 0.11.0
 
 ### Changed

@@ -63,40 +63,26 @@ of the Library page.
 
 ## Music on the phone
 
-Amp reads `Music/Amp`, and nothing else, so music added with Light's Music tool
-won't show up.
+Add music from a computer through LightOS's Tool Manager: under Amp, upload
+albums into Music. Names come from the tags, so folder names don't matter, and
+new songs show up as they land. Artwork can be embedded in the files, or a
+`cover.jpg` next to them. APE, WavPack and DSD files are skipped.
 
-```bash
-adb push ~/Music/some-album "/sdcard/Music/Amp/"
-```
+Playlists live in the Tool Manager's Playlists folder as `.m3u8`. Add your own
+there too, and Amp can edit them.
 
-Sub-folders are fine. Names come from the tags rather than the folders. Artwork
-can be embedded in the files, or a `cover.jpg` next to them if you allow Amp to
-see photos. APE, WavPack and DSD files are skipped.
+Local likes are saved in Playlists as `_AmpFavorites.m3u8`. Download Music and
+Playlists side by side and the liked songs open as a playlist in other players.
+Liked albums and artists are listed in the same file as `#AMP-ALBUM` and
+`#AMP-ARTIST` lines.
 
-Playlists live in `Music/Amp/Playlists` as `.m3u8`. One you drop in there shows
-up in Amp, but Amp can't change or delete it.
-
-Local likes are saved in `Music/Amp/Playlists/_AmpFavorites.m3u8`. Copy the whole
-`Music/Amp` folder and the liked songs open as a playlist in other players. Liked
-albums and artists are listed in the same file as `#AMP-ALBUM` and `#AMP-ARTIST`
-lines. If Amp can't change a copy you brought back, it saves a numbered one
-beside it and uses the newest.
-
-Adding music through Light's Tool Manager, instead of adb, is on the to-do list.
+Music on the phone is kept in Amp's own storage, so uninstalling Amp removes it.
 
 ## Color
 
 Artwork is off on a new install. Turn it on in Settings → Library → Artwork → Enable
-Artwork. It's grey until you run this once from a computer:
-
-```bash
-adb shell pm grant com.sublunar.amp android.permission.WRITE_SECURE_SETTINGS
-```
-
-Color then follows the artwork setting: artwork on means color on. Doing this
-without adb is waiting on Light
-([light-sdk#190](https://github.com/lightphone/light-sdk/issues/190)).
+Artwork. Like everything on the LP3 it shows in grey. Color for tools is waiting
+on Light ([light-sdk#190](https://github.com/lightphone/light-sdk/issues/190)).
 
 ## Known issues
 
@@ -117,6 +103,8 @@ Also waiting on Light:
 - Paste doesn't work. For a Bandcamp login, send it from a computer with the
   Tool Manager, under Amp > Bandcamp Login
   ([light-sdk#45](https://github.com/lightphone/light-sdk/issues/45)).
+- Downloads slow right down when you leave Amp, unless music is playing
+  ([light-sdk#187](https://github.com/lightphone/light-sdk/issues/187)).
 - The volume buttons only change Amp's volume while it's on screen, and
   LightOS's volume panel doesn't show
   ([light-sdk#189](https://github.com/lightphone/light-sdk/issues/189)).
@@ -133,9 +121,8 @@ git submodule update --init
 ./gradlew :tool:assembleRelease
 ```
 
-Light's SDK comes in as the `light-sdk` submodule, and the build applies Amp's
-patches to it. A build of your own won't install over a release without
-uninstalling first.
+Light's SDK comes in as the `light-sdk` submodule, used as Light publishes it.
+A build of your own won't install over a release without uninstalling first.
 
 Where things live: [ARCHITECTURE](tool/docs/ARCHITECTURE.md). What Amp still
 needs from Light's SDK: [SDK gaps](tool/docs/SDK-GAPS.md). Bug reports and

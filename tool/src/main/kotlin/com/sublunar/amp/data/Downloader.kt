@@ -7,8 +7,6 @@ import com.sublunar.amp.data.db.MAX_BOUND_IDS
 import com.sublunar.amp.log.Log
 import com.sublunar.amp.log.logName
 import com.sublunar.amp.log.logRef
-import com.thelightphone.sdk.SealedLightContext
-import com.thelightphone.sdk.transfer.LightTransferService
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
@@ -83,8 +81,6 @@ class Downloader(
     private val store: DownloadStore,
     private val settings: AppSettings,
     private val scope: CoroutineScope,
-    /** Used only to hold the process at foreground priority while draining. */
-    private val lightContext: SealedLightContext,
     /**
      * Whether real bytes may move right now — see App.heavyDataAllowed.
      * Checked between tracks, like every other pause: the queue keeps its
@@ -125,8 +121,8 @@ class Downloader(
      * [cancelSource] has disowned meanwhile. A transfer is blocking I/O and
      * isn't interrupted; instead, whatever it produces is thrown away when it
      * ends, and it is neither recorded nor requeued — see [settle]. Cheaper
-     * than cancelling the worker, which would also drop the foreground service
-     * out from under the other sources' downloads.
+     * than cancelling the worker, which would also stop the other sources'
+     * downloads.
      */
     @Volatile
     private var inFlight: DownloadQueue.Key? = null
@@ -182,10 +178,9 @@ class Downloader(
          * The server stopped answering for long enough that the worker stopped
          * asking — see [SourceBackOff.PARK_AFTER_FAILURES] — with the last error.
          *
-         * The back-off alone retries for ever, keeping the transfer service up
-         * through a long outage and spending the six hours a day Android allows
-         * a `dataSync` service. Parked, the source's entries stay queued and the
-         * worker ends, as it does for a refusal.
+         * The back-off alone retries for ever, keeping the worker asking
+         * through a long outage. Parked, the source's entries stay queued and
+         * the worker ends, as it does for a refusal.
          *
          * Never on one failure, and never for good: a download asked for by
          * hand, a tap on that row, the browsed server answering or syncing, the
@@ -386,7 +381,7 @@ class Downloader(
      * it has none (see [drain]), and one is needed to move the queue, or to
      * find it still held and leave the Downloads page saying what for. Any
      * entry will do, held by its source or not, because a worker that finds
-     * nothing it may fetch ends before it starts the transfer service.
+     * nothing it may fetch just ends.
      *
      * Bytes being allowed to move is also a reason to ask the parked servers
      * again, a mode change with no change of link included — after the same
@@ -855,7 +850,7 @@ class Downloader(
      * Picks the queue up again after something that held it changed — a
      * download quality the server couldn't meet, chosen again, or a parked
      * server answering. A queue with nothing it can move ends the worker
-     * straight away, without ever starting the foreground service.
+     * straight away.
      */
     fun retry() {
         scope.launch {
@@ -873,8 +868,7 @@ class Downloader(
 
     /**
      * Ask each parked server once whether it is back, and put the ones that
-     * answer back in line — see [Hold.Parked]. No worker and no transfer
-     * service unless one does.
+     * answer back in line — see [Hold.Parked]. No worker unless one does.
      *
      * Asked the way the browsed server is asked — see [askServer]: a 5xx is
      * a proxy saying the thing behind it is down, so no; a refused login is
@@ -921,7 +915,7 @@ class Downloader(
      * nothing — its next pass sees whatever the asking was about — but one
      * that has already decided to end does not look again, so a resume or an
      * answer arriving in that moment would be lost. A worker that was asked
-     * for looks once more after it has gone, with its service already stopped.
+     * for looks once more after it has gone.
      */
     @Volatile
     private var askedWhileRunning = false
@@ -941,9 +935,6 @@ class Downloader(
             } finally {
                 inFlight = null
                 inFlightPick = null
-                // Runs on cancellation too, so the phone never keeps a foreground
-                // service alive for a queue that has stopped.
-                LightTransferService.stop(lightContext)
             }
         }
         // Not after a cancel: cancelAll has just emptied the queue.
@@ -981,7 +972,6 @@ class Downloader(
         }
 
     private suspend fun drain() {
-        val service = ServiceHold()
         val used = UsedBytes()
         var completed = 0
         val run = WorkerRun()
@@ -992,11 +982,10 @@ class Downloader(
                 // finish rather than abandoning the bytes already fetched.
                 //
                 // The worker ends on them and the entries stay queued, rather than
-                // waiting with the service up: a Wi-Fi rule can hold a queue all
-                // day, which spends the hours a day Android allows the service.
-                // Resuming starts it again (setUserPaused), and so does the rule
-                // moving (rulesMoved), which App hears from the link's callback, on
-                // the way back to the front, and from the half-hourly job.
+                // waiting: a Wi-Fi rule can hold a queue all day. Resuming starts
+                // it again (setUserPaused), and so does the rule moving
+                // (rulesMoved), which App hears from the link's callback, on the
+                // way back to the front, and from the half-hourly job.
                 if (heldForEveryone()) {
                     val waiting = lock.withLock { queue.size }
                     if (waiting == 0) break
@@ -1006,7 +995,6 @@ class Downloader(
                     backOffs.clearAll()
                     showHeld(waiting)
                     run.end(if (userPaused) "paused" else waitingLabel().lowercase(), waiting)
-                    service.settle()
                     return
                 }
                 // A transfer is the greediest thing on the link; a stream being
@@ -1022,8 +1010,7 @@ class Downloader(
                 if (picked == null) {
                     // Only sources waiting on a quality change, a refusal, or a
                     // parked server are left. Nothing here can end that wait, so the
-                    // worker ends instead — which lets the foreground service go —
-                    // and the entries stay queued. Whatever ends the wait starts it
+                    // worker ends instead, and the entries stay queued. Whatever ends the wait starts it
                     // again; see [retry]. The Downloads page says why.
                     if (held.isEmpty() || held.all { it in blocked }) {
                         if (held.isNotEmpty()) run.end("only held sources left", lock.withLock { queue.size })
@@ -1039,7 +1026,7 @@ class Downloader(
                     continue
                 }
 
-                when (fetch(picked, sources, used, completed, service, run)) {
+                when (fetch(picked, sources, used, completed, run)) {
                     Fetch.SAVED -> completed++
                     Fetch.NEXT -> Unit
                     Fetch.OVER_BUDGET -> {
@@ -1053,7 +1040,6 @@ class Downloader(
                             currentSource = null,
                         )
                         run.end("over budget", 0)
-                        service.settle()
                         return
                     }
                 }
@@ -1061,7 +1047,6 @@ class Downloader(
 
             if (run.why == null) run.end("drained", 0)
             _progress.value = DownloadProgress(completed = completed)
-            service.settle()
         } catch (e: CancellationException) {
             if (run.why == null) run.why = "cancelled"
             throw e
@@ -1158,7 +1143,6 @@ class Downloader(
         sources: List<MusicSource>,
         used: UsedBytes,
         completed: Int,
-        service: ServiceHold,
         run: WorkerRun,
     ): Fetch {
         val entry = picked.entry
@@ -1213,7 +1197,6 @@ class Downloader(
             return Fetch.NEXT
         }
 
-        service.start()
         val startedMs = monotonicMs()
         val fetched = stoppable { store.download(source.id, client.downloadUrl(track, format), track.id, format) }
         if (fetched == null) {
@@ -1346,35 +1329,6 @@ class Downloader(
     }
 
     /**
-     * The transfer service, held around actual transfers rather than around
-     * the worker: starting it for a queue that turns out to be empty means
-     * starting and stopping it within milliseconds, and Android kills the
-     * process when a foreground service is torn down before it ever reached
-     * the foreground.
-     */
-    private inner class ServiceHold {
-        private var sinceMs: Long? = null
-
-        fun start() {
-            if (sinceMs != null) return
-            // Without this the process drops to the cached bucket the moment the
-            // user leaves the app and transfers are throttled — see
-            // LightTransferService.
-            LightTransferService.start(lightContext, "Syncing your library for offline")
-            sinceMs = System.currentTimeMillis()
-        }
-
-        /**
-         * For the same reason, a worker that ends a moment after its first
-         * transfer began — refused at once, or cut off by the rule it is about
-         * to end on — keeps the service until it has had those seconds.
-         */
-        suspend fun settle() {
-            sinceMs?.let { delay(SERVICE_SETTLE_MS - (System.currentTimeMillis() - it)) }
-        }
-    }
-
-    /**
      * What every source's downloads take on disk, for the budget: one budget
      * for the tool, not one per source — see AppSettings.downloadLimit — so it
      * is measured off the disk, where a table only answers for its own source.
@@ -1423,13 +1377,6 @@ class Downloader(
 
         /** How many lyric refills one pass will attempt — see refillMissingLyrics. */
         const val LYRICS_REFILL_PER_RUN = 200
-
-        /**
-         * How long the transfer service is kept after it was started, at the
-         * least: the five seconds Android gives a started service to reach the
-         * foreground — see LightTransferService and [drain].
-         */
-        const val SERVICE_SETTLE_MS = 5_000L
 
         /** How long a new link, or bytes newly allowed, settle before parked servers are asked about it. */
         const val PARKED_PROBE_SETTLE_MS = 2_000L

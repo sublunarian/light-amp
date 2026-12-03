@@ -16,12 +16,11 @@ Two kinds of change live here, and the distinction is the whole point:
   validation. These are deleted before any store submission. Full revert steps
   are in [tool/docs/SDK-PATCHES.md](../tool/docs/SDK-PATCHES.md).
 
-| Patch | What it is |
-|---|---|
-| `light-activity.patch` | Spike only: `LightDisplayColor` foreground/background hooks, and `SealedLightContext.lightOsVersion` for the volume keys on LightOS before 596. |
-| `runtime-permission.patch` | `hasRuntimePermission()` — asks the process about a grant directly; the server answers from policy, not the grant, and can say Blocked for access the phone already allows. |
-| `spike-background-transfer.patch` | `LightTransferService` (`dataSync` foreground service so long downloads aren't throttled 9× in the cached bucket) + its manifest entry and permissions. The background-*audio* half of this spike was retired when Amp adopted `capabilities = ["detached-audio"]`; the official answer for transfers is requested upstream as [light-sdk#187](https://github.com/lightphone/light-sdk/issues/187). |
-| `spike-display-color.patch` | `LightDisplayColor` — lifts LightOS's global greyscale daltonizer while Amp is foreground, via `WRITE_SECURE_SETTINGS` (a `pm grant` the user runs; a clean no-op without it). |
+None today: Amp builds on the pristine SDK, as a Tool Library build must.
+The last four (the runtime-permission helper and the transfer, colour and
+LightOS-version spikes) went on 3 Dec 2026; see
+[tool/docs/SDK-PATCHES.md](../tool/docs/SDK-PATCHES.md). The mechanism stays,
+for a patch tried locally before it is proposed upstream.
 
 ## Working on a patch
 

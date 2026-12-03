@@ -1,28 +1,19 @@
 # SDK changes
 
-Amp needs some changes to `sdk/client` in Light's SDK — the `light-sdk`
-submodule. They fall into two groups, and the difference matters.
+**None.** Since 3 Dec 2026 Amp builds on Light's SDK exactly as published, the
+way Light's store builder does (`scripts/store-build-check.sh`). This is the
+record of every change it once made to `sdk/client`, what became of each, and
+where the code went: the history has it.
 
-**Additions** (§1–10) are small, self-contained and would be reasonable in the SDK
-as it stands. Every one is marked in the source with `SDK PATCH`, and its
-comments follow Light's rule for SDK code: only where needed, a line or two.
+Two groups, and the difference mattered. **Additions** (§1–10) were small and
+upstreamable; most went upstream or were dropped for something in Amp.
+**Workarounds** (§11–15) existed only because there was no supported route,
+and came out before the tool went to Light's Tool Library. What each stood in
+for is in [SDK-GAPS.md](SDK-GAPS.md).
 
-**Workarounds** (§11–15) exist only because there is no supported route. Every one
-is marked `SPIKE` or `TEMPORARY`, carries revert instructions in its own comment,
-and must come out before a tool is submitted. What each is standing in for is
-explained in [SDK-GAPS.md](SDK-GAPS.md).
-
-Since the submodule restructure, every change here also exists as a literal
-patch file in [`light-sdk-patch/`](../../light-sdk-patch/) at the repo root;
-the build applies the set to the pristine `light-sdk` submodule automatically.
-The patch files are the mechanical truth — this document is the narrative:
-what each change is for, and how to revert it.
-
-To find them all in a checkout:
-
-```bash
-grep -rn "SDK PATCH\|SPIKE\|TEMPORARY" light-sdk/sdk tool/src
-```
+The patch files lived in [`light-sdk-patch/`](../../light-sdk-patch/), which
+the build still applies to the pristine `light-sdk` submodule if one is ever
+added again.
 
 ### Counted, not remembered
 
@@ -143,7 +134,10 @@ Amp *asked* for is wrong when a server declines to transcode, and fails
 silently. `StreamProxy` sees whether the server sent a length, which is what
 the player decides on too, so Amp asks the door instead.
 
-### 9. `hasRuntimePermission(permission)` — `LightPermissions.kt`
+### 9. ~~`hasRuntimePermission(permission)` — `LightPermissions.kt`~~ — removed 3 Dec 2026
+
+Local Music reads only the Tool Manager's Music folder, which is Amp's own
+storage and needs no permission, so nothing asks about a grant any more.
 
 Whether this process holds a permission, from the process itself. The SDK's
 `checkPermission` asks the server, and the server answers from its own policy
@@ -176,10 +170,11 @@ tapping a media surface opens the tool. Dropped 20 Oct 2026, because nothing on
 LightOS read it; since 0.2.3 the SDK sets one itself, to the tool's launch intent. (Its player's device-volume and becoming-noisy lines moved to
 `SdkExoPlayer.kt` with 0.2.1.)
 
-### 12. `transfer/LightTransferService.kt` + manifest
+### 12. ~~`transfer/LightTransferService.kt` + manifest~~ — removed 3 Dec 2026
 
-`dataSync` foreground service so downloads aren't throttled ~9× when the tool is
-backgrounded.
+`dataSync` foreground service so downloads weren't throttled ~9× when the tool
+was backgrounded. Downloads now move while Amp is open or playing; the
+supported route is requested as light-sdk#187.
 
 ### 13. ~~`LightActivity` — volume key pass-through~~ — removed 16 Nov 2026
 
@@ -188,7 +183,7 @@ turned the ringer. LightOS now turns media volume and shows its panel, so the
 keys go to LightOS again, casting included: the output follows the phone's
 media volume, which needs no patch.
 
-### 13a. `SealedLightContext.lightOsVersion` — added 24 Nov 2026
+### 13a. ~~`SealedLightContext.lightOsVersion`~~ — added 24 Nov, removed 3 Dec 2026
 
 LightOS's own version, the "600" of the `com.lightos` app's `600-release-lp3`,
 which a tool can't read through the SDK. Amp uses it for one thing: before
@@ -198,7 +193,7 @@ media volume in Amp instead (`PlaybackController.handleVolumeKey`). A spike in
 overrides in `AmpScreen` and `BootScreen` once every phone Amp reaches is on
 596 or later, which the Tool Library release can assume.
 
-### 14. `display/LightDisplayColor.kt` + `LightActivity.onResume`/`onPause`
+### 14. ~~`display/LightDisplayColor.kt` + `LightActivity.onResume`/`onPause`~~ — removed 3 Dec 2026
 
 Switches LightOS's device-wide greyscale filter off while the tool is in front.
 Needs `WRITE_SECURE_SETTINGS`, declared in the `debug` and `release` manifest
@@ -214,40 +209,12 @@ builds. Its network switch, `DlnaCast.allowsNetwork`, is still wired to
 `LinkRules.mayUseLan`, by `DlnaFamily.create`.
 
 
-## Seeing them as a diff
+## Checking
 
-Since the submodule restructure this stopped being a problem worth a section:
-**the patch set is literally a set of diffs**, in
-[`light-sdk-patch/`](../../light-sdk-patch/), and the `light-sdk` submodule is
-upstream's own history, pinned. So:
+The store build is the check: it builds the extracted tool against a pristine
+SDK, so any call into a change of Amp's own fails to compile there.
 
 ```bash
-git -C light-sdk diff HEAD          # exactly our changes, nothing of Light's
-scripts/sdk-patches.sh check        # the same, verified patch by patch
-git -C light-sdk fetch origin
-git -C light-sdk log --oneline HEAD..origin/main   # what upstream has that we don't
+scripts/store-build-check.sh             # quick
+scripts/store-build-check.sh --offline   # only Light's warmed dependency cache
 ```
-
-The in-source markers remain the cross-check — if a change isn't marked
-`SDK PATCH`, `SPIKE` or `TEMPORARY`, it isn't ours:
-
-```bash
-grep -rn "SDK PATCH\|SPIKE\|TEMPORARY" light-sdk/sdk tool/src
-```
-
-(Before 30 Aug 2026 this repository carried a vendored copy of the SDK with no
-shared history, and a diff against upstream conflated our changes with theirs.
-If you are reading an old checkout, the markers are the only truth there.)
-
-## Before submitting a tool
-
-The workarounds are the thing to remove: delete the `spike-*.patch` files and
-`light-activity.patch`, which is all spike now. Each
-carries its own revert steps, and this finds every one of them:
-
-```bash
-grep -rn "SPIKE\|TEMPORARY" light-sdk/sdk tool/src
-```
-
-The additions in §1–10 are a separate conversation with Light: they are useful to
-any tool, not just this one, and are written to be upstreamable as they stand.

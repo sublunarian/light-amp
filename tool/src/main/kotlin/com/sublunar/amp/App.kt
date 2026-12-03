@@ -62,7 +62,6 @@ import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SealedLightContext
 import com.thelightphone.sdk.audio.DefaultLightAudio
 import com.thelightphone.sdk.buildDatabase
-import com.thelightphone.sdk.display.LightDisplayColor
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -96,9 +95,6 @@ object App {
     lateinit var scope: CoroutineScope
         private set
 
-    /** LightOS's own version ("600"), or null where it couldn't be read — see SealedLightContext.lightOsVersion. */
-    var lightOsVersion: Int? = null
-        private set
     lateinit var settings: AppSettings
         private set
     lateinit var library: LibraryRepository
@@ -538,13 +534,12 @@ object App {
     private const val SYNC_JOB_KEY = "library-sync"
 
     fun boot(sealedActivity: SealedLightActivity, context: SealedLightContext) {
-        lightOsVersion = context.lightOsVersion
         vibrator = sealedActivity.vibrator
         // Before anything else can log or crash: see Log. Once per process.
         Log.attach(
             context.filesDir,
             header = "Amp ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) ${BuildConfig.BUILD_TYPE}, " +
-                "LightOS ${lightOsVersion ?: "?"} (${android.os.Build.DISPLAY}), Android ${android.os.Build.VERSION.RELEASE}, " +
+                "LightOS ${android.os.Build.DISPLAY}, Android ${android.os.Build.VERSION.RELEASE}, " +
                 "heap ${Runtime.getRuntime().maxMemory() shr 20} MB",
         )
         ToolManagerFolders.attach(context.filesDir)
@@ -675,7 +670,6 @@ object App {
                 store = downloads,
                 settings = settings,
                 scope = scope,
-                lightContext = context,
                 heavyDataAllowed = ::heavyDataAllowed,
                 waitingLabel = { rules.value.heavyWaitingFor ?: NetworkGate.WAITING_FOR_WIFI },
                 yieldToPlayback = ::yieldToPlayback,
@@ -756,11 +750,6 @@ object App {
             // downloads: that is when the server has answered again.
             scope.launch {
                 library.offline.collect { offline -> if (!offline) runCatching { playlists.flushEdits() } }
-            }
-            // The colour workaround (an off-SDK spike, see LightDisplayColor)
-            // follows the artwork switch: with no covers there is nothing for it to do.
-            scope.launch {
-                settings.artwork.collect { LightDisplayColor.enabled = it != ArtworkMode.NONE }
             }
             // The lists' covers switched on, or a grid chosen: fetch what they will now ask for.
             scope.launch {
@@ -846,8 +835,9 @@ object App {
                     }
             }
             coreReady = true
-            // A login may have come through the Tool Manager while Amp was closed.
+            // Music, or a login, may have come through the Tool Manager while Amp was closed.
             scope.launch(Dispatchers.IO) { ToolManagerFolders.takeSentLogin() }
+            scope.launch { librarySync.rescanPhoneIfChanged() }
             // Periodic background library refresh (min 15 min on WorkManager).
             LightWork.enqueuePeriodic(context, SYNC_JOB_KEY, 30.minutes)
         }

@@ -170,7 +170,7 @@ class ServerScreen(
                 // instead, in the Tool Manager's Bandcamp Login form, and fill in
                 // here when they arrive. Only for Bandcamp: any other server's
                 // login is the one you know.
-                if (forBandcamp && ToolManagerFolders.OFFERED) item {
+                if (forBandcamp) item {
                     TextRow(
                         title = "Send Login from a Computer",
                         subtitle = "Connect a computer to LightOS's Tool Manager. " +
