@@ -106,6 +106,11 @@ object LocalLibrary : PhoneLibrary {
     }
 
     /** Created on demand, so there is somewhere obvious to copy music into. */
+    override suspend fun bytesUsed(): Long? = withContext(Dispatchers.IO) {
+        if (access() != PhoneAccess.GRANTED) return@withContext null
+        runCatching { roots().sumOf { root -> root.walkTopDown().filter { it.isFile }.sumOf { it.length() } } }.getOrNull()
+    }
+
     private fun ensureFolder() {
         runCatching { MUSIC_DIR.mkdirs() }
     }

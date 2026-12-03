@@ -164,7 +164,7 @@ internal fun SimpleLightScreen<*>.SearchView() {
                                 name = artist.name,
                                 imageId = artist.imageId,
                                 downloaded = artist.name in downloadedArtists,
-                                liked = artist.liked,
+                                liked = App.library.favoriteRule.collectAsState().value.of(artist),
                                 modifier = Modifier.padding(end = lane),
                                 onClick = {
                                     // The results stay, for back to return to.
@@ -182,7 +182,7 @@ internal fun SimpleLightScreen<*>.SearchView() {
                                 coverArtId = album.coverArtId,
                                 fallback = AppIcons.Album,
                                 downloaded = album.id in downloadedAlbums,
-                                liked = album.liked,
+                                liked = App.library.favoriteRule.collectAsState().value.of(album),
                                 modifier = Modifier.padding(end = lane),
                                 onClick = {
                                     openAlbum(album.id, Parent.artist(album.artist))
@@ -202,7 +202,7 @@ internal fun SimpleLightScreen<*>.SearchView() {
                                 subtitle = track.artist,
                                 coverArtId = track.coverArtId,
                                 downloaded = track.id in downloadedTracks,
-                                liked = track.liked,
+                                liked = App.library.favoriteRule.collectAsState().value.of(track),
                                 modifier = Modifier.padding(end = lane),
                                 onClick = {
                                     // A song found is a search finished: back out of

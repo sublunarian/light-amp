@@ -53,7 +53,7 @@ class RetiredSettingsTest {
         val hidden = MemoryDataStore(mutablePreferencesOf(booleanPreferencesKey("pref.hideDownloadIcons") to true)).settings()
         assertEquals(RowMark.NONE, hidden.rowMark.value)
         val shown = MemoryDataStore(mutablePreferencesOf(booleanPreferencesKey("pref.hideDownloadIcons") to false)).settings()
-        assertEquals(RowMark.DOWNLOADED, shown.rowMark.value)
+        assertEquals(RowMark.LIKED, shown.rowMark.value)
     }
 
     @Test

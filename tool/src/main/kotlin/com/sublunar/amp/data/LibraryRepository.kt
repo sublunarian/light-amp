@@ -5,6 +5,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.transformLatest
 import com.sublunar.amp.data.db.AlbumEntity
+import com.sublunar.amp.log.logRef
 import com.sublunar.amp.data.db.ArtistImageEntity
 import com.sublunar.amp.data.db.DownloadFile
 import com.sublunar.amp.data.db.LibraryDao
@@ -518,17 +519,35 @@ class LibraryRepository(
     val hasLikedAlbums: StateFlow<Boolean> =
         albums.map { list -> list.any { it.liked } }.stateIn(scope, SharingStarted.Eagerly, false)
 
+    /** What counts as a favorite on the browsed source — see [FavoriteRule]. */
+    val favoriteRule: StateFlow<FavoriteRule> = run {
+        fun rule(source: MusicSource?, rating: FavoriteRating, all: Map<String, Map<String, Int>>) =
+            FavoriteRule.forSource(source, rating, source?.let { all[it.id] }.orEmpty())
+        combine(settings.activeSource.state, settings.favoriteRating.state, settings.artistRatings, ::rule)
+            .stateIn(
+                scope,
+                SharingStarted.Eagerly,
+                rule(settings.activeSource.value, settings.favoriteRating.value, settings.artistRatings.value),
+            )
+    }
+
     /** The last [holdings] shown, which a new one is weighed against; the source's saved one at launch. */
     @Volatile private var shownHoldings: Holdings =
         settings.activeSource.value?.id?.let { settings.lastHoldings.value[it] } ?: Holdings()
 
     /** [Holdings] as the lists stand this moment, the source's last answer while they are empty. */
     private val currentHoldings: Flow<Holdings> =
-        combine(tracks, albums, artists, downloadedTrackIds, settings.activeSource.state) { songs, albumList, artistList, downloaded, source ->
+        combine(
+            tracks,
+            albums,
+            artists,
+            downloadedTrackIds,
+            combine(settings.activeSource.state, favoriteRule, ::Pair),
+        ) { songs, albumList, artistList, downloaded, (source, favorite) ->
             if (songs.isEmpty()) {
                 source?.id?.let { settings.lastHoldings.value[it] } ?: Holdings()
             } else {
-                Holdings.of(songs, albumList, artistList, downloaded)
+                Holdings.of(songs, albumList, artistList, downloaded, favorite)
             }
         }
 
@@ -907,6 +926,7 @@ class LibraryRepository(
      * to [previous], and the answer is the caller's to say — see [mirror].
      */
     suspend fun setRating(id: String, stars: Int, isAlbum: Boolean, previous: Int): WriteResult {
+        ratingsMade.incrementAndGet()
         val pinned = dao
         val client = reachableClient()
         val store: suspend (Int) -> Unit = {
@@ -926,6 +946,9 @@ class LibraryRepository(
     val artistRatings: StateFlow<Map<String, Int>> =
         combine(settings.artistRatings, settings.activeSource) { all, source -> source?.let { all[it.id] }.orEmpty() }
             .stateIn(scope, SharingStarted.Eagerly, emptyMap())
+
+    /** How many ratings have been made here, so [refreshRating] can tell one made while it asked. */
+    private val ratingsMade = java.util.concurrent.atomic.AtomicLong()
 
     /** Artists rated here since the app started, as source and name: the server's answer may be older. */
     private val artistsRatedHere: MutableSet<Pair<String, String>> = ConcurrentHashMap.newKeySet()
@@ -948,6 +971,7 @@ class LibraryRepository(
         // A switch meanwhile: the answer is the other server's.
         if (client !== serverClient.value) return
         if (refs.isEmpty()) return
+        Log.i("AmpSync", "artist ratings: ${refs.count { it.rating > 0 }} of ${refs.size} rated on ${source.logRef}")
         val waiting = pending.artistsRated(source.id)
         settings.editArtistRatings(source.id) { kept ->
             refs.associate { ref ->
@@ -958,8 +982,99 @@ class LibraryRepository(
         artistRatingsFrom = source.id
     }
 
+    /** Rated artists are favorites too, so their ratings are read once a server answers — see [FavoriteRule]. */
+    private val artistRatingsReader = scope.launch {
+        combine(serverClient, favoriteRule) { client, rule -> client?.takeIf { rule.stars > 0 } }
+            .filterNotNull()
+            .distinctUntilChanged()
+            .collect { primeArtistRatings() }
+    }
+
+    /**
+     * One item's rating read again from its server, as its menu opens: another
+     * app (Plexamp, the server's own pages) may have changed it since the
+     * library was read. [id] is an artist's name for [LikeTarget.ARTIST]. Kept
+     * only if it moved, and never over one still waiting to be sent.
+     */
+    suspend fun refreshRating(target: LikeTarget, id: String) {
+        val source = settings.activeSource.first() ?: return
+        if (!metadataAllowed() || offline.value) return
+        val edits = ratingsMade.get()
+        val pinned = daos.value ?: return
+        val client = serverClient.value ?: return
+        val stars = runCatching {
+            val serverId = if (target == LikeTarget.ARTIST) artistIdFor(id, client) else id
+            serverId?.let { client.getRating(target, it) }
+        }.getOrNull() ?: return
+        if (client !== serverClient.value || daos.value !== pinned) return
+        // Rated here while the answer was on its way: the answer is older.
+        if (ratingsMade.get() != edits) return
+        val kind = when (target) {
+            LikeTarget.SONG -> PendingAction.Kind.RATE_SONG
+            LikeTarget.ALBUM -> PendingAction.Kind.RATE_ALBUM
+            LikeTarget.ARTIST -> PendingAction.Kind.RATE_ARTIST
+        }
+        if (id in pending.waiting(source.id, kind)) return
+        when (target) {
+            LikeTarget.SONG -> if (tracks.value.firstOrNull { it.id == id }?.rating != stars) pinned.setTrackRating(id, stars)
+            LikeTarget.ALBUM -> if (albums.value.firstOrNull { it.id == id }?.rating != stars) pinned.setAlbumRating(id, stars)
+            LikeTarget.ARTIST -> if ((artistRatings.value[id] ?: 0) != stars) {
+                settings.editArtistRatings(source.id) { kept -> kept + (id to stars) }
+            }
+        }
+    }
+
+    /** When [refreshFavoriteRatings] last asked each source, so pages opened in a row ask once. */
+    private val favoriteRatingsAsked = ConcurrentHashMap<String, Long>()
+
+    /**
+     * Every rating read again from the server, as Favorites, or a list marking
+     * favorites, opens: one made in another app (Plexamp, the server's own
+     * pages) reaches no sync. Only the rated are asked for, so it stays small,
+     * and once a minute at most. Kept where it moved, never over one still to
+     * be sent or made here while this asked.
+     */
+    suspend fun refreshFavoriteRatings() {
+        val source = settings.activeSource.first() ?: return
+        if (favoriteRule.value.stars == 0 || !metadataAllowed() || offline.value) return
+        val now = System.currentTimeMillis()
+        val asked = favoriteRatingsAsked[source.id]
+        if (asked != null && now - asked < FAVORITE_RATINGS_EVERY_MS) return
+        favoriteRatingsAsked[source.id] = now
+        val pinned = daos.value ?: return
+        val client = serverClient.value ?: return
+        val edits = ratingsMade.get()
+        if (source.supportsArtistRatings) {
+            artistRatingsFrom = null
+            primeArtistRatings()
+        }
+        val rated = runCatching { client.getRated(libraryId.first()) }.noteOom("favorite ratings").getOrNull() ?: return
+        if (client !== serverClient.value || daos.value !== pinned || ratingsMade.get() != edits) return
+        var moved = 0
+        rated.albums?.let { server ->
+            val waiting = pending.waiting(source.id, PendingAction.Kind.RATE_ALBUM)
+            for (album in albums.value) {
+                val stars = server[album.id] ?: 0
+                if (stars == album.rating || album.id in waiting) continue
+                pinned.setAlbumRating(album.id, stars)
+                moved++
+            }
+        }
+        rated.songs?.let { server ->
+            val waiting = pending.waiting(source.id, PendingAction.Kind.RATE_SONG)
+            for (track in tracks.value) {
+                val stars = server[track.id] ?: 0
+                if (stars == track.rating || track.id in waiting) continue
+                pinned.setTrackRating(track.id, stars)
+                moved++
+            }
+        }
+        Log.i("AmpSync", "favorite ratings: $moved moved on ${source.logRef}")
+    }
+
     /** Rate an artist, 0 to clear — as [setRating], by name as [setArtistLiked]. */
     suspend fun setArtistRating(name: String, stars: Int, previous: Int): WriteResult {
+        ratingsMade.incrementAndGet()
         val client = reachableClient()
         val source = settings.activeSource.first()?.id ?: return WriteResult.Refused("No source")
         val store: suspend (Int) -> Unit = { settings.editArtistRatings(source) { kept -> kept + (name to it) } }
@@ -1079,6 +1194,9 @@ class LibraryRepository(
 
         /** How long the lists must stand still before [holdings] takes them in. */
         private const val HOLDINGS_SETTLE_MS = 400L
+
+        /** How often [refreshFavoriteRatings] asks again: pages opened a minute apart see another app's ratings. */
+        private const val FAVORITE_RATINGS_EVERY_MS = 60_000L
 
         /** How long a row of the library home must have nothing more before it goes — see [holdings]. */
         private const val HOLDINGS_HIDE_MS = 600L

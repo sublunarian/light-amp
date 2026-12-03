@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import com.thelightphone.sdk.ui.LocalHapticsEnabled
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import com.sublunar.amp.App
@@ -117,15 +118,19 @@ fun rememberArtworkLoad(
 }
 
 /**
- * Haptics for presses: a light tick for taps, the heavier pattern for holds. The LP3
- * draws no press indication, so this is the only confirmation a tap registered.
+ * Haptics for presses: the phone's own click for taps, the heavier pattern for
+ * holds. The LP3 draws no press indication, so this is the only confirmation a
+ * tap registered. The tap is the SDK buttons' click, through the vibrator and
+ * the phone's haptics setting: Android's text-handle tick, used before, was too
+ * light for the LP3 to play at all.
  */
 @Composable
 fun rememberTapHaptics(): Pair<() -> Unit, () -> Unit> {
     val haptics = LocalHapticFeedback.current
-    return remember(haptics) {
+    val enabled = LocalHapticsEnabled.current
+    return remember(haptics, enabled) {
         Pair(
-            { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) },
+            { if (enabled) App.vibrator?.click() },
             { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
         )
     }
@@ -230,15 +235,9 @@ fun Modifier.horizontalScrub(
     }
 }
 
-/** Icon and button counterpart to [rowClickable]: the SDK's clickable plus a haptic tick. */
+/** Icon and button counterpart to [rowClickable]: the SDK's clickable, which clicks as a finger lands. */
 @Composable
-fun Modifier.appClickable(onClick: () -> Unit): Modifier {
-    val (tick, _) = rememberTapHaptics()
-    return this.lightClickable {
-        tick()
-        onClick()
-    }
-}
+fun Modifier.appClickable(onClick: () -> Unit): Modifier = this.lightClickable(onClick = onClick)
 
 /**
  * A menu row, drawn the way the phone's own menus are: one line for a row that does
@@ -457,11 +456,13 @@ fun SectionLabel(
     trailing: (@Composable () -> Unit)? = null,
     /** Where the words start in the list: the menus' inset unless a list lines them up elsewhere. */
     startPx: Int = MENU_ROW_INSET_PX,
+    /** The air above the words, where the rows above don't already leave it. */
+    topPx: Int = SECTION_TOP_PX,
 ) {
     Row(
         modifier = Modifier
             .then(if (onClick != null) Modifier.fillMaxWidth().appClickable(onClick = onClick) else Modifier)
-            .padding(start = px(startPx), top = px(SECTION_TOP_PX), bottom = px(SECTION_BOTTOM_PX)),
+            .padding(start = px(startPx), top = px(topPx), bottom = px(SECTION_BOTTOM_PX)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AppText(

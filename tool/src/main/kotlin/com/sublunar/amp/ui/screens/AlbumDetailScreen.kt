@@ -81,7 +81,7 @@ class AlbumDetailScreen(
         val albums by App.library.albums.collectAsState()
         val album = remember(albums, albumId) { albums.firstOrNull { it.id == albumId } }
         val current by App.playback.currentTrack.collectAsState()
-        val artworkHidden by App.hideArtwork.collectAsState()
+        val artworkHidden by App.hideAlbumPageArtwork.collectAsState()
 
         var whole by remember(albumId) { mutableStateOf<List<Track>?>(null) }
         val onPhone = downloadedIdsIf(downloaded)
@@ -103,7 +103,7 @@ class AlbumDetailScreen(
         // Loaded here for the page, the card and its actions: a record with no
         // cover has nothing behind the header, and its card is words alone.
         val cardArtPx = with(LocalDensity.current) { px(COVER_PX).roundToPx() }
-        val cover = rememberArtworkLoad(card?.coverArtId, cardArtPx, ArtworkNeed.FOCUSED)
+        val cover = rememberArtworkLoad(card?.coverArtId.takeUnless { artworkHidden }, cardArtPx, ArtworkNeed.FOCUSED)
         val coverless = artworkHidden || (cover.settled && cover.image == null)
         val bleeds = card != null && !coverless
 
@@ -200,7 +200,7 @@ class AlbumDetailScreen(
                                     }
                                     if (list.isNotEmpty()) {
                                         GlyphPlayRow(
-                                            liked = card.liked,
+                                            liked = App.library.favoriteRule.collectAsState().value.of(card),
                                             onAdd = { go { AlbumAddScreen(it, card.id, list, whole.orEmpty()) } },
                                             onPlay = { playWhole(list) },
                                             onShuffle = { playWhole(shuffled(list)) },

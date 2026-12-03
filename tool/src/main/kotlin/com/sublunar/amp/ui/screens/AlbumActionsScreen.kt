@@ -60,14 +60,14 @@ class AlbumActionsScreen(
                 return@ListScreen
             }
             ActionList {
+                if (album != null && source.supportsRatings) {
+                    RatingRow(album.id, album.rating, isAlbum = true)
+                }
                 if (album != null && source.supportsLikes) {
                     TextRow(title = if (album.liked) "Unlike Album" else "Like Album") {
                         App.scope.launch { App.library.setAlbumLiked(album, !album.liked) }
                         goBack()
                     }
-                }
-                if (album != null && source.supportsRatings) {
-                    RatingRow(album.id, album.title, album.rating, isAlbum = true)
                 }
                 // The album's own page plays from its first track already.
                 PlayRows(list, play = !fromAlbumPage)
@@ -106,14 +106,14 @@ class AlbumAddScreen(
 
         ListScreen(onBack = { goBack() }, title = album?.title ?: "Album", headingRows = true) {
             ActionList {
+                if (album != null && source.supportsRatings) {
+                    RatingRow(album.id, album.rating, isAlbum = true)
+                }
                 if (album != null && source.supportsLikes) {
                     TextRow(title = if (album.liked) "Unlike Album" else "Like Album") {
                         App.scope.launch { App.library.setAlbumLiked(album, !album.liked) }
                         goBack()
                     }
-                }
-                if (album != null && source.supportsRatings) {
-                    RatingRow(album.id, album.title, album.rating, isAlbum = true)
                 }
                 QueueRows(songs)
                 AddToPlaylistRow(songs.map { it.id }) { goBack() }

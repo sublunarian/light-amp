@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.stateIn
  * downloads: covers, artist pictures, lyrics. Downloads stop at the limit less
  * this, and the cache keeps itself inside it (see ArtworkLoader.trimToBudget),
  * so a limit full of music never starves the covers of new releases, and the
- * covers never take room meant for music. Shown on the Storage page.
+ * covers never take room meant for music.
  *
  * Sized from the libraries, not from the limit: a fully cached album is some
  * 225 KB (a full cover, a small one, its share of an artist picture, lyrics)

@@ -91,6 +91,7 @@ class MoreScreen(
         }
         val source = App.source.collectAsState().value
         val grouping = App.settings.groupReleaseTypes.state.collectAsState().value
+        val topSongs = App.settings.showPopularSongs.state.collectAsState().value
         val trimmed = moreMenuTrimmed()
 
         // Covers the tab bar: a menu that leaves the navigation showing reads as
@@ -151,21 +152,33 @@ class MoreScreen(
                             item {
                                 ToggleRow("Group Release Types", grouping) {
                                     App.scope.launch { App.settings.groupReleaseTypes.set(!grouping) }
+                                    goBack()
+                                }
+                            }
+                        }
+                        // Only a server can rank an artist's songs; the phone's own music has no plays to go on.
+                        if (page == LibraryPage.ARTIST && source.supportsPopularSongs) {
+                            item {
+                                // Many artists have none, even where the server ranks songs
+                                // (Navidrome needs Last.fm for it).
+                                ToggleRow("Show Top Songs", topSongs, subtitle = "When available") {
+                                    App.scope.launch { App.settings.showPopularSongs.set(!topSongs) }
+                                    goBack()
                                 }
                             }
                         }
                         // What is in the list, last, and unlabelled: the rows name
-                        // themselves. These stay on this page when used, since
-                        // several are often set together; back shows the narrowed list.
+                        // themselves. Each closes this page once used, to show the list it changed.
                         // In both layouts: the simple layout's Genres page lists them, but narrowing
                         // the list in hand is quicker from here.
-                        if (genre != null) item { Setting("Genre", genre, stay = true) }
+                        if (genre != null) item { Setting("Genre", genre) }
                         if (likedTab != null) {
                             item {
                                 // Plain "Favorites", as "Downloaded" is: the page is already
                                 // this tab's, and the header says "Favorite Albums" once on.
                                 ToggleRow("Favorites", liked) {
                                     setLikedOnly(likedTab, !liked)
+                                    goBack()
                                 }
                             }
                         }
@@ -173,6 +186,7 @@ class MoreScreen(
                             item {
                                 ToggleRow("Downloaded", downloaded) {
                                     App.scope.launch { setDownloadedOnly(downloadedTab, !downloaded) }
+                                    goBack()
                                 }
                             }
                         }
@@ -187,14 +201,12 @@ class MoreScreen(
     private fun Setting(
         name: String,
         state: PageSetting,
-        /** Come back here after choosing, rather than to the list — for the filters. */
-        stay: Boolean = false,
     ) {
         TextRow(
             title = name,
             value = state.value,
             valueTrailing = state.valueTrailing,
-            onClick = state.open?.let { factory -> { if (stay) go(factory) else change(factory) } },
+            onClick = state.open?.let { factory -> { change(factory) } },
         )
     }
 
@@ -245,13 +257,13 @@ private class PageSetting(
 /**
  * List or grid.
  *
- * Only album lists have the choice, and only while artwork is on — a grid of
+* Only album lists have the choice, and only while their covers are on — a grid of
  * blank squares is not a way of looking at anything. The albums tab and an
  * artist's discography keep separate answers, so each names its own screen.
  */
 @Composable
 private fun viewOf(page: LibraryPage): PageSetting {
-    val hidden = App.hideArtwork.collectAsState().value
+    val hidden = App.hideListArtwork.collectAsState().value
     val grid = when (page) {
         LibraryPage.ALBUMS -> App.albumGrid.collectAsState().value
         LibraryPage.ARTIST -> App.artistAlbumGrid.collectAsState().value
@@ -303,7 +315,8 @@ private fun sortOf(page: LibraryPage, playlistSortKey: String?): PageSetting = w
 
     LibraryPage.ARTIST -> {
         val order by App.settings.artistAlbumOrder.state.collectAsState()
-        PageSetting(order.label, open = { ArtistAlbumOrderScreen(it) })
+        val reversed by App.settings.artistAlbumOrderReversed.state.collectAsState()
+        sortable(order.label, naturallyDescending = false, reversed) { ArtistAlbumOrderScreen(it) }
     }
     // Fixed orders, named as they actually are — see LibraryRepository.
     LibraryPage.PLAYLIST -> {
@@ -338,12 +351,12 @@ private fun sortable(
 
 /**
  * The tab this page can be narrowed to liked-only, or null where it can't —
- * including a source with no likes (see MusicSource.supportsLikes). A switch
+ * including a source with no favorites (see FavoriteRule.offered). A switch
  * rather than a picker: liked and all are the only two answers.
  */
 @Composable
 private fun likedFilterTab(page: LibraryPage): LibraryTab? {
-    if (!App.source.collectAsState().value.supportsLikes) return null
+    if (!App.library.favoriteRule.collectAsState().value.offered) return null
     return filterTab(page)
 }
 

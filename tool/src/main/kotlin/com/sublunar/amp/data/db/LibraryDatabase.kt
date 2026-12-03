@@ -552,6 +552,13 @@ interface LibraryDao {
     @Query("DELETE FROM downloads WHERE trackId = :trackId")
     suspend fun deleteDownload(trackId: String)
 
+    /** The files of [trackIds] that are downloaded, for removing many at once. */
+    @Query("SELECT trackId, albumId, fileName, format, bytes, downloadedAtMs FROM downloads WHERE trackId IN (:trackIds)")
+    suspend fun downloadFilesAmong(trackIds: List<String>): List<DownloadFile>
+
+    @Query("DELETE FROM downloads WHERE trackId IN (:trackIds)")
+    suspend fun deleteDownloads(trackIds: List<String>)
+
     /**
      * The downloaded songs the library holds — read before and after a sync, so
      * the ones it let go of can be told from downloads that were never in it.

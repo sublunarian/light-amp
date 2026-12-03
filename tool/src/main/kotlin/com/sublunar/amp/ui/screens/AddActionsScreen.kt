@@ -45,8 +45,8 @@ class AddActionsScreen(
                 return@ListScreen
             }
             ActionList {
+                if (source.supportsRatings) RatingRow(track.id, track.rating, isAlbum = false)
                 if (source.supportsLikes) LikeTrackRow(track)
-                if (source.supportsRatings) RatingRow(track.id, track.title, track.rating, isAlbum = false)
                 AddToPlaylistRow(listOf(track.id)) { goBack() }
                 // Last: a different kind of keeping, and its destructive half
                 // shouldn't sit where a tap aimed at Like might land.

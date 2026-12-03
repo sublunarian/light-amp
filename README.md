@@ -24,17 +24,17 @@ server.
 
 - Lossless playback.
 - Offline downloads, by album, playlist, track, or everything you've liked.
-- Data Mode: choose what happens off Wi-Fi. By default Amp streams on cellular
+- Data: choose what happens off Wi-Fi. By default Amp streams on cellular
   and leaves downloads for Wi-Fi. Nothing is silently downgraded.
 - Synced lyrics. When your server has no timed lyrics for a song, which is
   most songs, Amp looks it up on lrclib.net by title, artist, album and
-  length. It does this when you show a song's lyrics and, with Synced Lyrics
-  on, for every song it downloads.
+  length. It does this when you show a song's lyrics and for every song it
+  downloads.
 - Song radio, on servers that have it.
 - Play counts, ratings, likes and playlist edits sync back to the server.
 - Cast to a DLNA speaker or receiver. The music passes through the phone, so
   your server login stays on it. Keep the phone on the same Wi-Fi while casting.
-- Two looks, in Settings → Appearance. New installs start simple: the phone's
+- Two looks, in Settings → Library. New installs start simple: the phone's
   own three buttons and no artwork. Turn on Library Tabs and Enable Artwork for
   tabs along the bottom and album covers.
 - A log of what Amp did, kept on the phone for up to two weeks (1 MB at most)
@@ -87,7 +87,7 @@ Adding music through Light's Tool Manager, instead of adb, is on the to-do list.
 
 ## Color
 
-Artwork is off on a new install. Turn it on in Settings → Appearance → Enable
+Artwork is off on a new install. Turn it on in Settings → Library → Artwork → Enable
 Artwork. It's grey until you run this once from a computer:
 
 ```bash

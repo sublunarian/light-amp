@@ -434,11 +434,11 @@ class Downloader(
     /** What is waiting, manual lane first — for the Downloads page. The one transferring is [progress]'s. */
     suspend fun queued(): List<DownloadQueue.Picked> = lock.withLock { queue.snapshot() }
 
-    /** Drop [trackIds] of [sourceId] from what was asked for by hand — see [DownloadQueue.removeManual]. */
+    /** Drop [trackIds] of [sourceId] from the queue — see [DownloadQueue.remove]. */
     fun cancelQueued(sourceId: String, trackIds: Collection<String>) {
         scope.launch {
             lock.withLock {
-                queue.removeManual(trackIds.map { DownloadQueue.Key(sourceId, it) })
+                queue.remove(trackIds.map { DownloadQueue.Key(sourceId, it) })
                 val current = inFlight
                 _progress.value = if (queue.isEmpty() && current == null) {
                     DownloadProgress(completed = _progress.value.completed)
@@ -478,6 +478,22 @@ class Downloader(
      * a transfer of this source's already under way is disowned rather than
      * interrupted: see [abandoned].
      */
+    /**
+     * Drop what Auto-Download has queued for [sourceId], before what it wants
+     * changes: the top-up that follows queues it again, less what it no longer wants.
+     */
+    suspend fun dropAutoQueued(sourceId: String) {
+        lock.withLock {
+            queue.removeAuto(sourceId)
+            val current = inFlight
+            _progress.value = if (queue.isEmpty() && current == null) {
+                DownloadProgress(completed = _progress.value.completed)
+            } else {
+                _progress.value.copy(pending = queue.size + (if (current != null) 1 else 0))
+            }
+        }
+    }
+
     suspend fun cancelSource(sourceId: String) {
         lock.withLock {
             queue.removeSource(sourceId)
@@ -517,10 +533,18 @@ class Downloader(
     /** Remove [source]'s downloads of [trackIds], whichever source is browsed — see LibrarySync.reportLostDownloads. */
     suspend fun removeFrom(source: MusicSource, trackIds: Collection<String>) {
         val dao = daoFor(source)
-        trackIds.forEach { trackId ->
-            dao.download(trackId)?.let { store.delete(source.id, it.fileName) }
-            dao.deleteDownload(trackId)
+        val startedMs = System.currentTimeMillis()
+        Log.i("AmpDl", "remove ${trackIds.size} from ${source.logRef}: start")
+        var found = 0
+        // A batch at a time, not a song: each change to the table redraws every
+        // page reading it, which made a library's worth take minutes.
+        trackIds.distinct().chunked(REMOVE_BATCH).forEach { batch ->
+            val files = dao.downloadFilesAmong(batch)
+            found += files.size
+            files.forEach { store.delete(source.id, it.fileName) }
+            dao.deleteDownloads(batch)
         }
+        Log.i("AmpDl", "remove ${trackIds.size} from ${source.logRef}: $found had rows, ${System.currentTimeMillis() - startedMs}ms")
     }
 
     /** Lyrics captured with a download, for offline display. */
@@ -593,13 +617,12 @@ class Downloader(
         val dao = daoFor(source)
         val ids = dao.downloadsMissingLyrics(LYRICS_REFILL_PER_RUN)
         if (ids.isEmpty()) return
-        val wantSynced = settings.syncedLyrics.first()
         val tracks = dao.tracksByIds(ids).associateBy { it.id }
         var found = 0
         for (id in ids) {
             val track = tracks[id] ?: continue
             val row = dao.download(id) ?: continue
-            val words = runCatching { fetchLyrics(client, track, wantSynced) }.getOrNull()
+            val words = runCatching { fetchLyrics(client, track) }.getOrNull()
             if (!words.isNullOrBlank()) found++
             dao.upsertDownload(row.copy(lyrics = words.orEmpty()))
         }
@@ -671,10 +694,11 @@ class Downloader(
         // the browsed source. Asked for ids, not read whole: tracks would be a
         // second copy of the library, held through the playlist fetch below.
         val dao = daoFor(source)
-        // Only the libraries kept on the Sources page ("Shown on"): hiding one
-        // says you aren't interested in it. Not the browsed library: what to
-        // keep is wider than what to look at.
-        val hidden = source.hiddenLibraries.toList()
+        // Only the libraries kept on the Sources page ("Shown on"), less those
+        // switched off on the Auto-Download page: hiding one says you aren't
+        // interested in it, switching one off that you browse it but don't
+        // keep it. Not the browsed library: what to keep is wider than what to look at.
+        val hidden = source.autoDownloadSkips.toList()
         val noneHidden = hidden.isEmpty()
         if (!dao.hasKeptTracks(hidden, noneHidden)) return
         // Playlists count in both modes (Favorites promises them, Everything
@@ -911,18 +935,15 @@ class Downloader(
     /**
      * Lyrics to store beside a downloaded track.
      *
-     * With Synced Lyrics on, timed lyrics are the point — so when the server only has
-     * plain text, lrclib is asked as well, exactly as the player does when
-     * online. Without it, whatever the server has is enough and the extra
-     * request isn't worth making on every track in the library.
+     * Timed lyrics are the point — so when the server only has plain text,
+     * lrclib is asked as well, exactly as the player does when online.
      */
     private suspend fun fetchLyrics(
         client: MusicServer,
         track: Track,
-        wantSynced: Boolean,
     ): String? {
         val fromServer = runCatching { client.getLyrics(track.id) }.getOrNull()
-        val best = if (wantSynced && fromServer?.synced != true) {
+        val best = if (fromServer?.synced != true) {
             runCatching { LyricsRepository.timedFromLrclib(track) }.getOrNull() ?: fromServer
         } else {
             fromServer
@@ -940,7 +961,6 @@ class Downloader(
 
     private suspend fun drain() {
         val service = ServiceHold()
-        val wantSynced = settings.syncedLyrics.first()
         val used = UsedBytes()
         var completed = 0
         val run = WorkerRun()
@@ -998,7 +1018,7 @@ class Downloader(
                     continue
                 }
 
-                when (fetch(picked, sources, used, completed, service, wantSynced, run)) {
+                when (fetch(picked, sources, used, completed, service, run)) {
                     Fetch.SAVED -> completed++
                     Fetch.NEXT -> Unit
                     Fetch.OVER_BUDGET -> {
@@ -1116,7 +1136,6 @@ class Downloader(
         used: UsedBytes,
         completed: Int,
         service: ServiceHold,
-        wantSynced: Boolean,
         run: WorkerRun,
     ): Fetch {
         val entry = picked.entry
@@ -1162,7 +1181,8 @@ class Downloader(
         // belong to that library, and a server that can only serve one
         // format shouldn't dictate what the others are fetched as.
         // A lossy file within the chosen quality is kept as it is (see MusicSource.formatFor).
-        val format = source.formatFor(track, source.downloadFormat, download = true)
+        val wanted = source.downloadFormatFor(track)
+        val format = source.formatFor(track, wanted, download = true)
         // Changed to a quality the server can't meet since this pass began:
         // back in the queue untouched, and the next pass leaves it there.
         if (!source.downloadFormatAvailable) {
@@ -1184,8 +1204,8 @@ class Downloader(
                 }
                 run.transferMs += tookMs
                 run.bytes += fetched.file.length()
-                if (format != source.downloadFormat) run.keptAsIs++
-                keep(fetched.file, track, format, source, client, dao, wantSynced, run)
+                if (format != wanted) run.keptAsIs++
+                keep(fetched.file, track, format, source, client, dao, run)
                 used.add(fetched.file.length())
                 clearBackOff(source.id)
                 if (_progress.value.error != null) _progress.value = _progress.value.copy(error = null)
@@ -1224,7 +1244,6 @@ class Downloader(
         source: MusicSource,
         client: MusicServer,
         dao: LibraryDao,
-        wantSynced: Boolean,
         run: WorkerRun,
     ) {
         // An mp3 that came down as a stream has no index, and every
@@ -1249,7 +1268,7 @@ class Downloader(
         // Always: the words are a few kilobytes beside a song, and an
         // offline track without them is the one place they cannot be
         // fetched on demand.
-        val lyrics = fetchLyrics(client, track, wantSynced)
+        val lyrics = fetchLyrics(client, track)
         dao.upsertDownload(
             DownloadEntity(
                 trackId = track.id,
@@ -1387,5 +1406,8 @@ class Downloader(
         const val PLAYLIST_RETRY_MS = 30 * 60 * 1000L
 
         const val PLAYLIST_PRIME_CONCURRENCY = 6
+
+        /** Songs removed per table change — see removeFrom. */
+        const val REMOVE_BATCH = 200
     }
 }

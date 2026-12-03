@@ -45,6 +45,7 @@ class CoverUpkeep(
      * unmetered link only, in every data mode: nobody asked for these bytes,
      * and covers still load as they are looked at. Lists on a metered link draw
      * only covers already here, so this decides how a library looks on cellular.
+     * Lists without covers need none of them, so then only artists' pictures come.
      * Run after a sync, when the link becomes free, and at launch.
      *
      * One run at a time, replaced rather than queued: a second trigger is the
@@ -66,12 +67,17 @@ class CoverUpkeep(
                 // newest first: those are the covers a run cut short is most
                 // likely to be asked for.
                 val view = LibraryView(source.selectedLibraries, source.hiddenLibraries)
-                val albums = runCatching { daoFor(source).allAlbumsSnapshot() }
-                    .noteOom("cover sync of ${source.logRef}")
-                    .getOrDefault(emptyList())
-                    .filter { view.showsAlbum(it.libraryId) }
-                    .sortedByDescending { it.createdMs }
-                    .mapNotNull { it.coverArtId }
+                // None with the lists' covers off: the pages fetch their own as they open.
+                val albums = if (!settings.listArtwork.first()) {
+                    emptyList()
+                } else {
+                    runCatching { daoFor(source).allAlbumsSnapshot() }
+                        .noteOom("cover sync of ${source.logRef}")
+                        .getOrDefault(emptyList())
+                        .filter { view.showsAlbum(it.libraryId) }
+                        .sortedByDescending { it.createdMs }
+                        .mapNotNull { it.coverArtId }
+                }
                 // The artists' pictures too, unless the lists don't show them: then
                 // only those their pages have fetched are here, kept fresh below.
                 val artistPictures = runCatching { daoFor(source).artistImages() }

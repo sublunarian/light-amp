@@ -4,7 +4,9 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.sublunar.amp.App
@@ -33,19 +35,13 @@ private fun offlineModeDetail(mode: OfflineMode): String = when (mode) {
     OfflineMode.ALL -> "Liked first, then the rest of the library"
 }
 
-fun dataModeLabel(mode: DataMode): String = when (mode) {
-    DataMode.MAKE_IT_HURT -> "Unrestricted"
-    DataMode.LOW_DATA -> "Low Data"
-    DataMode.WIFI_ONLY -> "Wi-Fi Only"
-}
-
 /** The explanations under each mode wrap in full: a capped one is cut mid-sentence on the LP3. */
 private const val MODE_DETAIL_LINES = Int.MAX_VALUE
 
-private fun dataModeDetail(mode: DataMode): String = when (mode) {
-    DataMode.MAKE_IT_HURT -> "No limits. Amp uses cellular data for everything when there's no Wi-Fi"
-    DataMode.LOW_DATA -> "Uses cellular data for music, lyrics and artwork. Downloads wait for Wi-Fi"
-    DataMode.WIFI_ONLY -> "Never uses cellular data"
+/** Where the Cellular page stands, under its name in Settings. */
+fun cellularLabel(mode: DataMode): String = when (mode) {
+    DataMode.MAKE_IT_HURT, DataMode.LOW_DATA -> "Cellular Data Enabled"
+    DataMode.WIFI_ONLY -> "Cellular Data Disabled"
 }
 
 /** A row per server whose downloads are stuck, saying why and, where it can, what to do. */
@@ -117,7 +113,10 @@ class OfflineModeScreen(
     @Composable
     override fun Content() {
         val sources by App.settings.sources.state.collectAsState()
-        val current = sources.firstOrNull { it.id == sourceId }?.offlineMode ?: OfflineMode.MANUAL
+        val source = sources.firstOrNull { it.id == sourceId }
+        val current = source?.offlineMode ?: OfflineMode.MANUAL
+        // Which of its libraries it takes, where there is a choice and it takes any.
+        val libraries = source?.visibleLibraries.orEmpty().takeIf { it.size > 1 && current != OfflineMode.MANUAL }.orEmpty()
         ListScreen(onBack = { goBack() }, title = "Auto-Download", headingRows = true) {
             ScrollableList {
                 items(OfflineMode.entries.toList()) { mode ->
@@ -132,28 +131,69 @@ class OfflineModeScreen(
                         checked = mode == current,
                     )
                 }
+                if (libraries.isNotEmpty()) {
+                    item { SectionLabel("Libraries") }
+                    items(libraries, key = { it.id }) { library ->
+                        val on = library.id !in source?.autoSkippedLibraryIds.orEmpty()
+                        ToggleRow(library.name, on) {
+                            App.scope.launch {
+                                // Its queue first, so the top-up the change starts refills it without that library.
+                                App.downloader.dropAutoQueued(sourceId)
+                                App.settings.setAutoDownloadLibrary(sourceId, library.id, !on)
+                            }
+                        }
+                    }
+                }
             }
         }
     }
 }
 
-class DataModeScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
+/**
+ * What Amp may do off Wi-Fi: cellular on or off, and with it on, downloads too
+ * or not, and each server's cellular quality. Off, those don't show: they wait,
+ * as set, for cellular to come back on. Each server's Wi-Fi quality is last,
+ * shown either way.
+ */
+class CellularScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
     @Composable
     override fun Content() {
-        val current by App.settings.dataMode.state.collectAsState()
-        ListScreen(onBack = { goBack() }, title = "Data Mode", headingRows = true) {
+        val mode by App.settings.dataMode.state.collectAsState()
+        val sources by App.settings.sources.state.collectAsState()
+        val on = mode != DataMode.WIFI_ONLY
+        val cellularQualities = ServerSetting.CELLULAR.servers(sources)
+        // For a network that can't keep up with the original: only servers that can convert.
+        val wifiQualities = ServerSetting.WIFI.servers(sources)
+        ListScreen(onBack = { goBack() }, title = "Data", headingRows = true) {
             ScrollableList {
-                items(DataMode.entries.toList()) { mode ->
-                    TextRow(
-                        title = dataModeLabel(mode),
-                        subtitle = dataModeDetail(mode),
-                        subtitleLines = MODE_DETAIL_LINES,
-                        onClick = {
-                            App.scope.launch { App.settings.dataMode.set(mode) }
-                            goBack()
-                        },
-                        checked = mode == current,
-                    )
+                item {
+                    // The phone's own music asks the internet too: lrclib.net for its lyrics.
+                    val local = sources.any { !it.hasServer }
+                    ToggleRow("Enable Cellular Data", on, subtitle = if (local) "Includes lyrics for Local Music" else null) {
+                        App.scope.launch { App.settings.setCellular(!on) }
+                    }
+                }
+                if (on) {
+                    item {
+                        val downloads = mode == DataMode.MAKE_IT_HURT
+                        ToggleRow("Cellular Downloads", downloads) {
+                            App.scope.launch { App.settings.setCellularDownloads(!downloads) }
+                        }
+                    }
+                    if (cellularQualities.isNotEmpty()) {
+                        item {
+                            TextRow(title = ServerSetting.CELLULAR.title) {
+                                ServerSetting.CELLULAR.openFor(this@CellularScreen, cellularQualities)
+                            }
+                        }
+                    }
+                }
+                if (wifiQualities.isNotEmpty()) {
+                    item {
+                        TextRow(title = ServerSetting.WIFI.title) {
+                            ServerSetting.WIFI.openFor(this@CellularScreen, wifiQualities)
+                        }
+                    }
                 }
             }
         }
@@ -171,6 +211,9 @@ class SizeLimitScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
         val max = remember { App.downloads.maxSelectableBytes() }
         val free = remember { App.downloads.freeBytes() }
         val used = remember { App.downloads.usedBytesEverywhere() }
+        // Covers, artist photos and lyrics: inside the limit too — see CacheReserve. Off the disk; blank until read.
+        var cache by remember { mutableStateOf<Long?>(null) }
+        LaunchedEffect(Unit) { cache = App.artwork.cacheBytes() }
         val options = remember(max) {
             val gb = 1024L * 1024 * 1024
             listOf(1L, 2L, 5L, 10L, 20L, 32L, 48L).map { it * gb }.filter { it < max } + listOf(max)
@@ -178,10 +221,14 @@ class SizeLimitScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
 
         ListScreen(onBack = { goBack() }, title = "Storage Limit", headingRows = true) {
             ScrollableList {
-                // Both numbers, because a limit is chosen against both.
+                // What the limit holds and what's left, because a limit is chosen against both.
                 item {
                     SectionLabel(
-                        "${formatBytes(used)} downloaded · ${formatBytes(free)} free",
+                        listOfNotNull(
+                            "Music ${formatBytes(used)}",
+                            cache?.let { "Cache ${formatBytes(it)}" },
+                            "${formatBytes(free)} free",
+                        ).joinToString(" · "),
                     )
                 }
                 items(options) { bytes ->

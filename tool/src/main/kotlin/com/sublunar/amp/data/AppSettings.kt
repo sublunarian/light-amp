@@ -109,6 +109,14 @@ enum class ArtistAlbumOrder(val label: String) {
     NAME("Title"),
 }
 
+/** How many stars make a rated song, album or artist a favorite — see FavoriteRule. Stored by name. */
+enum class FavoriteRating(val stars: Int, val label: String) {
+    OFF(0, "Off"),
+    THREE(3, "3 Stars & Up"),
+    FOUR(4, "4 Stars & Up"),
+    FIVE(5, "5 Stars"),
+}
+
 /** What the margin before a list's rows marks. Stored by name: never rename one. */
 enum class RowMark(val label: String) {
     LIKED("Favorites"),
@@ -358,6 +366,14 @@ class AppSettings(
         editSource(sourceId) { it.copy(offlineModeName = mode.name) }
     }
 
+    /** Whether Auto-Download takes [libraryId] of [sourceId] — see MusicSource.autoSkippedLibraryIds. */
+    suspend fun setAutoDownloadLibrary(sourceId: String, libraryId: String, on: Boolean) {
+        editSource(sourceId) { source ->
+            val skipped = source.autoSkippedLibraryIds - libraryId
+            source.copy(autoSkippedLibraryIds = if (on) skipped else skipped + libraryId)
+        }
+    }
+
     /**
      * Record that this source's cache has been refilled by the current parser —
      * see [MusicSource.parserGeneration]. Written only after a sync that
@@ -436,13 +452,15 @@ class AppSettings(
 
     // --- Display and playback ------------------------------------------------
 
-    val syncedLyrics: Pref<Boolean> = bool("pref.karaokeLyrics", true)
 
     /** Lyrics in another script shown in Latin letters, chosen at the end of such lyrics. */
     val latinLyrics: Pref<Boolean> = bool("pref.latinLyrics", false)
 
     /** How an artist's page orders their records — see [ArtistAlbumOrder]. */
     val artistAlbumOrder: Pref<ArtistAlbumOrder> = enum(ARTIST_ALBUM_ORDER.name, ArtistAlbumOrder.DATE_RELEASED)
+
+    /** That order turned around: newest or Z first. */
+    val artistAlbumOrderReversed: Pref<Boolean> = bool("pref.artistAlbumOrderReversed", false)
 
     /**
      * An artist's records under Albums, Singles & EPs and the rest, where the
@@ -548,27 +566,59 @@ class AppSettings(
      * downloaded, or nothing. The margin stays either way, because it is also
      * what keeps every list's titles on one axis.
      */
-    val rowMark: Pref<RowMark> = enum(ROW_MARK.name, RowMark.DOWNLOADED)
+    val rowMark: Pref<RowMark> = enum(ROW_MARK.name, RowMark.LIKED)
+
+    /** Ratings that make favorites, where a source rates: 3 stars and up, as Plexamp's ❤️ Tracks. */
+    val favoriteRating: Pref<FavoriteRating> = enum("pref.favoriteRating", FavoriteRating.THREE)
 
     /** An artist's popular songs at the end of their page, where the source can name them. Off until chosen. */
     val showPopularSongs: Pref<Boolean> = bool("pref.showPopularSongs", false)
-
-    /** Trial: the simple layout's home page without its icons. */
-    val hideHomeIcons: Pref<Boolean> = bool("pref.hideHomeIcons", false)
 
     /** Which categories the simple layout's library home lists, and in what order — see [HomeLayout]. */
     val homeLayout: Pref<HomeLayout> =
         pref(stringPreferencesKey("pref.homeCategories"), HomeLayout.DEFAULT, HomeLayout::decode, HomeLayout::encode)
 
     /**
-     * Covers beside list rows (library, search, playlists, queue). Off keeps them
-     * on the player, the album page and the grid view, and lists take the
-     * text-only pitch. Artists' pictures have their own switch.
+     * Covers beside list rows: albums, songs, playlists, the queue, search. Off,
+     * lists take the text-only pitch, albums have no grid, and covers are only
+     * fetched as pages open (see CoverUpkeep). Artists' pictures have their own switch.
      */
     val listArtwork: Pref<Boolean> = bool("pref.listArtwork", true)
 
-    /** Covers beside the Playlists list's rows, apart from the other lists'. Off, the list takes the text-only pitch. */
-    val playlistArtwork: Pref<Boolean> = bool("pref.playlistArtwork", true)
+    /** TEST: covers in LightOS's grey, the colour workaround (LightDisplayColor) left off. */
+    val greyArtwork: Pref<Boolean> = bool("pref.testGreyArtwork", false)
+
+    /** Test: an artist page's group headings as Search's, the air between groups under each. */
+    val searchStyleHeadings: Pref<Boolean> = bool("pref.testSearchHeadings", false)
+
+    /** Test, with [searchStyleHeadings]: an artist page's headings start where its album titles do. Stored under the toggle's first name. */
+    val headingIndent: Pref<Boolean> = bool("pref.testNoGroupGap", false)
+
+    /** The cover on the player. */
+    val nowPlayingArtwork: Pref<Boolean> = bool("pref.nowPlayingArtwork", true)
+
+    /** An artist's photo at the top of their page. */
+    val artistPageArtwork: Pref<Boolean> = bool("pref.artistPageArtwork", true)
+
+    /** An album's cover at the top of its page. */
+    val albumPageArtwork: Pref<Boolean> = bool("pref.albumPageArtwork", true)
+
+    /** Whether artwork has been on before: the first time, the pages get covers and the lists stay text. */
+    private val artworkPlacesChosen: Pref<Boolean> = bool(ARTWORK_PLACES_CHOSEN.name, false)
+
+    /** Artwork on or off; the places keep their own switches across the two. */
+    suspend fun enableArtwork(on: Boolean) {
+        if (on && !artworkPlacesChosen.first()) {
+            // The pages, not the player, where a full-width cover takes the
+            // screen, nor the lists: those are each a choice to make.
+            listOf(artistPageArtwork, albumPageArtwork).forEach { it.set(true) }
+            nowPlayingArtwork.set(false)
+            listArtwork.set(false)
+            hideArtistImages.set(true)
+            artworkPlacesChosen.set(true)
+        }
+        artwork.set(if (on) ArtworkMode.SMALL else ArtworkMode.NONE)
+    }
 
     /** How much of the player the cover gets, if any. None to start, as Light's own tools: covers are the heavier choice. */
     val artwork: Pref<ArtworkMode> = enum(ARTWORK_MODE.name, ArtworkMode.NONE)
@@ -581,6 +631,32 @@ class AppSettings(
      * the app looked broken, with the reason buried on the settings page.
      */
     val dataMode: Pref<DataMode> = enum("pref.dataMode", DataMode.LOW_DATA)
+
+    /**
+     * Whether downloads may use cellular, kept while cellular is off so it comes
+     * back as it was. With cellular on, [dataMode] says it — see [setCellular].
+     */
+    private val cellularDownloadsKept: Pref<Boolean> = bool("pref.cellularDownloads", false)
+
+    /**
+     * The Cellular page's two switches over the one [dataMode]: off is Wi-Fi
+     * Only; on is Unrestricted with downloads, Low Data without.
+     */
+    suspend fun setCellular(on: Boolean) {
+        val mode = dataMode.first()
+        if (!on) {
+            if (mode != DataMode.WIFI_ONLY) cellularDownloadsKept.set(mode == DataMode.MAKE_IT_HURT)
+            dataMode.set(DataMode.WIFI_ONLY)
+        } else if (mode == DataMode.WIFI_ONLY) {
+            dataMode.set(if (cellularDownloadsKept.first()) DataMode.MAKE_IT_HURT else DataMode.LOW_DATA)
+        }
+    }
+
+    /** Downloads over cellular, with cellular on. */
+    suspend fun setCellularDownloads(on: Boolean) {
+        if (dataMode.first() == DataMode.WIFI_ONLY) return
+        dataMode.set(if (on) DataMode.MAKE_IT_HURT else DataMode.LOW_DATA)
+    }
 
     /**
      * How much of the phone the downloads may take, across the whole tool. One
@@ -753,6 +829,9 @@ class AppSettings(
             // Smaller Library Font, released in 0.10.0 and since removed, and its name before that.
             p.remove(booleanPreferencesKey("pref.smallerFont"))
             p.remove(booleanPreferencesKey("pref.smallerListText"))
+            // Synced Lyrics, removed after 0.10.0: lyrics follow the song wherever they can.
+            p.remove(booleanPreferencesKey("pref.karaokeLyrics"))
+            p.carryArtworkPlaces()
             if (p[SOURCES] == null) return@edit
             for ((key, change) in CHANGED_DEFAULTS) if (p[key] !in change.known) p[key] = change.was
             // Release Type was an order until it became its own switch.
@@ -775,6 +854,24 @@ class AppSettings(
         remove(SHUFFLE_NONCE)
     }
 
+    /**
+     * Artwork set up before it had a switch per place: those choices are kept,
+     * and the Playlists list's own switch goes, the lists' one covering it.
+     */
+    private fun MutablePreferences.carryArtworkPlaces() {
+        keepArtworkChoices()
+        remove(booleanPreferencesKey("pref.playlistArtwork"))
+    }
+
+    private fun MutablePreferences.keepArtworkChoices() {
+        if (this[ARTWORK_PLACES_CHOSEN] != null) return
+        val touched = this[ARTWORK_MODE] == ArtworkMode.SMALL.name ||
+            listOf("pref.listArtwork", "pref.playlistArtwork", "pref.hideArtistImages")
+                .any { booleanPreferencesKey(it) in this }
+        if (!touched) return
+        this[ARTWORK_PLACES_CHOSEN] = true
+    }
+
     /** Hide Download Icons, switched on, became the row mark's None. */
     private fun MutablePreferences.carryHiddenDownloadIcons() {
         val hidden = this[HIDE_DOWNLOAD_ICONS] ?: return
@@ -792,6 +889,7 @@ class AppSettings(
         private val SOURCES = stringPreferencesKey("pref.sources")
         private val LAYOUT_MODE = stringPreferencesKey("pref.layoutMode")
         private val ARTWORK_MODE = stringPreferencesKey("pref.artworkMode")
+        private val ARTWORK_PLACES_CHOSEN = booleanPreferencesKey("pref.artworkPlacesChosen")
         private val ARTIST_ALBUM_ORDER = stringPreferencesKey("pref.artistAlbumOrder")
         private val GROUP_RELEASE_TYPES = booleanPreferencesKey("pref.groupReleaseTypes")
         private val PLAYLIST_SORTS = stringPreferencesKey("pref.playlistSorts")
@@ -822,6 +920,8 @@ class AppSettings(
             // 2026-11: Simple and no covers, as Light's own tools are.
             LAYOUT_MODE to changed(LayoutMode.STANDARD, LayoutMode.SIMPLIFIED),
             ARTWORK_MODE to changed(ArtworkMode.SMALL, ArtworkMode.NONE),
+            // 2026-12: favorites, which ratings can now make where there are no likes.
+            ROW_MARK to changed(RowMark.DOWNLOADED, RowMark.LIKED),
         )
         private val ACTIVE_SOURCE = stringPreferencesKey("pref.activeSource")
         private val SHUFFLE_NONCE = intPreferencesKey("pref.shuffleNonce")

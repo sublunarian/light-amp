@@ -257,16 +257,17 @@ class DownloadQueueTest {
     }
 
     @Test
-    fun `cancelling takes only what was asked for by hand`() {
+    fun `cancelling takes what was picked from either lane`() {
         val q = DownloadQueue()
         q.add(entry("a", "auto1"), manual = false)
+        q.add(entry("a", "auto2"), manual = false)
         q.add(entry("a", "hand1"), manual = true)
         q.add(entry("a", "hand2"), manual = true)
-        val gone = q.removeManual(
-            listOf(DownloadQueue.Key("a", "hand1"), DownloadQueue.Key("a", "auto1")),
+        val gone = q.remove(
+            listOf(DownloadQueue.Key("a", "hand1"), DownloadQueue.Key("a", "auto1"), DownloadQueue.Key("b", "auto2")),
         )
-        assertEquals(1, gone)
-        assertEquals(listOf("a:hand2", "a:auto1"), q.drain())
+        assertEquals(2, gone)
+        assertEquals(listOf("a:hand2", "a:auto2"), q.drain())
     }
 
     @Test

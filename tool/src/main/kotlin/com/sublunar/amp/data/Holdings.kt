@@ -42,19 +42,25 @@ data class Holdings(
          * From the library as the lists see it. An album or artist counts as
          * downloaded with any one of its songs, the rule the Downloaded lists follow.
          */
-        fun of(songs: List<Track>, albums: List<Album>, artists: List<Artist>, downloaded: Set<String>): Holdings {
+        fun of(
+            songs: List<Track>,
+            albums: List<Album>,
+            artists: List<Artist>,
+            downloaded: Set<String>,
+            favorite: FavoriteRule = FavoriteRule.LIKES,
+        ): Holdings {
             val onPhone = if (downloaded.isEmpty()) emptyList() else songs.filter { it.id in downloaded }
             val albumIds = onPhone.mapNotNullTo(HashSet()) { it.albumId }
             val artistNames = onPhone.flatMapTo(HashSet()) { it.albumArtistNames() }
             return Holdings(
                 genres = tagValuesIn(songs) { splitTagValues(it.genre) },
-                likedArtists = artists.any { it.liked },
-                likedAlbums = albums.any { it.liked },
-                likedSongs = songs.any { it.liked },
+                likedArtists = artists.any(favorite::of),
+                likedAlbums = albums.any(favorite::of),
+                likedSongs = songs.any(favorite::of),
                 downloads = onPhone.isNotEmpty(),
-                likedDownloadedArtists = artists.any { it.liked && it.name in artistNames },
-                likedDownloadedAlbums = albums.any { it.liked && it.id in albumIds },
-                likedDownloadedSongs = onPhone.any { it.liked },
+                likedDownloadedArtists = artists.any { favorite.of(it) && it.name in artistNames },
+                likedDownloadedAlbums = albums.any { favorite.of(it) && it.id in albumIds },
+                likedDownloadedSongs = onPhone.any(favorite::of),
                 downloadedGenres = tagValuesIn(onPhone) { splitTagValues(it.genre) },
             )
         }

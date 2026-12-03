@@ -103,9 +103,12 @@ class PendingActions(private val settings: AppSettings) {
     }
 
     /** The artists whose rating still waits for [sourceId]'s server, by name. */
-    suspend fun artistsRated(sourceId: String): Set<String> = lock.withLock {
+    suspend fun artistsRated(sourceId: String): Set<String> = waiting(sourceId, PendingAction.Kind.RATE_ARTIST)
+
+    /** What still waits for [sourceId]'s server as [kind]: ids, or an artist's name. */
+    suspend fun waiting(sourceId: String, kind: PendingAction.Kind): Set<String> = lock.withLock {
         decode(settings.pendingActions()).mapNotNull { it.action }
-            .filter { it.kind == PendingAction.Kind.RATE_ARTIST && (it.sourceId == null || it.sourceId == sourceId) }
+            .filter { it.kind == kind && (it.sourceId == null || it.sourceId == sourceId) }
             .mapTo(HashSet()) { it.id }
     }
 

@@ -75,6 +75,10 @@ fun AlphabetIndex(
     Box(modifier = modifier.fillMaxHeight().width(px(INDEX_STRIP_PX))) {
         // The strip says where you can jump, this line where you are.
         ScrollMarker(target, letters, rows, strip, headerCount)
+        // Each letter a share of the height, as a touch is mapped: a page with
+        // no bottom bar spreads them out rather than bunching them mid-list.
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+        val slot = maxHeight / strip.size
         Column(
             modifier = Modifier
                 .fillMaxHeight()
@@ -102,8 +106,6 @@ fun AlphabetIndex(
                         }
                     }
                 },
-            // Each letter in its own slot, the run centred: it fills the list's
-            // height edge to edge rather than spacing out.
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -111,7 +113,7 @@ fun AlphabetIndex(
                 // A box of the slot's height rather than a line height: a single
                 // line of text keeps its font's own height, about 1.2 times its size.
                 Box(
-                    modifier = Modifier.height(px(SLOT_PX)),
+                    modifier = Modifier.height(slot),
                     contentAlignment = Alignment.Center,
                 ) {
                     AppText(
@@ -128,6 +130,7 @@ fun AlphabetIndex(
                     )
                 }
             }
+        }
         }
     }
 }
@@ -193,8 +196,9 @@ private const val MARKER_W_PX = 60
 private const val MARKER_H_PX = 3
 
 /**
- * A 28px letter, whose own line is about 34px, in a 34px slot: 27 of them are
- * 918px, the 920px between the header and the bottom bar less a pixel at either end.
+ * A 28px letter, whose own line is about 34px. Its slot is the strip's height
+ * shared out: 34px in the tabs, whose 920px between the header and the bottom
+ * bar hold 27 of them, more on a page without the bar.
  */
 private const val LETTER_PX = 28
 private const val SLOT_PX = 34

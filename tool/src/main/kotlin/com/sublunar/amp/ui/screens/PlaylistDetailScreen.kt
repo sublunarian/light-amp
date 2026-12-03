@@ -337,7 +337,7 @@ class PlaylistDetailScreen(
                                 }
                             },
                             downloaded = track.id in downloaded,
-                            liked = songLikes[track.id] ?: track.liked,
+                            liked = (songLikes[track.id] ?: track.liked) || App.library.favoriteRule.collectAsState().value.rated(track.rating),
                             selected = if (editing) entry.key in selection.selected else null,
                             trailing = if (editing && canEdit() && reorderable) {
                                 { DragHandle { drag.iconCoords[entry.key] = it } }
@@ -386,7 +386,7 @@ class PlaylistDetailScreen(
                     .padding(start = px(LIST_EDGE_PX), end = px(SCROLLBAR_LANE_PX)),
                 onClick = {},
                 downloaded = entry.track.id in downloaded,
-                liked = songLikes[entry.track.id] ?: entry.track.liked,
+                liked = (songLikes[entry.track.id] ?: entry.track.liked) || App.library.favoriteRule.collectAsState().value.rated(entry.track.rating),
                 selected = entry.key in selection.selected,
                 trailing = { Spacer(Modifier.width(px(DRAG_HANDLE_SLOT_PX))) },
             )

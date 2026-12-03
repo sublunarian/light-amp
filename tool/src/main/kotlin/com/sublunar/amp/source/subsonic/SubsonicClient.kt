@@ -4,6 +4,7 @@ import com.sublunar.amp.data.Album
 import com.sublunar.amp.data.ArtistRef
 import com.sublunar.amp.data.CANT_DO_THAT
 import com.sublunar.amp.data.LikeTarget
+import com.sublunar.amp.data.Rated
 import com.sublunar.amp.data.LyricLine
 import com.sublunar.amp.data.Lyrics
 import com.sublunar.amp.data.MusicFolder
@@ -916,6 +917,46 @@ class SubsonicClient(
      */
     override suspend fun setRating(id: String, stars: Int) {
         request("setRating", listOf("id" to id, "rating" to stars.coerceIn(0, 5).toString()))
+    }
+
+    /**
+     * The albums by "highest" — rating, best first — read until the ratings run
+     * out. Songs have no such list. A server whose "highest" isn't in rating
+     * order can't be read this way, as an album missing would wrongly be unrated.
+     */
+    override suspend fun getRated(musicFolderId: String?): Rated {
+        val albums = LinkedHashMap<String, Int>()
+        var offset = 0
+        var last = Int.MAX_VALUE
+        while (true) {
+            val page = request(
+                "getAlbumList2",
+                listOf(
+                    "type" to "highest",
+                    "size" to ALBUM_PAGE_SIZE.toString(),
+                    "offset" to offset.toString(),
+                ) + musicFolderParam(musicFolderId),
+            ).albumList2?.album.orEmpty()
+            for (album in page) {
+                val stars = album.userRating ?: 0
+                if (stars > last) return Rated(albums = null, songs = null)
+                last = stars
+                if (stars == 0) return Rated(albums, songs = null)
+                albums[album.id] = stars
+            }
+            if (page.size < ALBUM_PAGE_SIZE) return Rated(albums, songs = null)
+            offset += ALBUM_PAGE_SIZE
+        }
+    }
+
+    /** A rating left out is none: Subsonic servers send userRating only when one is set. */
+    override suspend fun getRating(target: LikeTarget, id: String): Int? {
+        val params = listOf("id" to id)
+        return when (target) {
+            LikeTarget.SONG -> request("getSong", params).song?.let { it.userRating ?: 0 }
+            LikeTarget.ALBUM -> request("getAlbum", params).album?.let { it.userRating ?: 0 }
+            LikeTarget.ARTIST -> request("getArtist", params).artist?.let { it.userRating ?: 0 }
+        }
     }
 
     // --- Playlists -----------------------------------------------------------

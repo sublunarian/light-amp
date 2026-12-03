@@ -57,6 +57,7 @@ import com.sublunar.amp.ui.screens.LibraryNav
 import com.sublunar.amp.ui.components.NOTICE_MS
 import com.sublunar.amp.ui.components.indexLetterOf
 import com.thelightphone.sdk.LightWork
+import com.thelightphone.sdk.LightVibrator
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SealedLightContext
 import com.thelightphone.sdk.audio.DefaultLightAudio
@@ -155,6 +156,10 @@ object App {
      */
     private val databases = mutableMapOf<String, LibraryDatabase>()
     private lateinit var lightContext: SealedLightContext
+
+    /** The phone's vibrator, as the SDK's own buttons click it — see rememberTapHaptics. */
+    var vibrator: LightVibrator? = null
+        private set
     private val _dao = MutableStateFlow<LibraryDao?>(null)
 
     /** A file shipped in the tool's assets. */
@@ -232,6 +237,22 @@ object App {
                 .getOrDefault(emptyList())
             if (tracks.isEmpty()) null else source to tracks
         }
+
+    /** [source]'s rows for [ids], in no order: what Auto-Download queued is ids alone. */
+    suspend fun tracksOf(source: MusicSource, ids: Collection<String>): List<Track> {
+        val dao = databaseFor(source).libraryDao()
+        return runCatching { ids.toList().chunked(MAX_BOUND_IDS).flatMap { dao.tracksByIds(it) } }
+            .noteOom("queued tracks of ${source.logRef}")
+            .getOrDefault(emptyList())
+    }
+
+    /** Which of [source]'s libraries each of [albumIds] came from, where it was recorded — see AlbumEntity.libraryId. */
+    suspend fun albumLibraries(source: MusicSource, albumIds: Collection<String>): Map<String, String?> {
+        val dao = databaseFor(source).libraryDao()
+        return runCatching {
+            albumIds.toList().chunked(MAX_BOUND_IDS).flatMap { dao.albumLibraries(it) }.associate { it.id to it.libraryId }
+        }.getOrDefault(emptyMap())
+    }
 
     /**
      * The songs of [ids] that [dao] holds, in id order, which the page's sort
@@ -518,6 +539,7 @@ object App {
 
     fun boot(sealedActivity: SealedLightActivity, context: SealedLightContext) {
         lightOsVersion = context.lightOsVersion
+        vibrator = sealedActivity.vibrator
         // Before anything else can log or crash: see Log. Once per process.
         Log.attach(
             context.filesDir,
@@ -738,7 +760,13 @@ object App {
             // The colour workaround (an off-SDK spike, see LightDisplayColor)
             // follows the artwork switch: with no covers there is nothing for it to do.
             scope.launch {
-                settings.artwork.collect { LightDisplayColor.enabled = it != ArtworkMode.NONE }
+                combine(settings.artwork.state, settings.greyArtwork.state) { artwork, grey ->
+                    artwork != ArtworkMode.NONE && !grey
+                }.collect { LightDisplayColor.enabled = it }
+            }
+            // The lists' covers switched on: fetch what they will now ask for.
+            scope.launch {
+                hideListArtwork.drop(1).filter { hidden -> !hidden }.collect { covers.sync("list art on") }
             }
 
             // The client, the database and the source change over together, in
@@ -753,11 +781,11 @@ object App {
                     LibraryNav.libraryChanged()
                 }
             }
-            // Any source's mode changing (the Offline page sets it per server)
+            // Any source's mode or its Auto-Download libraries changing (set per server)
             // starts fetching without waiting for the next sync.
             scope.launch {
                 settings.sources
-                    .map { list -> list.map { it.id to it.offlineMode } }
+                    .map { list -> list.map { Triple(it.id, it.offlineMode, it.autoSkippedLibraryIds) } }
                     .distinctUntilChanged()
                     .collect { topUpDownloads() }
             }
@@ -848,7 +876,7 @@ object App {
             Log.i(
                 "AmpLife",
                 "setup: source ${s.logRef}, server ${if (s.hasServer) loggableWord(s.features?.checkedVersion) else "none"}, " +
-                    "Wi-Fi ${s.wifiFormat.id}, cellular ${s.cellularFormat.id}, downloads ${s.downloadFormat.id}, " +
+                    "cellular ${s.cellularFormat.id}, downloads ${s.downloadFormat.id}, " +
                     "offline ${s.offlineMode}",
             )
         }
@@ -982,14 +1010,14 @@ object App {
             ::Triple,
         )
         combine(
-            library.tracks,
+            combine(library.tracks, library.favoriteRule, ::Pair),
             order,
             narrowing,
             songsTagFilter,
             albumAdded,
-        ) { list, (sort, rev), (liked, downloadedOnly, downloaded), tags, added ->
+        ) { (list, favorite), (sort, rev), (liked, downloadedOnly, downloaded), tags, added ->
             val narrowed = list.asSequence()
-                .filter { !liked || it.liked }
+                .filter { !liked || favorite.of(it) }
                 .filter { !downloadedOnly || it.id in downloaded }
                 .filter { tags.admits(it) }
                 .toList()
@@ -1021,22 +1049,32 @@ object App {
         held(settings.listArtwork.state, hideArtwork) { on, all -> !on || all }
     }
 
-    /** Covers off beside the Playlists list's rows — see [AppSettings.playlistArtwork]. Also true whenever artwork is off. */
-    val hidePlaylistArtwork: StateFlow<Boolean> by lazy {
-        held(settings.playlistArtwork.state, hideArtwork) { on, all -> !on || all }
+    /** The player's cover off — see [AppSettings.nowPlayingArtwork]. */
+    val hideNowPlayingArtwork: StateFlow<Boolean> by lazy {
+        held(settings.nowPlayingArtwork.state, hideArtwork) { on, all -> !on || all }
+    }
+
+    /** An artist page's photo off — see [AppSettings.artistPageArtwork]. */
+    val hideArtistPhoto: StateFlow<Boolean> by lazy {
+        held(settings.artistPageArtwork.state, hideArtwork) { on, all -> !on || all }
+    }
+
+    /** An album page's cover off — see [AppSettings.albumPageArtwork]. */
+    val hideAlbumPageArtwork: StateFlow<Boolean> by lazy {
+        held(settings.albumPageArtwork.state, hideArtwork) { on, all -> !on || all }
     }
 
     /**
      * Read by both album lists — see [AppSettings.albumGrid]. False whenever
-     * artwork is off, since the grid is nothing but artwork.
+     * albums' covers are off, since the grid is nothing but artwork.
      */
     val albumGrid: StateFlow<Boolean> by lazy {
-        held(settings.albumGrid.state, hideArtwork) { grid, hidden -> grid && !hidden }
+        held(settings.albumGrid.state, hideListArtwork) { grid, hidden -> grid && !hidden }
     }
 
     /** The same, for an artist's own page — see [AppSettings.artistAlbumGrid]. */
     val artistAlbumGrid: StateFlow<Boolean> by lazy {
-        held(settings.artistAlbumGrid.state, hideArtwork) { grid, hidden -> grid && !hidden }
+        held(settings.artistAlbumGrid.state, hideListArtwork) { grid, hidden -> grid && !hidden }
     }
 
     /**
@@ -1054,11 +1092,11 @@ object App {
                 liked, downloadedOnly, owners ->
             Narrowing(liked, downloadedOnly) to if (downloadedOnly) owners.albums else null
         }
-        combine(library.albums, order, narrowing, albumsMatchingTags) {
-                list, (sort, rev), (narrowed, downloaded), (tags, tagged) ->
+        combine(library.albums, order, narrowing, albumsMatchingTags, library.favoriteRule) {
+                list, (sort, rev), (narrowed, downloaded), (tags, tagged), favorite ->
             val liked = narrowed.liked
             val shown = list.filter {
-                (!liked || it.liked) && (downloaded == null || it.id in downloaded) && (tagged == null || it.id in tagged)
+                (!liked || favorite.of(it)) && (downloaded == null || it.id in downloaded) && (tagged == null || it.id in tagged)
             }
             val sorted = sortAlbums(shown, sort, rev)
             // The letters follow the sort's own key, or they would disagree
@@ -1086,8 +1124,9 @@ object App {
             combine(settings.downloadedArtistsOnly.state, downloadedOwners, settings.artistSort.state) { on, owners, sort ->
                 if (on) owners.artists(sort.credit) else null
             },
-        ) { list, rev, liked, downloaded ->
-            val narrowed = list.filter { (!liked || it.liked) && (downloaded == null || it.name in downloaded) }
+            library.favoriteRule,
+        ) { list, rev, liked, downloaded, favorite ->
+            val narrowed = list.filter { (!liked || favorite.of(it)) && (downloaded == null || it.name in downloaded) }
             val sorted = sortArtists(narrowed, rev)
             SortedView(
                 sorted,

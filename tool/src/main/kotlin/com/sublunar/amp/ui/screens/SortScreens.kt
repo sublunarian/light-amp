@@ -65,7 +65,7 @@ class TagFilterScreen(
                 else -> Unit
             }
         }
-        // Back to the More page's Filters, where another may be set too.
+        // Chosen: the More page closes with it, back to the narrowed list.
         goBack(Unit)
     }
 }

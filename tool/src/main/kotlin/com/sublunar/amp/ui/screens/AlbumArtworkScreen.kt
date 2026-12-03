@@ -1,6 +1,7 @@
 package com.sublunar.amp.ui.screens
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +34,7 @@ import com.sublunar.amp.ui.components.AppIcons
 import com.sublunar.amp.ui.components.TabGlyphs
 import com.sublunar.amp.ui.components.TitleCard
 import com.sublunar.amp.ui.components.rememberArtwork
+import com.sublunar.amp.ui.components.rememberTapHaptics
 import com.sublunar.amp.ui.currentScale
 import com.sublunar.amp.ui.px
 import com.thelightphone.sdk.SealedLightActivity
@@ -64,7 +66,7 @@ class AlbumArtworkScreen(
                         TitleCard(album?.title.orEmpty(), album?.artist.orEmpty())
                     },
                 )
-                ZoomablePicture(image, AppIcons.Album)
+                ZoomablePicture(image, AppIcons.Album, onHold = { goBack() })
             }
         }
     }
@@ -87,23 +89,42 @@ class ArtistPhotoScreen(
         PlayerTheme {
             Column(modifier = Modifier.fillMaxSize()) {
                 AppHeader(onBack = { goBack() }, title = name, fitTitle = true)
-                ZoomablePicture(image, TabGlyphs.Microphone, ContentScale.Fit)
+                ZoomablePicture(image, TabGlyphs.Microphone, ContentScale.Fit, onHold = { goBack() })
             }
         }
     }
 }
 
-/** [image] across the screen under a header, to pinch and drag, or [fallback] while there is none. */
+/**
+ * [image] across the screen under a header, to pinch and drag, or [fallback]
+ * while there is none. Holding it anywhere calls [onHold]: the way back.
+ */
 @Composable
 private fun ZoomablePicture(
     image: ImageBitmap?,
     fallback: ImageVector,
     scale: ContentScale = ContentScale.FillWidth,
+    onHold: () -> Unit,
 ) {
+    val (_, hold) = rememberTapHaptics()
     // Clipped here, on an untransformed box, rather than on the
     // image's own layer: a layer's clip applies before its transform,
     // so a zoomed picture would grow over the header, clip and all.
-    Box(modifier = Modifier.fillMaxSize().clipToBounds()) {
+    // A finger held still is never a pinch or a drag, so the hold
+    // and the picture's own gestures don't compete.
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clipToBounds()
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onLongPress = {
+                        hold()
+                        onHold()
+                    },
+                )
+            },
+    ) {
         if (image != null) {
             // Pinch to look closer, drag to move around inside it. The
             // player's cover has none of this: it shares the screen

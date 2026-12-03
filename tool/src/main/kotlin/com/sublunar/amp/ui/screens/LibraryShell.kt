@@ -3,12 +3,14 @@ package com.sublunar.amp.ui.screens
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import com.sublunar.amp.data.Holdings
+import com.sublunar.amp.data.RowMark
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import com.sublunar.amp.ui.components.ROW_TYPE
 import com.sublunar.amp.ui.components.TabGlyphs
 import com.sublunar.amp.ui.components.INNER_GLYPH_PX
 import com.sublunar.amp.ui.components.LIST_EDGE_PX
@@ -169,7 +171,13 @@ internal fun SimpleLightScreen<*>.TabContent(tab: LibraryTab, header: Boolean = 
 @Composable
 private fun SimpleLightScreen<*>.TabHeader(tab: LibraryTab) {
     val simplified = App.settings.layoutMode.state.collectAsState().value == LayoutMode.SIMPLIFIED
-    val title = tabTitle(tab, likedOnly(tab))
+    val liked = likedOnly(tab)
+    val title = tabTitle(tab, liked)
+    // Ratings decide favorites, and the marks beside a list's rows.
+    val marksFavorites = App.settings.rowMark.state.collectAsState().value == RowMark.LIKED
+    LaunchedEffect(tab, liked, marksFavorites) {
+        if (liked || (marksFavorites && tab != LibraryTab.PLAYLISTS)) App.library.refreshFavoriteRatings()
+    }
     // A filter shows as a second line, the title's own staying as it was.
     val filters = tabFilterLine(tab)
     AppHeader(
@@ -370,7 +378,7 @@ private fun SimpleLightScreen<*>.AlbumsTab(header: Boolean = true) {
                         coverArtId = album.coverArtId,
                         fallback = AppIcons.Album,
                         downloaded = album.id in downloadedAlbums,
-                        liked = album.liked,
+                        liked = App.library.favoriteRule.collectAsState().value.of(album),
                         onClick = { openAlbum(album.id, Parent.Here, downloaded) },
                         onLongClick = { go { AlbumActionsScreen(it, album.id, downloaded = downloaded) } },
                         tall = true,
@@ -503,7 +511,7 @@ private fun SimpleLightScreen<*>.SongsTab(header: Boolean = true) {
                     subtitle = track.artist,
                     coverArtId = track.coverArtId,
                     downloaded = track.id in downloadedIds,
-                    liked = track.liked,
+                    liked = App.library.favoriteRule.collectAsState().value.of(track),
                     selected = if (selection.active) track.id in selection.selected else null,
                     onClick = {
                         if (selection.active) {
@@ -554,7 +562,7 @@ private fun SimpleLightScreen<*>.ArtistsTab(header: Boolean = true) {
                 ArtistRow(
                     name = artist.name,
                     downloaded = artist.name in downloadedArtists,
-                    liked = artist.liked,
+                    liked = App.library.favoriteRule.collectAsState().value.of(artist),
                     imageId = artist.imageId,
                     onClick = { openArtist(artist.name, Parent.Here, credit, downloaded) },
                     onLongClick = { go { ArtistActionsScreen(it, artist.name, credit, downloaded) } },
@@ -586,7 +594,6 @@ private fun SimpleLightScreen<*>.PlaylistsTab(header: Boolean = true) {
     // that stayed composed through the switch would otherwise sit on an empty
     // list for ever.
     LaunchedEffect(source.id) { App.playlists.refreshPlaylists() }
-    val artworkHidden = App.hidePlaylistArtwork.collectAsState().value
     Column(Modifier.fillMaxSize()) {
         if (header) TabHeader(LibraryTab.PLAYLISTS)
         IndexedList(
@@ -605,7 +612,6 @@ private fun SimpleLightScreen<*>.PlaylistsTab(header: Boolean = true) {
                     downloaded = playlist.id in downloadedPlaylists,
                     onClick = { go { PlaylistDetailScreen(it, playlist.id, playlist.name) } },
                     onLongClick = { go { PlaylistActionsScreen(it, playlist.id, playlist.name) } },
-                    artworkHidden = artworkHidden,
                 )
             }
         }
@@ -622,14 +628,18 @@ private fun SimpleLightScreen<*>.PlaylistsTab(header: Boolean = true) {
 @Composable
 private fun SimpleLightScreen<*>.LibraryIndex() {
     val page by LibraryNav.indexPage.collectAsState()
-    val noIcons by App.settings.hideHomeIcons.state.collectAsState()
 
     // A Column of its own: the shell hands each page a Box.
     Column(modifier = Modifier.fillMaxSize()) {
         IndexHeader(page)
         // Seven rows to exactly the space under the header.
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val pitch = maxHeight / INDEX_ROWS_PER_SCREEN
+            // Genres are library content, not categories: the Artists list's pitch and type.
+            val asList = page.kind == IndexPage.Kind.GENRES
+            val pitch = if (asList) px(ROW_TYPE.oneLinePx) else maxHeight / INDEX_ROWS_PER_SCREEN
+            LaunchedEffect(page.kind) {
+                if (page.kind == IndexPage.Kind.FAVORITES) App.library.refreshFavoriteRatings()
+            }
             val lines = when (page.kind) {
                 IndexPage.Kind.HOME -> homeLines(page)
                 IndexPage.Kind.FAVORITES -> favoriteLines(page)
@@ -641,11 +651,12 @@ private fun SimpleLightScreen<*>.LibraryIndex() {
                     item {
                         IndexLine(
                             line.title,
-                            line.icon.takeUnless { noIcons },
+                            line.icon,
                             tabSizedScale(line),
                             if (line.tab != null) tabGlyphLiftPx(line.tab) * TAB_TO_INDEX else 0f,
                             pitch,
                             line.onLongClick,
+                            asList,
                             line.onClick,
                         )
                     }
@@ -708,6 +719,9 @@ private fun SimpleLightScreen<*>.IndexHeader(page: IndexPage) {
         titleContent = if (narrowed) ({ TitleCard(title, HomeCategory.DOWNLOADED.title) }) else null,
         onBack = { LibraryNav.openLibraryIndex(parent) },
         fitTitle = true,
+        // As on the home list: Downloaded and Favorites are more of its categories.
+        // Genres is a list of the library's own, like a tab's.
+        rightAction = if (page.kind == IndexPage.Kind.GENRES) null else settingsAction(),
     )
 }
 
@@ -894,6 +908,8 @@ private fun IndexLine(
     iconLiftPx: Float,
     pitch: Dp,
     onLongClick: (() -> Unit)?,
+    /** In the lists' own type rather than the index's. */
+    asList: Boolean,
     onClick: () -> Unit,
 ) {
     Row(
@@ -919,9 +935,9 @@ private fun IndexLine(
         }
         AppText(
             title,
-            pxSp(LightType.COPY_PX),
-            lineHeight = pxSp(LightType.COPY_LINE_PX),
-            role = TextRole.Copy,
+            pxSp(if (asList) ROW_TYPE.titlePx else LightType.COPY_PX),
+            lineHeight = pxSp(if (asList) ROW_TYPE.titleLinePx else LightType.COPY_LINE_PX),
+            role = if (asList) ROW_TYPE.titleRole else TextRole.Copy,
             maxLines = 1,
         )
     }
