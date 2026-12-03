@@ -1,76 +1,78 @@
 package com.sublunar.amp.ui.screens
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import com.sublunar.amp.ui.components.LIST_LEAD_PX
-import com.sublunar.amp.ui.components.rememberListAnchor
-import com.sublunar.amp.ui.components.LIST_EDGE_PX
-import com.sublunar.amp.ui.components.SCROLLBAR_LANE_PX
-import com.sublunar.amp.ui.components.TextRole
-import com.sublunar.amp.ui.LightType
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.layout.boundsInParent
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.runtime.derivedStateOf
-import com.sublunar.amp.data.ArtistCredit
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
 import com.sublunar.amp.App
+import com.sublunar.amp.art.ArtworkNeed
 import com.sublunar.amp.data.Album
 import com.sublunar.amp.data.ArtistAlbumOrder
+import com.sublunar.amp.data.ArtistCredit
+import com.sublunar.amp.data.HomeCategory
 import com.sublunar.amp.data.ReleaseType
 import com.sublunar.amp.data.Track
 import com.sublunar.amp.data.among
 import com.sublunar.amp.data.nameKey
 import com.sublunar.amp.data.shuffled
+import com.sublunar.amp.ui.LightType
 import com.sublunar.amp.ui.components.ActionList
 import com.sublunar.amp.ui.components.AlbumGrid
 import com.sublunar.amp.ui.components.AppHeader
 import com.sublunar.amp.ui.components.AppIcon
-import com.sublunar.amp.ui.components.SectionLabel
 import com.sublunar.amp.ui.components.AppIcons
-import com.sublunar.amp.ui.components.EmptyState
-import com.sublunar.amp.ui.components.GlyphPlayRow
-import androidx.compose.foundation.layout.Column
-import com.sublunar.amp.ui.components.rowClickable
-import com.sublunar.amp.ui.components.ROW_H_PX
-import com.sublunar.amp.ui.components.ROW_TITLE_LINE_PX
-import com.sublunar.amp.ui.pxSp
 import com.sublunar.amp.ui.components.AppText
-import com.sublunar.amp.ui.components.ROW_TYPE
-import androidx.compose.ui.Alignment
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.Box
-import androidx.compose.ui.Modifier
-import com.sublunar.amp.ui.px
-import androidx.compose.foundation.layout.padding
-import com.sublunar.amp.ui.components.ListScreen
-import com.sublunar.amp.ui.components.ScrollableList
-import com.sublunar.amp.ui.components.SelectionHeader
-import com.sublunar.amp.ui.components.ShuffleRow
-import com.sublunar.amp.ui.components.TextRow
-import com.sublunar.amp.ui.components.TrackRow
-import com.sublunar.amp.ui.components.rememberGridAnchor
-import com.sublunar.amp.art.ArtworkNeed
 import com.sublunar.amp.ui.components.ArtworkTile
-import com.sublunar.amp.ui.components.TabGlyphs
-import com.sublunar.amp.ui.components.rememberArtworkLoad
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.graphics.ImageBitmap
 import com.sublunar.amp.ui.components.BLEED_SPARE_PX
+import com.sublunar.amp.ui.components.EmptyState
+import com.sublunar.amp.ui.components.GLYPH_PLAY_ROW_PX
+import com.sublunar.amp.ui.components.GlyphPlayRow
 import com.sublunar.amp.ui.components.HEADER_BAR_PX
 import com.sublunar.amp.ui.components.HeaderOverPage
+import com.sublunar.amp.ui.components.LIST_EDGE_PX
+import com.sublunar.amp.ui.components.LIST_LEAD_PX
+import com.sublunar.amp.ui.components.ListScreen
+import com.sublunar.amp.ui.components.ROW_H_PX
+import com.sublunar.amp.ui.components.ROW_TITLE_LINE_PX
+import com.sublunar.amp.ui.components.ROW_TYPE
+import com.sublunar.amp.ui.components.SCROLLBAR_LANE_PX
+import com.sublunar.amp.ui.components.ScrollableList
+import com.sublunar.amp.ui.components.SectionLabel
+import com.sublunar.amp.ui.components.SelectionHeader
+import com.sublunar.amp.ui.components.ShuffleRow
+import com.sublunar.amp.ui.components.TabGlyphs
+import com.sublunar.amp.ui.components.TextRole
+import com.sublunar.amp.ui.components.TextRow
+import com.sublunar.amp.ui.components.TitleCard
+import com.sublunar.amp.ui.components.TrackRow
 import com.sublunar.amp.ui.components.headerTakesOverPx
-import com.sublunar.amp.ui.components.GLYPH_PLAY_ROW_PX
+import com.sublunar.amp.ui.components.rememberArtworkLoad
+import com.sublunar.amp.ui.components.rememberGridAnchor
+import com.sublunar.amp.ui.components.rememberListAnchor
 import com.sublunar.amp.ui.components.rememberSelection
+import com.sublunar.amp.ui.components.rowClickable
+import com.sublunar.amp.ui.px
+import com.sublunar.amp.ui.pxSp
 import com.thelightphone.sdk.SealedLightActivity
 import kotlinx.coroutines.launch
 
@@ -104,10 +106,10 @@ class ArtistDetailScreen(
         val headingPx = (ROW_H_PX - line) / 2 + line + (POPULAR_ROW_PX - line) / 2
         val openPopular = { go { ArtistPopularScreen(it, name, downloaded) } }
         if (grouped) {
-            GroupHeading("Popular Songs", first = false, onClick = openPopular)
+            GroupHeading(TOP_SONGS, first = false, onClick = openPopular)
         } else {
             HeadingRow(
-                "Popular Songs",
+                TOP_SONGS,
                 leadPx = if (grouped) 0 else LIST_LEAD_PX,
                 tight = true,
                 tightHeightPx = headingPx,
@@ -517,18 +519,17 @@ class ArtistPopularScreen(
             if (selection.active) {
                 SelectionHeader(selection)
             } else {
-                // The artist alone, as on its other pages: the Popular row that
-                // led here already said which songs these are.
+                // The artist, and which of their songs these are.
+                val line = listOfNotNull(HomeCategory.DOWNLOADED.title.takeIf { downloaded }, TOP_SONGS).joinToString(" · ")
                 AppHeader(
                     onBack = { goBack() },
-                    title = name.takeUnless { downloaded },
-                    titleContent = downloadedTitle(name, downloaded),
+                    titleContent = { TitleCard(name, line) },
                     fitTitle = true,
                 )
             }
             when {
                 songs == null -> EmptyState("Loading…")
-                songs.isEmpty() -> EmptyState("No popular songs")
+                songs.isEmpty() -> EmptyState("No top songs")
                 else -> IndexedList(
                     anchor = owner,
                     // In popularity order, so no A–Z strip.
@@ -748,3 +749,5 @@ class ArtistAlbumOrderScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(seal
     }
 }
 
+/** An artist's most played songs, as the server ranks them. */
+private const val TOP_SONGS = "Top Songs"
