@@ -77,6 +77,13 @@ enum class DataMode {
 }
 
 enum class AlbumSort { TITLE, ARTIST, YEAR, DATE_ADDED, RECENTLY_PLAYED, RATING }
+
+/** Downloaded Music's orders (Title, Size) and the Download Queue's (Queue Order, Title). */
+enum class ShelfSort(val label: String, val descendingByNature: Boolean) {
+    TITLE("Title", false),
+    SIZE("Size", true),
+    QUEUE_ORDER("Queue Order", false),
+}
 enum class SongSort { TITLE, ARTIST, DATE_ADDED, RECENTLY_PLAYED, RATING }
 /**
  * The Artists list's orders. [NAME] is the album artists by name (stored under
@@ -396,6 +403,12 @@ class AppSettings(
     val artistSortReversed: Pref<Boolean> = bool("pref.artistSortReversed", false)
     val playlistSortReversed: Pref<Boolean> = bool("pref.playlistSortReversed", false)
 
+    // Downloaded Music's pages and the Download Queue's, one order each for all their pages.
+    val downloadedSort: Pref<ShelfSort> = enum("pref.downloadedSort", ShelfSort.TITLE)
+    val downloadedSortReversed: Pref<Boolean> = bool("pref.downloadedSortReversed", false)
+    val queueSort: Pref<ShelfSort> = enum("pref.queueSort", ShelfSort.QUEUE_ORDER)
+    val queueSortReversed: Pref<Boolean> = bool("pref.queueSortReversed", false)
+
     /**
      * Whether a tab is showing only what you have liked. One flag per tab: the
      * tabs are different lists, visited for different reasons. Playlists have
@@ -587,12 +600,6 @@ class AppSettings(
 
     /** TEST: covers in LightOS's grey, the colour workaround (LightDisplayColor) left off. */
     val greyArtwork: Pref<Boolean> = bool("pref.testGreyArtwork", false)
-
-    /** Test: an artist page's group headings as Search's, the air between groups under each. */
-    val searchStyleHeadings: Pref<Boolean> = bool("pref.testSearchHeadings", false)
-
-    /** Test, with [searchStyleHeadings]: an artist page's headings start where its album titles do. Stored under the toggle's first name. */
-    val headingIndent: Pref<Boolean> = bool("pref.testNoGroupGap", false)
 
     /** The cover on the player. */
     val nowPlayingArtwork: Pref<Boolean> = bool("pref.nowPlayingArtwork", true)
@@ -831,6 +838,12 @@ class AppSettings(
             p.remove(booleanPreferencesKey("pref.smallerListText"))
             // Synced Lyrics, removed after 0.10.0: lyrics follow the song wherever they can.
             p.remove(booleanPreferencesKey("pref.karaokeLyrics"))
+            // Heading Indent, a test toggle taken out: headings stay at the list's edge.
+            p.remove(booleanPreferencesKey("pref.testNoGroupGap"))
+            // Search Headings, a test toggle that became how grouped artist pages always look.
+            p.remove(booleanPreferencesKey("pref.testSearchHeadings"))
+            // Album Track Marks, a test toggle that became how album pages look while there is a mark.
+            p.remove(booleanPreferencesKey("pref.testAlbumTrackMarks"))
             p.carryArtworkPlaces()
             if (p[SOURCES] == null) return@edit
             for ((key, change) in CHANGED_DEFAULTS) if (p[key] !in change.known) p[key] = change.was

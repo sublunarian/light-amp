@@ -42,7 +42,6 @@ import androidx.compose.foundation.layout.Column
 import com.sublunar.amp.ui.components.rowClickable
 import com.sublunar.amp.ui.components.ROW_H_PX
 import com.sublunar.amp.ui.components.ROW_TITLE_LINE_PX
-import com.sublunar.amp.ui.components.rowTitleStartPx
 import com.sublunar.amp.ui.pxSp
 import com.sublunar.amp.ui.components.AppText
 import com.sublunar.amp.ui.components.ROW_TYPE
@@ -97,15 +96,15 @@ class ArtistDetailScreen(
      * has answered.
      */
     @Composable
-    private fun PopularPreview(popular: List<Track>, grouped: Boolean, inGrid: Boolean = false) {
+    private fun PopularPreview(popular: List<Track>, grouped: Boolean) {
         if (popular.isEmpty()) return
         // Tight over its songs, with as much air under its words as each song has
         // above its own, so heading and songs read at one even spacing.
         val line = ROW_TYPE.titleLinePx
         val headingPx = (ROW_H_PX - line) / 2 + line + (POPULAR_ROW_PX - line) / 2
         val openPopular = { go { ArtistPopularScreen(it, name, downloaded) } }
-        if (grouped && App.settings.searchStyleHeadings.state.collectAsState().value) {
-            GroupHeading("Popular Songs", first = false, inGrid = inGrid, onClick = openPopular)
+        if (grouped) {
+            GroupHeading("Popular Songs", first = false, onClick = openPopular)
         } else {
             HeadingRow(
                 "Popular Songs",
@@ -278,7 +277,7 @@ class ArtistDetailScreen(
                             val start = at
                             at += group.albums.size
                             start to @Composable {
-                                GroupHeading(group.heading.orEmpty(), first = start == 0, inGrid = true) {
+                                GroupHeading(group.heading.orEmpty(), first = start == 0) {
                                     go { GroupPlayScreen(it, name, group.heading.orEmpty(), group.albums, downloaded) }
                                 }
                             }
@@ -296,7 +295,7 @@ class ArtistDetailScreen(
                             // Nor here, where it adds the grid's gap.
                             if (popular.isNotEmpty()) {
                                 item(span = { GridItemSpan(maxLineSpan) }) {
-                                    Column { PopularPreview(popular, grouped = groups != null, inGrid = true) }
+                                    Column { PopularPreview(popular, grouped = groups != null) }
                                 }
                             }
                         },
@@ -625,23 +624,17 @@ private fun HeadingRow(
     tight: Boolean = false,
     /** A tight heading's height where its rows set their own, else a one-line row's. */
     tightHeightPx: Int? = null,
-    /** The page's first, right under its actions: the words at its top — see [FIRST_HEADING_PX]. */
-    first: Boolean = false,
     onClick: () -> Unit,
 ) {
     val type = ROW_TYPE
-    val heightPx = when {
-        first -> FIRST_HEADING_PX
-        tight -> tightHeightPx ?: type.oneLinePx
-        else -> ROW_H_PX
-    }
+    val heightPx = if (tight) tightHeightPx ?: type.oneLinePx else ROW_H_PX
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(px(heightPx))
             .rowClickable(onClick = onClick)
             .padding(start = px(leadPx), top = px(if (tight) (ROW_H_PX - type.titleLinePx) / 2 else 0)),
-        contentAlignment = if (tight || first) Alignment.TopStart else Alignment.CenterStart,
+        contentAlignment = if (tight) Alignment.TopStart else Alignment.CenterStart,
     ) {
         AppText(
             text,
@@ -654,34 +647,20 @@ private fun HeadingRow(
 }
 
 /**
- * A release-type heading: as [HeadingRow], or under the Search Headings test as
- * Search's are — small and white at the list's edge, nothing above its words,
- * the air between groups ([GROUP_GAP_PX]) left under the group before. A tap opens what it heads.
+ * A release-type heading as Search's are: small and white at the list's edge,
+ * nothing above its words, the air between groups ([GROUP_GAP_PX]) left under
+ * the group before. A tap opens what it heads.
  */
 @Composable
-private fun GroupHeading(text: String, first: Boolean, inGrid: Boolean = false, onClick: () -> Unit) {
-    if (!App.settings.searchStyleHeadings.state.collectAsState().value) {
-        HeadingRow(text, first = first, onClick = onClick)
-        return
-    }
+private fun GroupHeading(text: String, first: Boolean, onClick: () -> Unit) {
     Column {
         if (!first) Spacer(Modifier.height(px(GROUP_GAP_PX)))
-        // In the list, under the Heading Indent test, on the album titles' line; a grid's titles are at its edge already.
-        val indent = !inGrid && App.settings.headingIndent.state.collectAsState().value
-        val startPx = if (indent) rowTitleStartPx(tall = true, artworkHidden = App.hideListArtwork.collectAsState().value) else 0
-        SectionLabel(text, dim = false, onClick = onClick, startPx = startPx, topPx = 0)
+        SectionLabel(text, dim = false, onClick = onClick, startPx = 0, topPx = 0)
     }
 }
 
 /** Under each group, for [GroupHeading]: the air a [HeadingRow] has above its words. */
 private const val GROUP_GAP_PX = (ROW_H_PX - ROW_TITLE_LINE_PX) / 2
-
-/**
- * The first heading's height, with no gap above it: its words stand nearer its
- * records than the actions, and with a one-line name the list's last row is cut
- * in half, a sign there is more. Half a row less than a heading and that gap.
- */
-private const val FIRST_HEADING_PX = 100
 
 /** How many of the popular songs the artist page shows. */
 private const val POPULAR_PREVIEW = 5

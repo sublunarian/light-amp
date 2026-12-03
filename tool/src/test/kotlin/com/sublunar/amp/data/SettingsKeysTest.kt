@@ -46,6 +46,10 @@ class SettingsKeysTest {
         settings.songSortReversed.set(true)
         settings.artistSortReversed.set(true)
         settings.playlistSortReversed.set(true)
+        settings.downloadedSort.set(ShelfSort.SIZE)
+        settings.downloadedSortReversed.set(true)
+        settings.queueSort.set(ShelfSort.TITLE)
+        settings.queueSortReversed.set(true)
         settings.likedAlbumsOnly.set(true)
         settings.likedSongsOnly.set(true)
         settings.likedArtistsOnly.set(true)
@@ -62,6 +66,10 @@ class SettingsKeysTest {
                 "pref.songSortReversed" to true,
                 "pref.artistSortReversed" to true,
                 "pref.playlistSortReversed" to true,
+                "pref.downloadedSort" to "SIZE",
+                "pref.downloadedSortReversed" to true,
+                "pref.queueSort" to "TITLE",
+                "pref.queueSortReversed" to true,
                 "pref.likedAlbumsOnly" to true,
                 "pref.likedSongsOnly" to true,
                 "pref.likedArtistsOnly" to true,

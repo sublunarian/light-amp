@@ -311,10 +311,6 @@ internal const val TALL_ROW_H_PX = ROW_H_PX
 private const val TALL_ROW_ART_PX = TALL_ROW_H_PX - (ROW_H_PX - ROW_ART_PX)
 const val ROW_GAP_PX = 32
 
-/** Where a [TrackRow]'s title starts from the list's edge: after the cover and its gap, or on the 72px line with none. */
-fun rowTitleStartPx(tall: Boolean, artworkHidden: Boolean): Int =
-    LIST_LEAD_PX + if (artworkHidden) 0 else (if (tall) TALL_ROW_ART_PX else ROW_ART_PX) + ROW_GAP_PX
-
 /** How far the middle of a title's capitals sits below the middle of its line, with a subtitle under it (measured on the phone). */
 private const val MARK_INK_DROP_PX = 5
 
@@ -652,12 +648,19 @@ fun NumberedRow(
     coverArtId: String? = null,
     /** The album's widest number: see [rememberNumberColumn]. */
     numberColumn: Dp,
+    /**
+     * The lists' mark (see [RowMarkGlyph]) in their margin before the number,
+     * the number column starting on the line list titles start on.
+     */
+    markLead: Boolean = false,
+    downloaded: Boolean = false,
+    liked: Boolean = false,
 ) {
     // A long title wraps, the row growing a title line for each line past the
     // first, the air above and below its lines as a one-line title's.
     val rowPx = if (subtitle.isNotBlank()) NUMBERED_ROW_TALL_PX else NUMBERED_ROW_H_PX
     val linesPx = NUMBERED_TITLE_LINE_PX + NUMBERED_SUB_LINE_PX * (if (subtitle.isNotBlank()) 2 else 1)
-    val numberLead = numberColumn + px(NUMBER_GAP_PX)
+    val numberLead = numberColumn + px(NUMBER_GAP_PX) + if (markLead) px(LIST_LEAD_PX) else 0.dp
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -680,18 +683,31 @@ fun NumberedRow(
         // the whole block's.
         Column(modifier = Modifier.weight(1f)) {
             Row {
+                if (selected == null && markLead) {
+                    // On the title's first line, centred on its capitals as in the lists.
+                    Box(
+                        modifier = Modifier
+                            .width(px(LIST_LEAD_PX))
+                            .height(px(NUMBERED_TITLE_LINE_PX))
+                            .align(Alignment.Top),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        RowMarkGlyph(downloaded, liked, Modifier.offset(y = px(MARK_INK_DROP_PX)))
+                    }
+                }
                 if (selected == null) {
                     Box(
                         modifier = Modifier
-                            .width(lead)
+                            .width(lead - if (markLead) px(LIST_LEAD_PX) else 0.dp)
                             .padding(end = px(NUMBER_GAP_PX))
                             .then(
                                 // The waveform on the first of a wrapped title's lines, not the middle of them all.
                                 if (current) Modifier.align(Alignment.Top).height(px(NUMBERED_TITLE_LINE_PX))
                                 else Modifier.alignByBaseline(),
                             ),
-                        // To the right of the column, from the list's own edge: the
-                        // widest number sets it, and units line up as in a printed list.
+                        // To the right of the column, from the list's own edge (with the
+                        // mark, from the lists' title line): the widest number sets it,
+                        // and units line up as in a printed list.
                         contentAlignment = Alignment.CenterEnd,
                     ) {
                         if (current) {

@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.offset
 import com.sublunar.amp.data.nameKey
 import com.sublunar.amp.data.sortName
 import com.sublunar.amp.data.sortNameKey
@@ -33,6 +35,7 @@ import com.sublunar.amp.data.Downloader
 import com.sublunar.amp.data.Track
 import com.sublunar.amp.data.MusicSource
 import com.sublunar.amp.data.OfflineMode
+import com.sublunar.amp.data.ShelfSort
 import com.sublunar.amp.data.formatBytes
 import com.sublunar.amp.data.formatGb
 import com.sublunar.amp.data.primaryAlbumArtist
@@ -43,6 +46,8 @@ import com.sublunar.amp.ui.components.AppIcons
 import com.sublunar.amp.ui.components.EmptyState
 import com.sublunar.amp.ui.components.HeaderAction
 import com.sublunar.amp.ui.components.LibraryList
+import com.sublunar.amp.ui.components.ListScreen
+import com.sublunar.amp.ui.components.ScrollableList
 import com.sublunar.amp.ui.components.SectionLabel
 import com.sublunar.amp.ui.components.TextRow
 import com.sublunar.amp.ui.components.TitleCard
@@ -220,8 +225,9 @@ class DownloadsOverviewScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sea
         }
         val loaded = rememberDownloadedSongs()
         val songs = loaded.orEmpty()
-        val groups = remember(songs) { groupsOf(songs) }
-        val letters = remember(groups) { lettersOf(groups) }
+        val (sort, reversed) = shelfSortOf(queued = false)
+        val groups = remember(songs, sort, reversed) { groupsOf(songs).groupsInOrder(sort, reversed) }
+        val letters = remember(groups) { if (sort.byName(reversed)) lettersOf(groups) else emptyList() }
         val selection = rememberSelection("downloads")
         val severalServers = sources.count { it.supportsDownloads } > 1
         val unmet = sources.filter { it.supportsDownloads && !it.downloadFormatAvailable }
@@ -320,8 +326,9 @@ class DownloadQueueScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed)
         val sources by App.settings.sources.state.collectAsState()
         val loaded = rememberQueuedSongs()
         val songs = loaded.orEmpty()
-        val groups = remember(songs) { groupsOf(songs, queued = true) }
-        val letters = remember(groups) { lettersOf(groups) }
+        val (sort, reversed) = shelfSortOf(queued = true)
+        val groups = remember(songs, sort, reversed) { groupsOf(songs, queued = true).groupsInOrder(sort, reversed) }
+        val letters = remember(groups) { if (sort.byName(reversed)) lettersOf(groups) else emptyList() }
         val selection = rememberSelection("download-queue")
         // As on Downloaded Music: whose these are, when the list skips the sources.
         val onlyHolder = songs.map { it.source }.distinctBy { it.id }.singleOrNull()?.name
@@ -346,6 +353,110 @@ class DownloadQueueScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed)
             }
         }
     }
+}
+
+/** The order Downloaded Music's pages, or the queue's, are in, and whether it is turned round. */
+@Composable
+private fun shelfSortOf(queued: Boolean): Pair<ShelfSort, Boolean> {
+    val sort = (if (queued) App.settings.queueSort else App.settings.downloadedSort).state.collectAsState().value
+    val reversed = (if (queued) App.settings.queueSortReversed else App.settings.downloadedSortReversed).state.collectAsState().value
+    return sort to reversed
+}
+
+/** A–Z, the one order the letter strip follows. */
+private fun ShelfSort.byName(reversed: Boolean) = this == ShelfSort.TITLE && !reversed
+
+/** Rows in [sort]: by name as [groupsOf] gives them, largest first, or as soon as their first song comes. */
+private fun List<DownloadedGroup>.groupsInOrder(sort: ShelfSort, reversed: Boolean): List<DownloadedGroup> =
+    when (sort) {
+        ShelfSort.TITLE -> this
+        ShelfSort.SIZE -> sortedByDescending { group -> group.songs.sumOf { it.bytes } }
+        ShelfSort.QUEUE_ORDER -> sortedBy { group -> group.songs.minOf { it.position } }
+    }.let { if (reversed) it.asReversed() else it }
+
+private fun List<DownloadedSong>.songsInOrder(sort: ShelfSort, reversed: Boolean): List<DownloadedSong> =
+    when (sort) {
+        ShelfSort.TITLE -> sortedBy { it.titleOrder }
+        ShelfSort.SIZE -> sortedByDescending { it.bytes }
+        ShelfSort.QUEUE_ORDER -> sortedBy { it.position }
+    }.let { if (reversed) it.asReversed() else it }
+
+/** More on a Downloaded Music page or the queue's: Edit, where there is something to pick, then Sort by. */
+class DownloadsMenuScreen(
+    sealed: SealedLightActivity,
+    private val title: String,
+    private val queued: Boolean,
+    private val onEdit: (() -> Unit)?,
+) : AmpScreen<Unit>(sealed) {
+    @Composable
+    override fun Content() {
+        val (sort, reversed) = shelfSortOf(queued)
+        ListScreen(onBack = { goBack() }, title = title, headingRows = true) {
+            ScrollableList {
+                if (onEdit != null) {
+                    item {
+                        TextRow(title = "Edit") {
+                            onEdit.invoke()
+                            goBack()
+                        }
+                    }
+                }
+                item {
+                    TextRow(
+                        title = "Sort by",
+                        value = sort.label,
+                        valueTrailing = { SortArrow(sort.descendingByNature != reversed) },
+                        // Leaves with the picker once it's used: a sort is a request to see the list.
+                        onClick = { navigateTo({ ShelfSortScreen(it, queued) }, resultCallback = { goBack() }) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** "Sort by" for those pages, as the tabs' is: picking one applies it and closes, the current one again reverses it. */
+class ShelfSortScreen(sealed: SealedLightActivity, private val queued: Boolean) : AmpScreen<Unit>(sealed) {
+    @Composable
+    override fun Content() {
+        val (sort, reversed) = shelfSortOf(queued)
+        val options = if (queued) listOf(ShelfSort.QUEUE_ORDER, ShelfSort.TITLE) else listOf(ShelfSort.TITLE, ShelfSort.SIZE)
+        ListScreen(
+            onBack = { goBack() },
+            title = "Sort by",
+            subtitle = if (queued) "Download Queue" else "Downloaded Music",
+            headingRows = true,
+        ) {
+            ScrollableList {
+                item { SectionLabel("Tap the current sort again to reverse it") }
+                items(options) { option ->
+                    val selected = option == sort
+                    TextRow(
+                        title = option.label,
+                        onClick = {
+                            App.scope.launch {
+                                val sortPref = if (queued) App.settings.queueSort else App.settings.downloadedSort
+                                val reversedPref = if (queued) App.settings.queueSortReversed else App.settings.downloadedSortReversed
+                                if (selected) {
+                                    reversedPref.set(!reversed)
+                                } else {
+                                    sortPref.set(option)
+                                    reversedPref.set(false)
+                                }
+                            }
+                            goBack(Unit)
+                        },
+                        trailing = { if (selected) SortArrow(option.descendingByNature != reversed) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SortArrow(descending: Boolean) {
+    AppIcon(if (descending) AppIcons.ArrowDownward else AppIcons.ArrowUpward, size = px(SORT_ARROW_PX))
 }
 
 private fun songCount(n: Int): String = if (n == 1) "1 song" else "${"%,d".format(n)} songs"
@@ -473,7 +584,10 @@ private fun SimpleLightScreen<*>.DownloadedPage(
                     title = title.takeIf { subtitle == null },
                     titleContent = subtitle?.let { { TitleCard(title, it) } },
                     fitTitle = true,
-                    rightAction = if (hasRows) HeaderAction(label = "EDIT") { selection.begin() } else null,
+                    // More, as the library's pages have: Edit, then Sort by.
+                    rightAction = HeaderAction(AppIcons.Sort, onLongClick = { go { SettingsScreen(it) } }) {
+                        go { DownloadsMenuScreen(it, title, queued, onEdit = if (hasRows) ({ selection.begin() }) else null) }
+                    },
                 )
             }
             Box(modifier = Modifier.weight(1f)) {
@@ -568,12 +682,15 @@ private fun SizedRow(
         artworkHidden = true,
         trailing = if (sizeText.isEmpty()) null else {
             {
-                // As large and as white as the names.
+                // As large and as white as the names, on the name's line: half the
+                // line under it above the row's middle, where there is one.
                 AppText(
                     sizeText,
                     pxSp(ROW_TYPE.titlePx),
                     lineHeight = pxSp(ROW_TYPE.titleLinePx),
-                    modifier = Modifier.padding(start = px(SIZE_GAP_PX)),
+                    modifier = Modifier
+                        .padding(start = px(SIZE_GAP_PX))
+                        .offset(y = if (subtitle.isBlank()) 0.dp else -px(ROW_TYPE.subLinePx) / 2),
                     role = ROW_TYPE.titleRole,
                     maxLines = 1,
                 )
@@ -596,8 +713,9 @@ class DownloadedLevelScreen(
     @Composable
     override fun Content() {
         val all = rememberSongs(queued).orEmpty()
-        val groups = remember(all) { groupsOf(all, sourceId, library, queued) }
-        val letters = remember(groups) { lettersOf(groups) }
+        val (sort, reversed) = shelfSortOf(queued)
+        val groups = remember(all, sort, reversed) { groupsOf(all, sourceId, library, queued).groupsInOrder(sort, reversed) }
+        val letters = remember(groups) { if (sort.byName(reversed)) lettersOf(groups) else emptyList() }
         val page = "downloads:$queued:$sourceId:$library"
         val selection = rememberSelection(page)
         DownloadedPage(title, selection, groups.isNotEmpty(), { picked -> groups.filter { it.key in picked }.flatMap { it.songs } }, queued = queued) {
@@ -623,9 +741,14 @@ class DownloadedArtistScreen(
     @Composable
     override fun Content() {
         val all = rememberSongs(queued).orEmpty()
-        val albums = remember(all) {
-            all.filter { it.within(sourceId, library) && it.artist == artist }.groupBy { it.albumKey }.toList()
-                .let { found -> if (queued) found.sortedBy { titleKey(it.second.first().album) } else found }
+        val (sort, reversed) = shelfSortOf(queued)
+        val albums = remember(all, sort, reversed) {
+            val found = all.filter { it.within(sourceId, library) && it.artist == artist }.groupBy { it.albumKey }.toList()
+            when (sort) {
+                ShelfSort.TITLE -> found.sortedBy { titleKey(it.second.first().album) }
+                ShelfSort.SIZE -> found.sortedByDescending { (_, songs) -> songs.sumOf { it.bytes } }
+                ShelfSort.QUEUE_ORDER -> found.sortedBy { (_, songs) -> songs.minOf { it.position } }
+            }.let { if (reversed) it.asReversed() else it }
         }
         val page = "downloads:$queued:$sourceId:$library:$artist"
         val selection = rememberSelection(page)
@@ -649,7 +772,7 @@ class DownloadedArtistScreen(
 
 /**
  * Downloaded songs, each with the room it takes: all within [sourceId] and
- * [library] (null for any) by name, or with [albumKey] one album's in running order.
+ * [library] (null for any) in the page's sort, or with [albumKey] one album's in running order.
  */
 class DownloadedSongsScreen(
     sealed: SealedLightActivity,
@@ -657,23 +780,21 @@ class DownloadedSongsScreen(
     private val sourceId: String? = null,
     private val library: String? = null,
     private val albumKey: String? = null,
-    /** The download queue's songs, in the order they'll come rather than by name. */
+    /** The download queue's songs rather than what's downloaded. */
     private val queued: Boolean = false,
 ) : AmpScreen<Unit>(sealed) {
     @Composable
     override fun Content() {
         val all = rememberSongs(queued).orEmpty()
-        val songs = remember(all) {
+        val (sort, reversed) = shelfSortOf(queued)
+        val songs = remember(all, sort, reversed) {
             val within = all.filter { it.within(sourceId, library) }
-            when {
-                albumKey != null -> within.filter { it.albumKey == albumKey }
-                queued -> within
-                else -> within.sortedBy { it.titleOrder }
-            }
+            // An album keeps its own order: a record plays as it was cut.
+            if (albumKey != null) within.filter { it.albumKey == albumKey } else within.songsInOrder(sort, reversed)
         }
-        // By name, one run, so the A–Z strip; an album's own order and the queue's have none.
+        // By name, one run, so the A–Z strip; an album's own order and the others have none.
         val letters = remember(songs) {
-            if (albumKey == null && !queued) songs.map { indexLetterOf(titleKey(it.title)) } else emptyList()
+            if (albumKey == null && sort.byName(reversed)) songs.map { indexLetterOf(titleKey(it.title)) } else emptyList()
         }
         val page = "downloads:songs:$queued:$sourceId:$library:$albumKey"
         val selection = rememberSelection(page)

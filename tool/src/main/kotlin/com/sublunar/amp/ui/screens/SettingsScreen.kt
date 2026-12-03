@@ -179,23 +179,11 @@ class TestScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
     @Composable
     override fun Content() {
         val grey by App.settings.greyArtwork.state.collectAsState()
-        val searchHeadings by App.settings.searchStyleHeadings.state.collectAsState()
-        val headingIndent by App.settings.headingIndent.state.collectAsState()
         ListScreen(onBack = { goBack() }, title = "Test", headingRows = true) {
             ScrollableList {
                 item {
                     ToggleRow("Greyscale", grey, subtitle = "Covers in grey, artwork on") {
                         App.scope.launch { App.settings.greyArtwork.set(!grey) }
-                    }
-                }
-                item {
-                    ToggleRow("Search Headings", searchHeadings, subtitle = "Artist page groups headed as in Search") {
-                        App.scope.launch { App.settings.searchStyleHeadings.set(!searchHeadings) }
-                    }
-                }
-                item {
-                    ToggleRow("Heading Indent", headingIndent, subtitle = "With Search Headings, headings start where album titles do") {
-                        App.scope.launch { App.settings.headingIndent.set(!headingIndent) }
                     }
                 }
             }
