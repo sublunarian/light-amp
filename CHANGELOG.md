@@ -11,11 +11,16 @@
 - Rate artists, on Navidrome and gonic.
 - Rename or delete a playlist from its page's menu, and edit one by holding it in the list.
 - Dots at the bottom of album pages and artists' lists show there's more below.
+- Downloaded Music goes by source, library and artist, with sizes, an A-Z strip and Sort by. Select some to remove with Edit, or All Songs to remove everything.
+- Tap the song that's downloading to see the queue, laid out the same way. Clear songs from it with Edit.
+- Choose which libraries Auto-Download fetches.
+- Album pages show the Indicator Icon beside each song.
+- Local Music's page shows how much room its folder takes.
 
 ### Changed
 
 - Artist and album pages have +, Play and Shuffle icons. An album's menu is now its +.
-- Release types on an artist's page, and search's headings, start further left. The first release type sits closer to the icons above it.
+- Release types on an artist's page are headed like search's, smaller and further left.
 - Album pages have a larger cover, centred at the top of the screen.
 - Albums and artists opened from Downloaded show and play only what's downloaded.
 - Back returns to the page you came from, after you open an album or artist from a link, a menu or search.
@@ -29,6 +34,10 @@
 - Song Info is a simple centred page, now with the release date. With no artwork in the player, tap the song's name to open it.
 - Built on Light's SDK 0.2.15.
 - Reading the phone's music is much faster: only new or changed songs are read again.
+- Settings are Sources, Library, Data, Downloads and About. Data holds cellular use and both stream qualities.
+- With quality set to Original, Apple Lossless songs play and download converted, since the phone can't play them as they are.
+- Removing many downloads at once is much faster.
+- Every row and button gives a tap you can feel.
 
 ### Fixed
 
