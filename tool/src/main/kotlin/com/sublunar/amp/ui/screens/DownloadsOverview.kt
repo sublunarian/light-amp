@@ -507,7 +507,7 @@ private fun rememberSongs(queued: Boolean): List<DownloadedSong>? =
 
 private suspend fun queuedSongs(sources: List<MusicSource>): List<DownloadedSong> {
     val byId = sources.associateBy { it.id }
-    val picked = App.downloader.queued()
+    val picked = App.downloader.queueWithCurrent()
     val positionOf = picked.withIndex().associate { (i, it) -> it.entry.key to i }
     return picked.groupBy { it.entry.sourceId }.flatMap { (sourceId, entries) ->
         val source = byId[sourceId] ?: return@flatMap emptyList()

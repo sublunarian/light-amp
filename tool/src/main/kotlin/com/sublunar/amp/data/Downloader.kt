@@ -134,6 +134,14 @@ class Downloader(
     @Volatile
     private var abandoned: DownloadQueue.Key? = null
 
+    /** [inFlight]'s whole entry, which the Download Queue lists first. */
+    @Volatile
+    private var inFlightPick: DownloadQueue.Picked? = null
+
+    /** The transfer under way, which taking its song out of the queue stops: see [cancelQueued]. */
+    @Volatile
+    private var transfer: Job? = null
+
     /**
      * The source whose library is syncing, if one is.
      *
@@ -434,16 +442,28 @@ class Downloader(
     /** What is waiting, manual lane first — for the Downloads page. The one transferring is [progress]'s. */
     suspend fun queued(): List<DownloadQueue.Picked> = lock.withLock { queue.snapshot() }
 
+    /** The one transferring, then what is waiting: the Download Queue's list, where any of them can be taken out. */
+    suspend fun queueWithCurrent(): List<DownloadQueue.Picked> = lock.withLock {
+        listOfNotNull(inFlightPick?.takeIf { it.entry.key != abandoned }) + queue.snapshot()
+    }
+
     /** Drop [trackIds] of [sourceId] from the queue — see [DownloadQueue.remove]. */
     fun cancelQueued(sourceId: String, trackIds: Collection<String>) {
         scope.launch {
             lock.withLock {
-                queue.remove(trackIds.map { DownloadQueue.Key(sourceId, it) })
+                val keys = trackIds.map { DownloadQueue.Key(sourceId, it) }.toSet()
+                queue.remove(keys)
                 val current = inFlight
-                _progress.value = if (queue.isEmpty() && current == null) {
+                if (current != null && current in keys) {
+                    // The song transferring now: stopped, and nothing of it kept.
+                    abandoned = current
+                    transfer?.cancel()
+                }
+                val busy = current != null && current != abandoned
+                _progress.value = if (queue.isEmpty() && !busy) {
                     DownloadProgress(completed = _progress.value.completed)
                 } else {
-                    _progress.value.copy(pending = queue.size + (if (current != null) 1 else 0))
+                    _progress.value.copy(pending = queue.size + (if (busy) 1 else 0))
                 }
             }
         }
@@ -920,6 +940,7 @@ class Downloader(
                 // Cancelled by cancelAll(); progress was already reset there.
             } finally {
                 inFlight = null
+                inFlightPick = null
                 // Runs on cancellation too, so the phone never keeps a foreground
                 // service alive for a queue that has stopped.
                 LightTransferService.stop(lightContext)
@@ -1102,6 +1123,7 @@ class Downloader(
         val next = queue.next { eligible(it) && it !in blocked }
         if (next == null) return@withLock null to queue.sourceIds()
         inFlight = next.entry.key
+        inFlightPick = next
         // Only one entry is ever in flight: anything disowned before is over.
         abandoned = null
         next to emptySet()
@@ -1118,6 +1140,7 @@ class Downloader(
         then: DownloadQueue.(DownloadQueue.Picked) -> Unit = {},
     ): Boolean = lock.withLock {
         inFlight = null
+        inFlightPick = null
         if (abandoned == picked.entry.key) {
             abandoned = null
             false
@@ -1192,7 +1215,12 @@ class Downloader(
 
         service.start()
         val startedMs = monotonicMs()
-        val fetched = store.download(source.id, client.downloadUrl(track, format), track.id, format)
+        val fetched = stoppable { store.download(source.id, client.downloadUrl(track, format), track.id, format) }
+        if (fetched == null) {
+            // Taken out of the queue mid-transfer: what had landed is already gone.
+            settle(picked)
+            return Fetch.NEXT
+        }
         val tookMs = monotonicMs() - startedMs
         return when (fetched) {
             is DownloadStore.Fetched.Saved -> {
@@ -1280,6 +1308,21 @@ class Downloader(
                 downloadedAtMs = System.currentTimeMillis(),
             ),
         )
+    }
+
+    /** [block], unless [cancelQueued] stops it first: then null, and the worker carries on with the next. */
+    private suspend fun <T> stoppable(block: suspend () -> T): T? = coroutineScope {
+        val job = async { block() }
+        transfer = job
+        try {
+            job.await()
+        } catch (e: CancellationException) {
+            // The whole worker cancelled (cancelAll) ends here, as before.
+            ensureActive()
+            null
+        } finally {
+            transfer = null
+        }
     }
 
     /** A transfer that brought nothing back: the server refused it, or [why]. */

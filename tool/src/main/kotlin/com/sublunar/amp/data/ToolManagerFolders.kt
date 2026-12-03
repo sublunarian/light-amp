@@ -21,10 +21,11 @@ import kotlinx.serialization.json.Json
 object ToolManagerFolders {
 
     /**
-     * Where LightOS keeps the Tool Manager, as Amp tells people. Only for now:
-     * Light is moving it, so check it on the current LightOS before every release.
+     * Whether Amp points people to the Tool Manager. Not until LightOS opens it
+     * to tools; and even then Amp only names it, never says where it is: Light
+     * is still moving it.
      */
-    const val LOCATION = "LightOS Settings > Developer > Tool Manager"
+    const val OFFERED = false
 
     private const val BANDCAMP_LOGIN = "BandcampLogin"
 

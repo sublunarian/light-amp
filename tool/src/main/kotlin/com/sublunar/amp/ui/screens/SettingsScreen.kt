@@ -63,19 +63,12 @@ class SettingsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
         // their page while the phone's own music is the one playing. Data Mode
         // stays for everyone: the phone's own music still looks up lyrics.
         val hasServers = sources.any { it.hasServer }
-        val dataMode by App.settings.dataMode.state.collectAsState()
 
         ListScreen(onBack = { goBack() }, title = "Settings", headingRows = true) {
             ScrollableList {
                 item { TextRow(title = "Sources") { go { SourceListScreen(it) } } }
                 item { TextRow(title = "Library") { go { LibrarySettingsScreen(it) } } }
-                // The one row that says where it stands: it decides what works
-                // away from Wi-Fi, so it's worth seeing without a tap.
-                item {
-                    TextRow(title = "Data", subtitle = cellularLabel(dataMode)) {
-                        go { CellularScreen(it) }
-                    }
-                }
+                item { TextRow(title = "Data") { go { CellularScreen(it) } } }
                 if (hasServers) {
                     item { TextRow(title = "Downloads") { go { DownloadSettingsScreen(it) } } }
                 }
@@ -106,7 +99,9 @@ class LibrarySettingsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(seale
                 }
                 if (sources.any { it.supportsRatings }) {
                     item {
-                        TextRow(title = "Minimum Favorite Rating", value = favoriteRating.label) { go { FavoriteRatingScreen(it) } }
+                        TextRow(title = "Favorites", value = favoriteRating.label(favoriteLikes(sources))) {
+                            go { FavoriteRatingScreen(it) }
+                        }
                     }
                 }
                 item { TextRow(title = "Artwork") { go { ArtworkScreen(it) } } }
@@ -153,16 +148,24 @@ class RowMarkScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
     }
 }
 
-/** How many stars make a favorite — see [AppSettings.favoriteRating]. */
+/**
+ * Whether the Favorites choices name likes: where any source has them. With
+ * only Plex, which has ratings alone, they are just star counts.
+ */
+private fun favoriteLikes(sources: List<MusicSource>): Boolean = sources.any { it.supportsLikes }
+
+/** What makes a favorite: likes, and from how many stars — see [AppSettings.favoriteRating]. */
 class FavoriteRatingScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
 
     @Composable
     override fun Content() {
         val current by App.settings.favoriteRating.state.collectAsState()
-        ListScreen(onBack = { goBack() }, title = "Minimum Favorite Rating", headingRows = true) {
+        val sources by App.settings.sources.state.collectAsState()
+        val likes = favoriteLikes(sources)
+        ListScreen(onBack = { goBack() }, title = "Favorites", headingRows = true) {
             ScrollableList {
                 items(FavoriteRating.entries.toList()) { rating ->
-                    TextRow(title = rating.label, checked = rating == current) {
+                    TextRow(title = rating.label(likes), checked = rating == current) {
                         App.scope.launch { App.settings.favoriteRating.set(rating) }
                         goBack()
                     }

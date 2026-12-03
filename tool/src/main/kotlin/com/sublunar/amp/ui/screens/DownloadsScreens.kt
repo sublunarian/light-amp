@@ -38,12 +38,6 @@ private fun offlineModeDetail(mode: OfflineMode): String = when (mode) {
 /** The explanations under each mode wrap in full: a capped one is cut mid-sentence on the LP3. */
 private const val MODE_DETAIL_LINES = Int.MAX_VALUE
 
-/** Where the Cellular page stands, under its name in Settings. */
-fun cellularLabel(mode: DataMode): String = when (mode) {
-    DataMode.MAKE_IT_HURT, DataMode.LOW_DATA -> "Cellular Data Enabled"
-    DataMode.WIFI_ONLY -> "Cellular Data Disabled"
-}
-
 /** A row per server whose downloads are stuck, saying why and, where it can, what to do. */
 internal fun LazyListScope.downloadProblems(
     screen: SimpleLightScreen<*>,

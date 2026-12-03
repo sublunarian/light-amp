@@ -15,7 +15,7 @@
 - Tap the song that's downloading to see the queue, laid out the same way. Clear songs from it with Edit.
 - Choose which libraries Auto-Download fetches.
 - Album pages show the Indicator Icon beside each song.
-- Songs, albums and artists rated high enough count as favorites. Set Minimum Favorite Rating in Settings > Library.
+- Songs, albums and artists rated high enough count as favorites, as liked ones do. Choose how many stars in Settings > Library > Favorites.
 - Local Music's page shows how much room its folder takes.
 
 ### Changed
@@ -36,6 +36,9 @@
 - Built on Light's SDK 0.2.15.
 - Reading the phone's music is much faster: only new or changed songs are read again.
 - Settings are Sources, Library, Data, Downloads and About. Data holds cellular use and both stream qualities.
+- Server addresses, Plex tokens and Bandcamp logins wrap as you type, so all of it shows and a tap moves the cursor to fix it.
+- The Bandcamp password shows as you type it. Saved, it's still hidden.
+- Adding Bandcamp no longer points to the Tool Manager, until it works with tools.
 - With quality set to Original, Apple Lossless songs play and download converted, since the phone can't play them as they are.
 - Removing many downloads at once is much faster.
 - Every row and button gives a tap you can feel.

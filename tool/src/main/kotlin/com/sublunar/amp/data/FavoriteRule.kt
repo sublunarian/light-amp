@@ -2,7 +2,7 @@ package com.sublunar.amp.data
 
 /**
  * What counts as a favorite on the source being browsed: a like, and with
- * Minimum Favorite Rating a rating of [stars] or more (0 when off, or where the source
+ * Favorites set to count ratings, a rating of [stars] or more (0 when off, or where the source
  * doesn't rate). Plex has no likes, so there ratings are the only way in, as in
  * Plexamp's own ❤️ Tracks. Artists' ratings are kept by name — see
  * AppSettings.artistRatings.

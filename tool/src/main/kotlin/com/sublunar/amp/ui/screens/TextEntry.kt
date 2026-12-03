@@ -8,8 +8,15 @@ enum class TextKind {
     /** A name people read: playlists, sources. Sentences start with a capital. */
     NAME,
 
-    /** Typed exactly as it is: addresses, usernames, tokens, searches. */
+    /** Typed exactly as it is: usernames, searches. */
     EXACT,
+
+    /**
+     * Typed exactly, and wrapped over as many lines as it needs, so a long
+     * address or token can be read whole. LightOS's one-line field shows only
+     * its end. Line breaks typed into it are dropped.
+     */
+    LONG,
 
     /** Shown as dots, never capitalised. */
     PASSWORD,
@@ -26,13 +33,15 @@ fun SimpleLightScreen<*>.enterText(
     kind: TextKind,
     onResult: (String) -> Unit,
 ) {
+    val wraps = kind == TextKind.LONG
     editText(
         title = title,
         text = initial,
-        singleLine = true,
+        singleLine = !wraps,
         autoCapitalize = kind == TextKind.NAME,
         password = kind == TextKind.PASSWORD,
     ) { result ->
-        if (result is LightTextEditResult.Submitted) onResult(result.text)
+        if (result !is LightTextEditResult.Submitted) return@editText
+        onResult(if (wraps) result.text.lines().joinToString("") else result.text)
     }
 }

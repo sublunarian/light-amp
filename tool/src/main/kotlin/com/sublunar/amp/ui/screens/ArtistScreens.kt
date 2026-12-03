@@ -150,7 +150,7 @@ class ArtistDetailScreen(
     ) {
         // One block, the gap under it included: a grid cell lays its parts over
         // each other, where a list's item stacks them.
-        // A favorite either way: liked, or rated at the Minimum Favorite Rating or over.
+        // A favorite either way: liked, or rated as high as Favorites asks.
         val favorite by App.library.favoriteRule.collectAsState()
         val liked = name in App.library.likedArtistNames.collectAsState().value ||
             favorite.rated(favorite.artistRatings[name] ?: 0)

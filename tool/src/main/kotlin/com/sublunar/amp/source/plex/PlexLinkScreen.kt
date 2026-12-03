@@ -380,11 +380,11 @@ class PlexManualScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
                     TextRow(
                         title = "Address",
                         value = address.ifBlank { "Required" },
-                    ) { edit("Address", address) { address = it } }
+                    ) { edit("Address", address, TextKind.LONG) { address = it } }
                 }
                 item {
                     TextRow(title = "Token", value = token.ifBlank { "X-Plex-Token" }) {
-                        edit("Token", token) { token = it }
+                        edit("Token", token, TextKind.LONG) { token = it }
                     }
                 }
                 item {

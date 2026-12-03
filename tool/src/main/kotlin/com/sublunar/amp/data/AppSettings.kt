@@ -116,12 +116,20 @@ enum class ArtistAlbumOrder(val label: String) {
     NAME("Title"),
 }
 
-/** The fewest stars that make a rated song, album or artist a favorite — see FavoriteRule. Stored by name. */
-enum class FavoriteRating(val stars: Int, val label: String) {
-    OFF(0, "Off"),
-    THREE(3, "3 Stars"),
-    FOUR(4, "4 Stars"),
-    FIVE(5, "5 Stars"),
+/** The fewest stars that make a rated song, album or artist a favorite, as likes always do — see FavoriteRule. Stored by name. */
+enum class FavoriteRating(val stars: Int) {
+    OFF(0),
+    THREE(3),
+    FOUR(4),
+    FIVE(5);
+
+    /** What makes a favorite, said whole: likes first where there are any to count. */
+    fun label(likes: Boolean): String {
+        if (this == OFF) return if (likes) "Likes Only" else "Off"
+        // "or more", except at the top of the scale.
+        val atLeast = if (this == FIVE) "$stars Stars" else "$stars+ Stars"
+        return if (likes) "Likes or $atLeast" else atLeast
+    }
 }
 
 /** What the margin before a list's rows marks. Stored by name: never rename one. */

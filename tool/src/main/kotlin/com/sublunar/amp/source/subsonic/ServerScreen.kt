@@ -131,7 +131,7 @@ class ServerScreen(
                     TextRow(
                         title = "Address",
                         value = address.ifBlank { "Not set" },
-                        onClick = { edit("Address", address) { url = it } },
+                        onClick = { edit("Address", address, TextKind.LONG) { url = it } },
                     )
                 }
                 // Right above the fields it is about: the Bandcamp login is the
@@ -143,7 +143,7 @@ class ServerScreen(
                     TextRow(
                         title = "Username",
                         value = name.ifBlank { "Not set" },
-                        onClick = { edit("Username", name) { user = it } },
+                        onClick = { edit("Username", name, if (forBandcamp) TextKind.LONG else TextKind.EXACT) { user = it } },
                     )
                 }
                 item {
@@ -154,14 +154,15 @@ class ServerScreen(
                             newPass != null -> "$dots · changed"
                             else -> dots
                         },
-                        // Light's model: a password is seen while it is typed and
-                        // never again, so the keyboard always opens empty.
-                        // Submitting nothing leaves the stored password alone.
+                        // A saved password is never shown again, so the keyboard
+                        // always opens empty. Submitting nothing leaves it alone.
+                        // Bandcamp's is typed in the clear: a long generated
+                        // string copied by eye goes wrong behind dots.
                         onClick = {
                             // "New" only where there is an old one to replace;
                             // adding a server, it is simply the password.
                             val title = if (storedLength > 0) "New password" else "Password"
-                            edit(title, "", TextKind.PASSWORD) { if (it.isNotEmpty()) newPass = it }
+                            edit(title, "", if (forBandcamp) TextKind.LONG else TextKind.PASSWORD) { if (it.isNotEmpty()) newPass = it }
                         },
                     )
                 }
@@ -169,10 +170,10 @@ class ServerScreen(
                 // instead, in the Tool Manager's Bandcamp Login form, and fill in
                 // here when they arrive. Only for Bandcamp: any other server's
                 // login is the one you know.
-                if (forBandcamp) item {
+                if (forBandcamp && ToolManagerFolders.OFFERED) item {
                     TextRow(
                         title = "Send Login from a Computer",
-                        subtitle = "Open ${ToolManagerFolders.LOCATION} and connect a computer. " +
+                        subtitle = "Connect a computer to LightOS's Tool Manager. " +
                             "Under Amp, fill in Bandcamp Login, and it fills in here.",
                         subtitleLines = Int.MAX_VALUE,
                     )

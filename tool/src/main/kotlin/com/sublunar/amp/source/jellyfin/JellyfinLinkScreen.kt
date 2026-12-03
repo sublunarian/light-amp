@@ -68,7 +68,7 @@ class JellyfinLinkScreen(
                     TextRow(
                         title = "Address",
                         value = address.ifBlank { "Required" },
-                    ) { edit("Address", address) { address = it } }
+                    ) { edit("Address", address, TextKind.LONG) { address = it } }
                 }
                 item {
                     TextRow(title = "Username", value = username.ifBlank { "Required" }) {
@@ -78,8 +78,8 @@ class JellyfinLinkScreen(
                 item {
                     // Jellyfin allows an empty password, and a server set up that
                     // way is a normal thing to point at — so this is not required.
-                    // Seen while typed and never again, so the keyboard opens
-                    // empty; what is submitted replaces it, and nothing is none.
+                    // Never shown again once saved, so the keyboard opens empty;
+                    // what is submitted replaces it, and nothing is none.
                     TextRow(
                         title = "Password",
                         value = if (password.isBlank()) "Leave blank if none" else "••••••••",

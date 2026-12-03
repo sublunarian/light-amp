@@ -537,7 +537,7 @@ class NowPlayingScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
         val size = px(SECONDARY_BOX_PX)
         val libraryTracks by App.library.tracks.collectAsState()
         val favorite by App.library.favoriteRule.collectAsState()
-        // Liked, or rated at the Minimum Favorite Rating or over: a favorite either way.
+        // Liked, or rated as high as Favorites asks: a favorite either way.
         val liked = remember(libraryTracks, current, favorite) {
             favorite.of(libraryTracks.firstOrNull { it.id == current.id } ?: current)
         }
