@@ -15,7 +15,7 @@ import java.io.File
  * [logFrames]. What a line may say at all is in tool/docs/LOGGING.md.
  *
  * A tag starting AmpTmp is instrumentation for one device test: it reaches the
- * file like any other line, and scripts/release-mapping-check.sh refuses a
+ * file like any other line, and scripts/release-check.sh refuses a
  * release while one is left in the code.
  */
 object Log {

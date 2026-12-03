@@ -493,10 +493,9 @@ class PlaybackController(
      * A handle still held means the activity that made it is finishing or
      * gone. The activity is single-task, so a second boot is Android having
      * destroyed the first while the process lived on, or a configuration
-     * change. That handle is stranded: its controller still names the dead
-     * activity, and its eventual release is the crash [LateUnbindGuard]
-     * absorbs. It is swapped for one made from the new activity — see
-     * [handOver]. The same activity booting twice is left alone.
+     * change. That handle is swapped for one made from the new activity, with
+     * playback, the queue and any cast carrying on — see [handOver]. The same
+     * activity booting twice is left alone.
      */
     fun attach(audio: LightAudio) {
         val old = player
@@ -642,8 +641,8 @@ class PlaybackController(
     }
 
     /**
-     * Swap the stranded handle for one made from the new activity, and change
-     * nothing else. Main only: it runs inside the new activity's onCreate.
+     * Swap the old activity's handle for one made from the new activity, and
+     * change nothing else. Main only: it runs inside the new activity's onCreate.
      *
      * Not a release and a bind: [release] is leaving (it ends a cast's
      * steering, closes the server's session, drops a pending start), and a new

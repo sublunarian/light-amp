@@ -571,9 +571,9 @@ class Downloader(
      * source.
      *
      * A schema change with no migration path (a downgrade, say) drops every
-     * table — see light-db-fallback.patch — and without this the app would
-     * re-download everything it already has. Files are the durable artefact;
-     * the index is derived from them.
+     * table — see fallbackToDestructiveMigration in App.databaseFor — and
+     * without this the app would re-download everything it already has. Files
+     * are the durable artefact; the index is derived from them.
      */
     suspend fun reindexFromDisk() {
         settings.sources.first()

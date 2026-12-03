@@ -63,7 +63,7 @@ One line per change of state, not per row, per cover or per poll.
 
 ## Temporary lines
 
-Instrumentation for one device test uses a tag starting `AmpTmp` (`AmpTmpSeek`). It goes into the file like any other line, so the test can be read afterwards. `scripts/release-mapping-check.sh` refuses a release while one is left.
+Instrumentation for one device test uses a tag starting `AmpTmp` (`AmpTmpSeek`). It goes into the file like any other line, so the test can be read afterwards. `scripts/release-check.sh` refuses a release while one is left.
 
 ## Crashes
 
