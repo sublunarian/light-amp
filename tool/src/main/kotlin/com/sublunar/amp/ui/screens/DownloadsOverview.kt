@@ -58,6 +58,8 @@ import com.thelightphone.sdk.SealedLightActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.thelightphone.sdk.ui.LightBarButton
+import com.thelightphone.sdk.ui.LightBottomBar
 
 /** One downloaded or queued song: where it's from, what it's filed under, and the room it takes. */
 private class DownloadedSong(
@@ -552,9 +554,10 @@ private suspend fun songsOf(
 }
 
 /**
- * A Downloaded Music page: its header, EDIT at the right where there is
- * something to pick, and while picking, the count above and the bin below.
- * [pick] turns the picked rows' keys into their songs.
+ * A Downloaded Music page: its header, and a bar below with EDIT in the middle
+ * where there is something to pick. While picking, the count is above and the
+ * bin below, once something is picked. [pick] turns the picked rows' keys into
+ * their songs.
  */
 @Composable
 private fun SimpleLightScreen<*>.DownloadedPage(
@@ -602,8 +605,13 @@ private fun SimpleLightScreen<*>.DownloadedPage(
                             everything(selection.selected) -> confirmRemovingAll(selection)
                             else -> confirmRemoval(pick(selection.selected), selection)
                         }
-                    },
+                    }.takeIf { selection.count > 0 },
                     onAdd = null,
+                )
+            } else {
+                // The bar stays with nothing to pick, so the list and its A–Z strip keep their height.
+                LightBottomBar(
+                    items = if (hasRows) listOf(LightBarButton.Text(text = "EDIT", onClick = { selection.begin() })) else emptyList(),
                 )
             }
         }

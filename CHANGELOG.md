@@ -12,6 +12,8 @@
 - The library always uses the phone's own three buttons: Library Tabs is gone.
 - Settings opens from the gear on the Library page. Holding a page's top-right
   button no longer opens it.
+- Downloaded Music pages have EDIT at the bottom; the bin shows once something
+  is picked.
 - Downloads slow right down when you leave Amp, unless music is playing.
 - Needs LightOS 596 or later.
 - Built on Light's SDK 0.3.0.
