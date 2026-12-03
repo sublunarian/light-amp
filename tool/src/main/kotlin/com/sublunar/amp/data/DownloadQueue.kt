@@ -152,14 +152,14 @@ class DownloadQueue {
         manualLane.values.map { Picked(it, manual = true) } + autoLane.values.map { Picked(it, manual = false) }
 
     /**
-     * Drop [keys] from the manual lane; returns how many went. The automatic
-     * lane is left alone: what an offline mode wants, it queues again at the
-     * next top-up, so only changing the mode takes it away.
+     * Drop [keys] from both lanes; returns how many went. What Auto-Download
+     * wants it queues again at its next top-up: only changing what it's set
+     * to keeps them away.
      */
-    fun removeManual(keys: Collection<Key>): Int {
-        val before = manualLane.size
-        keys.forEach { manualLane.remove(it); strikes.remove(it) }
-        return before - manualLane.size
+    fun remove(keys: Collection<Key>): Int {
+        val before = size
+        keys.forEach { manualLane.remove(it); autoLane.remove(it); strikes.remove(it) }
+        return before - size
     }
 
     /** Move [keys] to the front of the manual lane, keeping their own order — Download First. */
@@ -171,6 +171,11 @@ class DownloadQueue {
         manualLane.clear()
         first.forEach { (key, entry) -> manualLane[key] = entry }
         manualLane.putAll(rest)
+    }
+
+    /** Drop what Auto-Download queued for one source, leaving what was asked for. */
+    fun removeAuto(sourceId: String) {
+        autoLane.keys.removeAll { it.sourceId == sourceId }
     }
 
     /** Drop everything waiting for one source; returns how many went. */

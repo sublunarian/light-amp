@@ -195,7 +195,7 @@ object LyricsRepository {
             .takeIf { it.isNotEmpty() }
             ?.let { lines -> Lyrics(lines.map { LyricLine(null, it) }, synced = false) }
 
-    /** Timed lyrics from lrclib, or null — used when downloading for Synced Lyrics. */
+    /** Timed lyrics from lrclib, or null — used when downloading a song. */
     suspend fun timedFromLrclib(track: Track): Lyrics? =
         fetchLrclib(track)?.takeIf { it.synced }
 

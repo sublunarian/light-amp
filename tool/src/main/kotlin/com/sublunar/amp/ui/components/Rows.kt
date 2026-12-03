@@ -154,7 +154,7 @@ fun TrackRow(
     oneLinePx: Int? = null,
     /** Room for a line under the title though [subtitle] is blank, so the row keeps a two-line row's height and the title its place. */
     keepSubtitleLine: Boolean = false,
-    /** A list with its own artwork switch says so — see App.hidePlaylistArtwork. */
+    /** Off whatever the switch says, where a list never shows covers: an artist's Popular preview. */
     artworkHidden: Boolean = App.hideListArtwork.collectAsState().value,
 ) {
     val oneLine = subtitle.isBlank() && !keepSubtitleLine && artworkHidden && selected == null
@@ -310,6 +310,10 @@ const val ROW_ART_PX = 128
 internal const val TALL_ROW_H_PX = ROW_H_PX
 private const val TALL_ROW_ART_PX = TALL_ROW_H_PX - (ROW_H_PX - ROW_ART_PX)
 const val ROW_GAP_PX = 32
+
+/** Where a [TrackRow]'s title starts from the list's edge: after the cover and its gap, or on the 72px line with none. */
+fun rowTitleStartPx(tall: Boolean, artworkHidden: Boolean): Int =
+    LIST_LEAD_PX + if (artworkHidden) 0 else (if (tall) TALL_ROW_ART_PX else ROW_ART_PX) + ROW_GAP_PX
 
 /** How far the middle of a title's capitals sits below the middle of its line, with a subtitle under it (measured on the phone). */
 private const val MARK_INK_DROP_PX = 5

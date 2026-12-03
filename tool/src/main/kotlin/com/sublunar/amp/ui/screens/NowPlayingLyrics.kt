@@ -36,7 +36,6 @@ import com.sublunar.amp.ui.pxSp
 
 @Composable
 internal fun LyricsOverlay(current: Track, modifier: Modifier) {
-    val syncedOn by App.settings.syncedLyrics.state.collectAsState()
     // Read only inside the derivedStateOf below: a position tick then
     // recomposes nothing unless the active line changes.
     val position = App.playback.positionMs.collectAsState()
@@ -67,7 +66,7 @@ internal fun LyricsOverlay(current: Track, modifier: Modifier) {
     val latinOn by App.settings.latinLyrics.state.collectAsState()
     val offerLatin = remember(lines) { LatinLetters.needed(lines) }
     val shown = remember(lines, latinOn, offerLatin) { if (latinOn && offerLatin) LatinLetters.of(lines) else lines }
-    val synced = (lyrics?.synced == true) && syncedOn
+    val synced = lyrics?.synced == true
     val activeIndex by remember(lines, synced) {
         derivedStateOf { if (synced) indexForTime(lines, position.value) else -1 }
     }

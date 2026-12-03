@@ -11,7 +11,7 @@
 - Rate artists, on Navidrome and gonic.
 - Rename or delete a playlist from its page's menu, and edit one by holding it in the list.
 - Dots at the bottom of album pages and artists' lists show there's more below.
-- Replay Gain is back, in Settings > Playback, and now works on Plex too. It evens out the volume between songs.
+- Replay Gain is back, in Settings > Audio, and now works on Plex too. It evens out the volume between songs.
 
 ### Changed
 

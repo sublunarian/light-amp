@@ -34,6 +34,9 @@ data class SubsonicBody(
     val error: SubsonicError? = null,
     val albumList2: AlbumListDto? = null,
     val album: AlbumDto? = null,
+    /** getSong and getArtist, read for a rating — see SubsonicClient.getRating. */
+    val song: SongDto? = null,
+    val artist: ArtistDto? = null,
     val starred2: Starred2Dto? = null,
     /** getStarred, for servers without getStarred2 — see SubsonicClient.getStarred. */
     val starred: Starred2Dto? = null,

@@ -126,4 +126,6 @@ data class SourceCapabilities(
     val popularSongs: Boolean,
     /** Whether an artist can be rated as a song or album can — see MusicSource.supportsArtistRatings. */
     val artistRatings: Boolean = false,
+    /** Whether its artists come with photos — see MusicSource.supportsArtistPhotos. */
+    val artistPhotos: Boolean = true,
 )

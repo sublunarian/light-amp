@@ -555,7 +555,7 @@ class LibrarySync(
             // phone's log can see what each server was found to convert to.
             val now = source.copy(features = learned ?: source.features)
             val formats = "${now.streamFormats.joinToString { it.id }}; " +
-                "Wi-Fi ${now.wifiFormat.id}, cellular ${now.cellularFormat.id}, downloads ${now.downloadFormat.id}"
+                "cellular ${now.cellularFormat.id}, downloads ${now.downloadFormat.id}"
             if (loggedFormats.put(source.id, formats) != formats) Log.i("AmpSync", "formats of ${source.logRef}: $formats")
             // What the library is made of, so the lossless-only rule's reach can be read (see MusicSource.formatFor).
             runCatching { dao.codecCounts() }.onSuccess { counts ->

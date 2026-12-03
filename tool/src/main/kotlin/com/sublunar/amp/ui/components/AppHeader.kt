@@ -43,10 +43,13 @@ import com.thelightphone.sdk.ui.LightIcons
  * [onClick] so the trailing lambda every call site uses is the tap.
  */
 data class HeaderAction(
-    val icon: ImageVector,
+    /** The glyph, or null for a word in its place — see [label]. */
+    val icon: ImageVector? = null,
     /** The glyph's box: [CORNER_ICON_PX], or the gear's own — see [SETTINGS_GLYPH_PX]. */
     val iconPx: Int = CORNER_ICON_PX,
     val onLongClick: (() -> Unit)? = null,
+    /** A word in the glyph's place, as the stock tools' EDIT. */
+    val label: String? = null,
     val onClick: () -> Unit,
 )
 
@@ -173,7 +176,7 @@ fun AppHeader(
     ) {
         HeaderSlot(headerHeight, headerHeight, onClick = leftAction?.onClick ?: onBack) {
             when {
-                leftAction != null -> AppIcon(leftAction.icon, size = px(71))
+                leftAction?.icon != null -> AppIcon(leftAction.icon, size = px(71))
                 // The phone's own chevron, centred in the corner square, lands
                 // where the stock tools' headers draw theirs.
                 onBack != null -> LightIcon(LightIcons.BACK, size = 2f)
@@ -203,7 +206,7 @@ fun AppHeader(
                 onClick = innerAction.onClick,
                 onLongClick = innerAction.onLongClick,
             ) {
-                AppIcon(innerAction.icon, size = px(innerAction.iconPx))
+                innerAction.icon?.let { AppIcon(it, size = px(innerAction.iconPx)) }
             }
         }
         HeaderSlot(
@@ -212,8 +215,15 @@ fun AppHeader(
             onClick = rightAction?.onClick,
             onLongClick = rightAction?.onLongClick,
         ) {
-            if (rightAction != null) {
-                AppIcon(rightAction.icon, size = px(rightAction.iconPx))
+            when {
+                // A word as large as the title it sits beside.
+                rightAction?.label != null -> AppText(
+                    rightAction.label,
+                    pxSp(LightType.FINE_PX),
+                    role = shrunkRole(LightType.FINE_PX, LightType.FINE_PX),
+                    maxLines = 1,
+                )
+                rightAction?.icon != null -> AppIcon(rightAction.icon, size = px(rightAction.iconPx))
             }
         }
     }

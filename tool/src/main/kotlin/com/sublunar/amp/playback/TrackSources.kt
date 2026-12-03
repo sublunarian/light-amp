@@ -128,12 +128,12 @@ internal class TrackSources(
      */
     fun effectiveFormat(track: Track): StreamFormat {
         val source = App.source.value
-        return source.formatFor(track, chosenFormat(source))
+        return source.formatFor(track, chosenFormat(source, track))
     }
 
     /** The format [source] is set to for this link, before [MusicSource.formatFor] looks at the file. */
-    private fun chosenFormat(source: MusicSource): StreamFormat =
-        if (App.rules.value.unmetered) source.wifiFormat else source.cellularFormat
+    private fun chosenFormat(source: MusicSource, track: Track): StreamFormat =
+        if (App.rules.value.unmetered) source.wifiFormatFor(track) else source.cellularFormat
 
     /**
      * Says so when the stream of [track], starting at queue row [index], is its
@@ -143,7 +143,7 @@ internal class TrackSources(
      */
     fun noteQuality(track: Track, index: Int) {
         val source = App.source.value
-        val chosen = chosenFormat(source)
+        val chosen = chosenFormat(source, track)
         if (source.formatFor(track, chosen) == chosen) return
         Log.i(
             "AmpQual",

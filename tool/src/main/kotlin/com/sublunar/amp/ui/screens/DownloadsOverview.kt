@@ -1,7 +1,23 @@
 package com.sublunar.amp.ui.screens
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.padding
+import com.sublunar.amp.data.nameKey
+import com.sublunar.amp.data.sortName
+import com.sublunar.amp.data.sortNameKey
+import com.sublunar.amp.ui.components.indexLetterOf
+import kotlinx.coroutines.flow.MutableStateFlow
+import com.sublunar.amp.data.titleKey
+import com.sublunar.amp.ui.components.AppText
+import com.sublunar.amp.ui.components.ROW_TYPE
+import com.sublunar.amp.ui.components.SelectionState
+import com.sublunar.amp.ui.components.rememberSelection
+import com.sublunar.amp.ui.pxSp
+import com.thelightphone.sdk.SimpleLightScreen
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -12,74 +28,174 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.sublunar.amp.App
+import com.sublunar.amp.data.DownloadQueue
 import com.sublunar.amp.data.Downloader
+import com.sublunar.amp.data.Track
 import com.sublunar.amp.data.MusicSource
 import com.sublunar.amp.data.OfflineMode
 import com.sublunar.amp.data.formatBytes
 import com.sublunar.amp.data.formatGb
 import com.sublunar.amp.data.primaryAlbumArtist
 import com.sublunar.amp.ui.PlayerTheme
-import com.sublunar.amp.ui.components.ActionList
 import com.sublunar.amp.ui.components.AppHeader
 import com.sublunar.amp.ui.components.AppIcon
 import com.sublunar.amp.ui.components.AppIcons
 import com.sublunar.amp.ui.components.EmptyState
 import com.sublunar.amp.ui.components.HeaderAction
 import com.sublunar.amp.ui.components.LibraryList
-import com.sublunar.amp.ui.components.ListScreen
-import com.sublunar.amp.ui.components.ScrollableList
 import com.sublunar.amp.ui.components.SectionLabel
 import com.sublunar.amp.ui.components.TextRow
+import com.sublunar.amp.ui.components.TitleCard
 import com.sublunar.amp.ui.components.TrackRow
+import com.sublunar.amp.ui.components.appClickable
 import com.sublunar.amp.ui.px
 import com.thelightphone.sdk.SealedLightActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** How the downloaded albums are ordered. Largest first: freeing room is what the page is for. */
-enum class DownloadSort(val label: String) {
-    LARGEST("Largest"),
-    RECENT("Recently Downloaded"),
-    NAME("Name"),
-}
-
-/** One album's worth of the queue, or a source's automatic lane as a whole ([auto]). */
-private class QueueGroup(
+/** One downloaded or queued song: where it's from, what it's filed under, and the room it takes. */
+private class DownloadedSong(
     val source: MusicSource,
-    val title: String,
-    val subtitle: String,
-    val coverArtId: String?,
-    val trackIds: List<String>,
-    val auto: Boolean,
-)
-
-/** One album's downloads: what is on the phone of it, and how much room it takes. */
-private class DownloadedAlbum(
-    val source: MusicSource,
-    val albumId: String?,
+    val id: String,
     val title: String,
     val artist: String,
-    val coverArtId: String?,
-    val trackIds: List<String>,
+    /** Which of its source's libraries it's from: its album's, or blank where that isn't known. */
+    val library: String,
+    /** Its album's id, or its own where it has none, so it groups alone. */
+    val albumKey: String,
+    val album: String,
+    val disc: Int,
+    val number: Int,
     val bytes: Long,
-    val newestMs: Long,
-    /** Every song of it is one its server's Auto-Download wants: removed, it would come back. */
+    /** One its server's Auto-Download wants: removed, it would come back. */
     val kept: Boolean,
+    /** Its place in the download queue; 0 for one downloaded. */
+    val position: Int = 0,
+) {
+    // Worked out once each: a comparator asking for them would ask n log n times.
+    val artistOrder = sortNameKey(artist)
+    val albumOrder = titleKey(album)
+    val titleOrder = nameKey(title)
+
+    fun within(sourceId: String?, library: String?) =
+        (sourceId == null || source.id == sourceId) && (library == null || this.library == library)
+}
+
+/** A row that opens to more: a source, one of its libraries, or an artist. Its [key] is what picking it holds. */
+private class DownloadedGroup(
+    val key: String,
+    val title: String,
+    val subtitle: String,
+    val songs: List<DownloadedSong>,
+    /** Its place on the A–Z strip, on a page of artists; null on the others, which are short. */
+    val letter: Char?,
+    val open: SimpleLightScreen<*>.() -> Unit,
 )
 
 /**
- * What the library pages can't say about downloads.
- * Not a list of every song — the tabs' Downloaded filter already browses what is
- * offline — but whether it's working, what is coming, and what takes the room:
- * the queue by album, with Download First and Cancel, then the downloaded albums
- * with their sizes, largest first.
+ * The rows a page shows for the songs within [sourceId] and [library] (null
+ * for any): sources while there are several, then a source's libraries while it
+ * has several, then artists. A level with one row is passed straight through.
+ * [queued]: the songs are the download queue's, and each row opens to its part of it.
+ */
+private fun groupsOf(
+    songs: List<DownloadedSong>,
+    sourceId: String? = null,
+    library: String? = null,
+    queued: Boolean = false,
+): List<DownloadedGroup> {
+    val scoped = songs.filter { it.within(sourceId, library) }
+    if (scoped.isEmpty()) return emptyList()
+    val sources = scoped.groupBy { it.source }
+    if (sourceId == null && sources.size > 1) {
+        return sources.map { (source, theirs) ->
+            val libraries = theirs.map { it.library }.distinct().map { libraryName(source, it) }.sortedBy { titleKey(it) }
+            DownloadedGroup(
+                key = "s\u0000${source.id}",
+                title = source.name,
+                subtitle = if (libraries.size > 1) andMore(libraries) else songCount(theirs.size),
+                songs = theirs,
+                letter = null,
+            ) { go { DownloadedLevelScreen(it, source.name, source.id, queued = queued) } }
+        }.sortedBy { titleKey(it.title) }
+    }
+    val source = sources.keys.single()
+    val libraries = scoped.groupBy { it.library }
+    if (library == null && libraries.size > 1) {
+        return libraries.map { (key, theirs) ->
+            val name = libraryName(source, key)
+            DownloadedGroup(
+                key = "l\u0000${source.id}\u0000$key",
+                title = name,
+                subtitle = andMore(theirs.map { it.artist }.distinct()),
+                songs = theirs,
+                letter = null,
+            ) { go { DownloadedLevelScreen(it, name, source.id, key, queued) } }
+        }.sortedBy { titleKey(it.title) }
+    }
+    val only = libraries.keys.single()
+    return scoped.groupBy { it.artist }.map { (artist, theirs) ->
+        DownloadedGroup(
+            key = "a\u0000${source.id}\u0000$only\u0000$artist",
+            title = artist,
+            subtitle = andMore(theirs.distinctBy { it.albumKey }.map { it.album }.sortedBy { titleKey(it) }),
+            songs = theirs,
+            letter = indexLetterOf(sortName(artist)),
+        ) { go { DownloadedArtistScreen(it, source.id, only, artist, queued) } }
+    }.sortedBy { it.songs.first().artistOrder }
+}
+
+/** A library's name as its server gives it; blank (not recorded) or one since gone reads as Other. */
+private fun libraryName(source: MusicSource, key: String): String =
+    source.libraries.firstOrNull { it.id == key }?.name ?: "Other"
+
+/** "First and 2 more". */
+private fun andMore(names: List<String>): String =
+    names.first() + if (names.size > 1) " and ${names.size - 1} more" else ""
+
+/**
+ * A level's rows under its All Songs: picked, All Songs picks every row, the
+ * way to clear the lot. [allSize] is what All Songs says at its right.
+ */
+private fun LazyListScope.levelRows(
+    screen: SimpleLightScreen<*>,
+    groups: List<DownloadedGroup>,
+    selection: SelectionState,
+    allSize: String,
+    /** Each row's song count at its right rather than its size: the queue's, not yet on the phone. */
+    queued: Boolean,
+    openAll: () -> Unit,
+) {
+    val everyKey = groups.map { it.key }.toSet()
+    item(key = "all-songs") {
+        val all = everyKey.isNotEmpty() && selection.selected.containsAll(everyKey)
+        SizedRow("All Songs", sizeText = allSize, selected = if (selection.active) all else null) {
+            if (selection.active) selection.set(if (all) emptySet() else everyKey) else openAll()
+        }
+    }
+    items(groups, key = { it.key }) { group ->
+        SizedRow(
+            title = group.title,
+            subtitle = group.subtitle,
+            sizeText = if (queued) songCount(group.songs.size) else formatBytes(group.songs.sumOf { it.bytes }),
+            selected = if (selection.active) group.key in selection.selected else null,
+        ) {
+            if (selection.active) selection.toggle(group.key) else group.open(screen)
+        }
+    }
+}
+
+/** The A–Z strip's letters for [groups]: artists only. */
+private fun lettersOf(groups: List<DownloadedGroup>): List<Char> =
+    if (groups.isNotEmpty() && groups.all { it.letter != null }) groups.map { it.letter!! } else emptyList()
+
+/**
+ * Downloaded Music: whether downloading is working, what is coming, and what
+ * is on the phone and the room it takes — All Songs, then by source, library
+ * and artist (see [groupsOf]), down to albums and their songs. EDIT picks some to remove.
  */
 class DownloadsOverviewScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
-
-    // Held on the screen: the SDK composes only the top of the stack, so a
-    // remembered value would be lost under the sort picker.
-    private var sort by mutableStateOf(DownloadSort.LARGEST)
 
     @Composable
     override fun Content() {
@@ -91,52 +207,68 @@ class DownloadsOverviewScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sea
         val limit by App.settings.downloadLimit.state.collectAsState()
         val reserve by App.cacheReserve.bytes.collectAsState()
         val holds by App.downloader.holds.collectAsState()
-        var queue by remember { mutableStateOf<List<QueueGroup>>(emptyList()) }
-        var albums by remember { mutableStateOf<List<DownloadedAlbum>>(emptyList()) }
-        var bytes by remember { mutableStateOf(0L) }
+        // Last open's answers until this one's are in, so the page draws at once.
+        var queued by remember { mutableStateOf(lastQueued) }
+        var bytes by remember { mutableStateOf(lastBytes) }
         // Read again as the queue moves and as downloads land or go, off the frame.
         LaunchedEffect(progress.pending, progress.completed, downloadedIds, sources) {
-            val read = withContext(Dispatchers.IO) {
-                Triple(queueGroups(sources), downloadedAlbums(sources), App.downloads.usedBytesEverywhere())
-            }
-            queue = read.first
-            albums = read.second
-            bytes = read.third
+            val read = withContext(Dispatchers.IO) { App.downloader.queued().size to App.downloads.usedBytesEverywhere() }
+            queued = read.first
+            bytes = read.second
+            lastQueued = read.first
+            lastBytes = read.second
         }
-        val sorted = remember(albums, sort) {
-            when (sort) {
-                DownloadSort.LARGEST -> albums.sortedByDescending { it.bytes }
-                DownloadSort.RECENT -> albums.sortedByDescending { it.newestMs }
-                DownloadSort.NAME -> albums.sortedBy { it.title.lowercase() }
-            }
-        }
+        val loaded = rememberDownloadedSongs()
+        val songs = loaded.orEmpty()
+        val groups = remember(songs) { groupsOf(songs) }
+        val letters = remember(groups) { lettersOf(groups) }
+        val selection = rememberSelection("downloads")
         val severalServers = sources.count { it.supportsDownloads } > 1
         val unmet = sources.filter { it.supportsDownloads && !it.downloadFormatAvailable }
         val refused = sources.filter { holds[it.id] is Downloader.Hold.Refused && it !in unmet }
         val parked = sources.filter { holds[it.id] is Downloader.Hold.Parked && it !in unmet }
-        val asked = queue.filter { !it.auto }
+        val waiting = queued ?: 0
+        val problems = unmet.size + refused.size + parked.size
+        val downloading = progress.active || paused
+        // Headed only while something is moving or stuck: otherwise the page is the downloads alone.
+        val headed = downloading || waiting > 0 || problems > 0
 
-        PlayerTheme {
-            Column(modifier = Modifier.fillMaxSize()) {
-                AppHeader(
-                    onBack = { goBack() },
-                    title = "Downloads",
-                    rightAction = HeaderAction(AppIcons.Sort) { chooseSort() },
-                )
-                val nothingToShow = albums.isEmpty() && queue.isEmpty() && !progress.active &&
+        val pick = { picked: Set<String> -> groups.filter { it.key in picked }.flatMap { it.songs } }
+        val everyKey = remember(groups) { groups.map { it.key }.toSet() }
+        // One server holding everything while there are others: the list skips the
+        // sources, so the header says whose downloads these are.
+        val onlyHolder = songs.map { it.source }.distinctBy { it.id }.singleOrNull()?.name?.takeIf { severalServers }
+        DownloadedPage(
+            "Downloaded Music",
+            selection,
+            groups.isNotEmpty(),
+            pick,
+            subtitle = onlyHolder,
+            everything = { it.containsAll(everyKey) },
+        ) {
+                // Blank until the first read: "nothing downloaded" would be wrong for that second.
+                if (loaded == null || queued == null) return@DownloadedPage
+                val nothingToShow = songs.isEmpty() && waiting == 0 && !progress.active &&
                     unmet.isEmpty() && refused.isEmpty() && parked.isEmpty()
                 if (nothingToShow) {
                     EmptyState("Nothing downloaded yet.\nHold a song, album or artist and choose Download.")
-                    return@Column
+                    return@DownloadedPage
                 }
-                LibraryList(anchor = "downloads-overview") {
+                val downloadedHeading = headed && songs.isNotEmpty()
+                val aboveArtists = (if (songs.isNotEmpty()) 1 else 0) + if (selection.active) 0 else
+                    listOf(headed, downloading || waiting > 0, downloadedHeading).count { it } + problems
+                IndexedList("downloads-overview", letters, headerCount = aboveArtists) {
+                  // While picking, only what can be picked: All Songs and the rows under it.
+                  if (!selection.active) {
+                    if (headed) item(key = "downloading-label") { SectionLabel("Downloading", dim = false, startPx = 0) }
                     downloadProblems(this@DownloadsOverviewScreen, unmet, refused, parked, holds)
-                    if (progress.active || paused) {
+                    // Opens what's waiting; the button at its right pauses and resumes.
+                    if (downloading || waiting > 0) {
                         item(key = "status") {
                             val heldError = progress.error.takeIf { progress.currentSource == null }
                             TextRow(
-                                title = progress.currentTitle ?: "Downloading",
-                                subtitle = listOfNotNull(
+                                title = progress.currentTitle ?: if (downloading) "Downloading" else "Waiting",
+                                subtitle = if (!downloading) "${"%,d".format(waiting)} waiting" else listOfNotNull(
                                     when {
                                         paused -> "Paused"
                                         heldError != null -> heldError
@@ -145,221 +277,420 @@ class DownloadsOverviewScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sea
                                     progress.currentSource.takeIf { severalServers && !paused && heldError == null },
                                     "${"%,d".format(progress.pending)} left".takeIf { progress.pending > 1 },
                                 ).joinToString(" · "),
-                                onClick = { App.downloader.setUserPaused(!paused) },
-                                trailing = { AppIcon(if (paused) AppIcons.PlayArrow else AppIcons.Pause, size = px(38)) },
-                            )
-                        }
-                    }
-                    if (queue.isNotEmpty()) {
-                        item(key = "queue-label") { SectionLabel("Queue") }
-                        items(queue, key = { "q-${it.source.id}-${it.auto}-${it.title}-${it.trackIds.first()}" }) { group ->
-                            if (group.auto) {
-                                // Its songs come back at the next top-up whatever is
-                                // cancelled here: the mode is what decides them.
-                                TextRow(
-                                    title = group.title,
-                                    subtitle = group.subtitle,
-                                    onClick = { go { OfflineModeScreen(it, group.source.id) } },
-                                )
-                            } else {
-                                TrackRow(
-                                    title = group.title,
-                                    subtitle = group.subtitle,
-                                    coverArtId = group.coverArtId,
-                                    coverSource = group.source.id,
-                                    onClick = { go { QueuedGroupScreen(it, group.title, group.source.id, group.trackIds) } },
-                                )
-                            }
-                        }
-                        if (asked.isNotEmpty()) {
-                            item(key = "clear-queue") {
-                                TextRow(title = "Clear Queue", subtitle = "What you asked for; Auto-Download carries on") {
-                                    confirmClear(asked)
-                                }
-                            }
-                        }
-                    }
-                    item(key = "downloaded-label") {
-                        val songs = albums.sumOf { it.trackIds.size }
-                        SectionLabel("${"%,d".format(songs)} songs · ${formatGb(bytes)} of ${formatGb(limit - reserve)}")
-                    }
-                    val bySource = sorted.groupBy { it.source }
-                    bySource.forEach { (source, list) ->
-                        if (bySource.size > 1) item(key = "src-${source.id}") { SectionLabel(source.name) }
-                        items(list, key = { "d-${source.id}-${it.albumId}-${it.title}" }) { album ->
-                            TrackRow(
-                                title = album.title,
-                                subtitle = "${album.artist} · ${formatBytes(album.bytes)}",
-                                coverArtId = album.coverArtId,
-                                coverSource = source.id,
-                                downloaded = true,
-                                onClick = {
-                                    go {
-                                        DownloadedAlbumScreen(
-                                            it,
-                                            title = album.title,
-                                            subtitle = album.artist,
-                                            source = source,
-                                            albumId = album.albumId.takeIf { source.id == active?.id },
-                                            trackIds = album.trackIds,
-                                            kept = album.kept,
+                                onClick = { go { DownloadQueueScreen(it) } },
+                                trailing = if (!downloading) null else {
+                                    {
+                                        AppIcon(
+                                            if (paused) AppIcons.PlayArrow else AppIcons.Pause,
+                                            size = px(38),
+                                            // Room around it to land a finger, kept off its right so it lines up as before.
+                                            modifier = Modifier
+                                                .appClickable { App.downloader.setUserPaused(!paused) }
+                                                .padding(start = px(48), top = px(24), bottom = px(24)),
                                         )
                                     }
                                 },
                             )
                         }
                     }
+                    if (downloadedHeading) item(key = "downloaded-label") { SectionLabel("Downloaded", dim = false, startPx = 0) }
+                  }
+                    if (songs.isNotEmpty()) {
+                        levelRows(
+                            this@DownloadsOverviewScreen,
+                            groups,
+                            selection,
+                            allSize = "${formatGb(bytes ?: songs.sumOf { it.bytes })} of ${formatGb(limit - reserve)}",
+                            queued = false,
+                        ) { go { DownloadedSongsScreen(it, "All Songs") } }
+                    }
+                }
+        }
+    }
+}
+
+/**
+ * What's waiting to download, laid out as Downloaded Music is: All Songs in the
+ * order they'll come, then by source, library and artist (see [groupsOf]).
+ * EDIT picks some to clear from the queue.
+ */
+class DownloadQueueScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
+    @Composable
+    override fun Content() {
+        val sources by App.settings.sources.state.collectAsState()
+        val loaded = rememberQueuedSongs()
+        val songs = loaded.orEmpty()
+        val groups = remember(songs) { groupsOf(songs, queued = true) }
+        val letters = remember(groups) { lettersOf(groups) }
+        val selection = rememberSelection("download-queue")
+        // As on Downloaded Music: whose these are, when the list skips the sources.
+        val onlyHolder = songs.map { it.source }.distinctBy { it.id }.singleOrNull()?.name
+            ?.takeIf { sources.count { it.supportsDownloads } > 1 }
+        DownloadedPage(
+            "Download Queue",
+            selection,
+            groups.isNotEmpty(),
+            { picked -> groups.filter { it.key in picked }.flatMap { it.songs } },
+            subtitle = onlyHolder,
+            queued = true,
+        ) {
+            if (loaded == null) return@DownloadedPage
+            if (songs.isEmpty()) {
+                EmptyState("Nothing waiting to download.")
+                return@DownloadedPage
+            }
+            IndexedList("download-queue", letters, headerCount = 1) {
+                levelRows(this@DownloadQueueScreen, groups, selection, allSize = songCount(songs.size), queued = true) {
+                    go { DownloadedSongsScreen(it, "All Songs", queued = true) }
                 }
             }
         }
     }
+}
 
-    private fun chooseSort() {
-        navigateTo<DownloadSort?>(
-            { DownloadSortScreen(it, sort) },
-            resultCallback = { chosen -> if (chosen != null) sort = chosen },
+private fun songCount(n: Int): String = if (n == 1) "1 song" else "${"%,d".format(n)} songs"
+
+/** The last read of every page here, so each opens drawn and is brought up to date after; null before the first. */
+private val downloadedSongsRead = MutableStateFlow<List<DownloadedSong>?>(null)
+private val queuedSongsRead = MutableStateFlow<List<DownloadedSong>?>(null)
+private var lastQueued: Int? = null
+private var lastBytes: Long? = null
+
+/** Every downloaded song, artists by name, then albums, then running order: read again as downloads land or go. */
+@Composable
+private fun rememberDownloadedSongs(): List<DownloadedSong>? {
+    val ids by App.library.downloadedTrackIds.collectAsState()
+    val progress by App.downloader.progress.collectAsState()
+    val sources by App.settings.sources.state.collectAsState()
+    val songs by downloadedSongsRead.collectAsState()
+    LaunchedEffect(ids, progress.completed, sources) {
+        downloadedSongsRead.value = withContext(Dispatchers.IO) { downloadedSongs() }
+    }
+    return songs
+}
+
+private suspend fun downloadedSongs(): List<DownloadedSong> {
+    val files = App.downloadFilesBySource()
+    // The phone's own music is no download: nothing to list or remove.
+    return App.downloadsBySource().filter { it.first.hasServer }.flatMap { (source, tracks) ->
+        val fileOf = files[source.id].orEmpty().associateBy { it.trackId }
+        songsOf(source, tracks, bytesOf = { fileOf[it.id]?.bytes ?: 0L })
+    }.sortedWith(compareBy({ it.artistOrder }, { it.albumOrder }, { it.disc }, { it.number }))
+}
+
+/** Everything waiting to download, in the order it will come. */
+@Composable
+private fun rememberQueuedSongs(): List<DownloadedSong>? {
+    val progress by App.downloader.progress.collectAsState()
+    val sources by App.settings.sources.state.collectAsState()
+    val songs by queuedSongsRead.collectAsState()
+    LaunchedEffect(progress.pending, progress.completed, sources) {
+        queuedSongsRead.value = withContext(Dispatchers.IO) { queuedSongs(sources) }
+    }
+    return songs
+}
+
+@Composable
+private fun rememberSongs(queued: Boolean): List<DownloadedSong>? =
+    if (queued) rememberQueuedSongs() else rememberDownloadedSongs()
+
+private suspend fun queuedSongs(sources: List<MusicSource>): List<DownloadedSong> {
+    val byId = sources.associateBy { it.id }
+    val picked = App.downloader.queued()
+    val positionOf = picked.withIndex().associate { (i, it) -> it.entry.key to i }
+    return picked.groupBy { it.entry.sourceId }.flatMap { (sourceId, entries) ->
+        val source = byId[sourceId] ?: return@flatMap emptyList()
+        // What was asked for by hand carries its song; what Auto-Download queued, its id alone.
+        val carried = entries.mapNotNull { it.entry.track }
+        val read = App.tracksOf(source, entries.filter { it.entry.track == null }.map { it.entry.trackId })
+        songsOf(source, carried + read, positionOf = { positionOf[DownloadQueue.Key(sourceId, it.id)] ?: 0 })
+    }.sortedBy { it.position }
+}
+
+/** [tracks] of [source] as rows here: filed under their libraries, and whether Auto-Download would fetch each again. */
+private suspend fun songsOf(
+    source: MusicSource,
+    tracks: List<Track>,
+    bytesOf: (Track) -> Long = { 0L },
+    positionOf: (Track) -> Int = { 0 },
+): List<DownloadedSong> {
+    val libraryOf = App.albumLibraries(source, tracks.mapNotNull { it.albumId }.toSet())
+    val wanted: (String) -> Boolean = when (source.offlineMode) {
+        OfflineMode.ALL -> { _ -> true }
+        OfflineMode.FAVORITES -> App.downloader.autoKept(source.id)?.let { set -> { id: String -> id in set } } ?: { _ -> false }
+        OfflineMode.MANUAL -> { _ -> false }
+    }
+    return tracks.map { track ->
+        val library = track.albumId?.let { libraryOf[it] }.orEmpty()
+        DownloadedSong(
+            source = source,
+            id = track.id,
+            title = track.title,
+            artist = track.primaryAlbumArtist(),
+            library = library,
+            albumKey = track.albumId ?: track.id,
+            album = track.album.ifBlank { track.title },
+            disc = track.discNumber ?: 0,
+            number = track.trackNumber ?: 0,
+            bytes = bytesOf(track),
+            // A library switched off in Auto-Download, or hidden, is never fetched again.
+            kept = library !in source.autoDownloadSkips && wanted(track.id),
+            position = positionOf(track),
         )
     }
+}
 
-    private fun confirmClear(asked: List<QueueGroup>) {
-        confirm(
-            "Are you sure you want to clear the download queue?",
-            detail = "This stops the downloads you asked for. What's already on the phone stays.",
-        ) {
-            asked.forEach { App.downloader.cancelQueued(it.source.id, it.trackIds) }
-        }
-    }
-
-    /** The queue by album, asked-for first, then each source's automatic lane as one row. */
-    private suspend fun queueGroups(sources: List<MusicSource>): List<QueueGroup> {
-        val byId = sources.associateBy { it.id }
-        val picked = App.downloader.queued()
-        val manual = picked.filter { it.manual }.map { it.entry }
-            .groupBy { it.sourceId to (it.track?.albumId ?: it.trackId) }
-            .mapNotNull { (key, entries) ->
-                val source = byId[key.first] ?: return@mapNotNull null
-                val track = entries.first().track
-                QueueGroup(
-                    source = source,
-                    title = track?.album?.ifBlank { null } ?: track?.title ?: "Songs",
-                    subtitle = listOfNotNull(
-                        track?.primaryAlbumArtist(),
-                        "${entries.size} ${if (entries.size == 1) "song" else "songs"} waiting",
-                    ).joinToString(" · "),
-                    coverArtId = track?.coverArtId,
-                    trackIds = entries.map { it.trackId },
-                    auto = false,
+/**
+ * A Downloaded Music page: its header, EDIT at the right where there is
+ * something to pick, and while picking, the count above and the bin below.
+ * [pick] turns the picked rows' keys into their songs.
+ */
+@Composable
+private fun SimpleLightScreen<*>.DownloadedPage(
+    title: String,
+    selection: SelectionState,
+    hasRows: Boolean,
+    pick: (Set<String>) -> List<DownloadedSong>,
+    /** Whether a pick is every download there is: then the bin clears them all, files the index lost included. */
+    everything: (Set<String>) -> Boolean = { false },
+    /** A second line under [title], in the header's two-line card. */
+    subtitle: String? = null,
+    /** The download queue's: the bin clears the picked from it rather than removing downloads. */
+    queued: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    // The library's grey for the lines under the names and the sizes.
+    PlayerTheme(library = true) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            if (selection.active) {
+                AppHeader(
+                    leftAction = HeaderAction(AppIcons.Close) { selection.clear() },
+                    title = if (selection.count == 0) "Select" else "${selection.count} selected",
+                )
+            } else {
+                AppHeader(
+                    onBack = { goBack() },
+                    title = title.takeIf { subtitle == null },
+                    titleContent = subtitle?.let { { TitleCard(title, it) } },
+                    fitTitle = true,
+                    rightAction = if (hasRows) HeaderAction(label = "EDIT") { selection.begin() } else null,
                 )
             }
-        val auto = picked.filter { !it.manual }.groupBy { it.entry.sourceId }.mapNotNull { (sourceId, entries) ->
-            val source = byId[sourceId] ?: return@mapNotNull null
-            QueueGroup(
-                source = source,
-                title = if (byId.values.count { it.supportsDownloads } > 1) "Auto-Download · ${source.name}" else "Auto-Download",
-                subtitle = "${"%,d".format(entries.size)} songs waiting · Change in Auto-Download",
-                coverArtId = null,
-                trackIds = entries.map { it.entry.trackId },
-                auto = true,
-            )
-        }
-        return manual + auto
-    }
-
-    /** Every source's downloads by album, with their size and whether Auto-Download keeps them. */
-    private suspend fun downloadedAlbums(sources: List<MusicSource>): List<DownloadedAlbum> {
-        val files = App.downloadFilesBySource()
-        return App.downloadsBySource().flatMap { (source, tracks) ->
-            val fileOf = files[source.id].orEmpty().associateBy { it.trackId }
-            val wanted: (String) -> Boolean = when (source.offlineMode) {
-                OfflineMode.ALL -> { _ -> true }
-                OfflineMode.FAVORITES -> App.downloader.autoKept(source.id)?.let { set -> { id: String -> id in set } } ?: { _ -> false }
-                OfflineMode.MANUAL -> { _ -> false }
+            Box(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.fillMaxSize()) { content() }
             }
-            tracks.groupBy { it.albumId ?: it.id }.map { (_, songs) ->
-                val first = songs.first()
-                val rows = songs.mapNotNull { fileOf[it.id] }
-                DownloadedAlbum(
-                    source = source,
-                    albumId = first.albumId,
-                    title = first.album.ifBlank { first.title },
-                    artist = first.primaryAlbumArtist(),
-                    coverArtId = first.coverArtId,
-                    trackIds = songs.map { it.id },
-                    bytes = rows.sumOf { it.bytes },
-                    newestMs = rows.maxOfOrNull { it.downloadedAtMs } ?: 0L,
-                    kept = songs.all { wanted(it.id) },
+            if (selection.active) {
+                SelectionBar(
+                    selection,
+                    onDelete = {
+                        when {
+                            queued -> confirmClearing(pick(selection.selected), selection)
+                            everything(selection.selected) -> confirmRemovingAll(selection)
+                            else -> confirmRemoval(pick(selection.selected), selection)
+                        }
+                    },
+                    onAdd = null,
                 )
             }
         }
     }
 }
 
-/** A queued album's actions: put it first, or cancel it. */
-class QueuedGroupScreen(
+/** All Songs picked: every source's downloads and folders go, and the queue with them — see App.deleteAllDownloads. */
+private fun SimpleLightScreen<*>.confirmRemovingAll(selection: SelectionState) {
+    confirm(
+        "Are you sure you want to remove all downloads?",
+        detail = "This removes every source's downloaded music from this phone and clears the download queue. " +
+            "Your libraries on the servers are untouched. Auto-Download will download what it's set to again.",
+        onBack = { selection.clear() },
+    ) {
+        selection.clear()
+        App.scope.launch { App.deleteAllDownloads() }
+    }
+}
+
+/** The bin's question; yes takes them off the phone. */
+private fun SimpleLightScreen<*>.confirmRemoval(songs: List<DownloadedSong>, selection: SelectionState) {
+    if (songs.isEmpty()) return
+    val kept = songs.count { it.kept }
+    confirm(
+        if (songs.size == 1) "Are you sure you want to remove this download?"
+        else "Are you sure you want to remove these ${"%,d".format(songs.size)} downloads?",
+        detail = listOfNotNull(
+            "This removes them from this phone. Your library on the server is untouched.",
+            "Auto-Download will download ${if (kept == songs.size) "them" else "$kept of them"} again: change that in Auto-Download."
+                .takeIf { kept > 0 },
+        ).joinToString(" "),
+        onBack = { selection.clear() },
+    ) {
+        selection.clear()
+        App.scope.launch {
+            songs.groupBy { it.source }.forEach { (source, theirs) -> App.downloader.removeFrom(source, theirs.map { it.id }) }
+        }
+    }
+}
+
+/** The bin's question on the Download Queue; yes clears them from it. */
+private fun SimpleLightScreen<*>.confirmClearing(songs: List<DownloadedSong>, selection: SelectionState) {
+    if (songs.isEmpty()) return
+    val kept = songs.count { it.kept }
+    confirm(
+        if (songs.size == 1) "Are you sure you want to clear this song from the queue?"
+        else "Are you sure you want to clear these ${"%,d".format(songs.size)} songs from the queue?",
+        detail = listOfNotNull(
+            "What's already downloaded stays.",
+            "Auto-Download will queue ${if (kept == songs.size) "them" else "$kept of them"} again: change that in Auto-Download."
+                .takeIf { kept > 0 },
+        ).joinToString(" "),
+        onBack = { selection.clear() },
+    ) {
+        selection.clear()
+        songs.groupBy { it.source }.forEach { (source, theirs) -> App.downloader.cancelQueued(source.id, theirs.map { it.id }) }
+    }
+}
+
+/** A row of Downloaded Music: its name, what is in it, and the room it takes at the right of both. */
+@Composable
+private fun SizedRow(
+    title: String,
+    subtitle: String = "",
+    bytes: Long = 0L,
+    sizeText: String = formatBytes(bytes),
+    selected: Boolean? = null,
+    onClick: () -> Unit,
+) {
+    TrackRow(
+        title = title,
+        subtitle = subtitle,
+        coverArtId = null,
+        onClick = onClick,
+        selected = selected,
+        artworkHidden = true,
+        trailing = if (sizeText.isEmpty()) null else {
+            {
+                // As large as the names, grey so they still lead.
+                AppText(
+                    sizeText,
+                    pxSp(ROW_TYPE.titlePx),
+                    lineHeight = pxSp(ROW_TYPE.titleLinePx),
+                    modifier = Modifier.padding(start = px(SIZE_GAP_PX)),
+                    role = ROW_TYPE.titleRole,
+                    dim = true,
+                    maxLines = 1,
+                )
+            }
+        },
+    )
+}
+
+/** Between a row's name and its size. */
+private const val SIZE_GAP_PX = 32
+
+/** One source's downloads by library, or one library's by artist — see [groupsOf]. */
+class DownloadedLevelScreen(
     sealed: SealedLightActivity,
     private val title: String,
     private val sourceId: String,
-    private val trackIds: List<String>,
+    private val library: String? = null,
+    private val queued: Boolean = false,
 ) : AmpScreen<Unit>(sealed) {
     @Composable
     override fun Content() {
-        ListScreen(onBack = { goBack() }, title = title, subtitle = "${trackIds.size} waiting", headingRows = true) {
-            ActionList {
-                TextRow(title = "Download First") {
-                    App.downloader.downloadFirst(sourceId, trackIds)
-                    goBack()
-                }
-                TextRow(title = "Cancel") {
-                    App.downloader.cancelQueued(sourceId, trackIds)
-                    goBack()
+        val all = rememberSongs(queued).orEmpty()
+        val groups = remember(all) { groupsOf(all, sourceId, library, queued) }
+        val letters = remember(groups) { lettersOf(groups) }
+        val page = "downloads:$queued:$sourceId:$library"
+        val selection = rememberSelection(page)
+        DownloadedPage(title, selection, groups.isNotEmpty(), { picked -> groups.filter { it.key in picked }.flatMap { it.songs } }, queued = queued) {
+            IndexedList(page, letters, headerCount = 1) {
+                val songs = groups.flatMap { it.songs }
+                val allSize = if (queued) songCount(songs.size) else formatBytes(songs.sumOf { it.bytes })
+                levelRows(this@DownloadedLevelScreen, groups, selection, allSize, queued) {
+                    go { DownloadedSongsScreen(it, "All Songs", sourceId, library, queued = queued) }
                 }
             }
         }
     }
 }
 
-/** A downloaded album's actions: open it (the browsed source's only), or remove what is on the phone. */
-class DownloadedAlbumScreen(
+/** One artist's downloaded albums, each opening to its songs. */
+class DownloadedArtistScreen(
+    sealed: SealedLightActivity,
+    private val sourceId: String,
+    private val library: String,
+    private val artist: String,
+    private val queued: Boolean = false,
+) : AmpScreen<Unit>(sealed) {
+    @Composable
+    override fun Content() {
+        val all = rememberSongs(queued).orEmpty()
+        val albums = remember(all) {
+            all.filter { it.within(sourceId, library) && it.artist == artist }.groupBy { it.albumKey }.toList()
+                .let { found -> if (queued) found.sortedBy { titleKey(it.second.first().album) } else found }
+        }
+        val page = "downloads:$queued:$sourceId:$library:$artist"
+        val selection = rememberSelection(page)
+        DownloadedPage(artist, selection, albums.isNotEmpty(), { picked -> albums.filter { it.first in picked }.flatMap { it.second } }, queued = queued) {
+            LibraryList(anchor = page) {
+                items(albums, key = { it.first }) { (key, songs) ->
+                    SizedRow(
+                        title = songs.first().album,
+                        subtitle = if (queued) "" else songCount(songs.size),
+                        sizeText = if (queued) songCount(songs.size) else formatBytes(songs.sumOf { it.bytes }),
+                        selected = if (selection.active) key in selection.selected else null,
+                    ) {
+                        if (selection.active) selection.toggle(key)
+                        else go { DownloadedSongsScreen(it, songs.first().album, sourceId, library, key, queued) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Downloaded songs, each with the room it takes: all within [sourceId] and
+ * [library] (null for any) by name, or with [albumKey] one album's in running order.
+ */
+class DownloadedSongsScreen(
     sealed: SealedLightActivity,
     private val title: String,
-    private val subtitle: String,
-    private val source: MusicSource,
-    /** Null where it can't be opened: another source's album would resolve through the wrong server. */
-    private val albumId: String?,
-    private val trackIds: List<String>,
-    private val kept: Boolean,
+    private val sourceId: String? = null,
+    private val library: String? = null,
+    private val albumKey: String? = null,
+    /** The download queue's songs, in the order they'll come rather than by name. */
+    private val queued: Boolean = false,
 ) : AmpScreen<Unit>(sealed) {
     @Composable
     override fun Content() {
-        ListScreen(onBack = { goBack() }, title = title, subtitle = subtitle, headingRows = true) {
-            ActionList {
-                if (albumId != null) {
-                    TextRow(title = "Open Album") { go { AlbumDetailScreen(it, albumId) } }
-                }
-                if (kept) {
-                    // Removed, Auto-Download would fetch it straight back.
-                    TextRow(title = "Kept by Auto-Download", subtitle = "Change in Auto-Download") {
-                        go { OfflineModeScreen(it, source.id) }
-                    }
-                } else {
-                    TextRow(title = "Remove Download") {
-                        App.scope.launch { App.downloader.removeFrom(source, trackIds) }
-                        goBack()
-                    }
-                }
+        val all = rememberSongs(queued).orEmpty()
+        val songs = remember(all) {
+            val within = all.filter { it.within(sourceId, library) }
+            when {
+                albumKey != null -> within.filter { it.albumKey == albumKey }
+                queued -> within
+                else -> within.sortedBy { it.titleOrder }
             }
         }
-    }
-}
-
-/** The Downloads page's order. */
-class DownloadSortScreen(sealed: SealedLightActivity, private val current: DownloadSort) : AmpScreen<DownloadSort?>(sealed) {
-    @Composable
-    override fun Content() {
-        ListScreen(onBack = { goBack(null) }, title = "Sort by", subtitle = "Downloads", headingRows = true) {
-            ScrollableList {
-                items(DownloadSort.entries.toList()) { option ->
-                    TextRow(title = option.label, checked = option == current) { goBack(option) }
+        // By name, one run, so the A–Z strip; an album's own order and the queue's have none.
+        val letters = remember(songs) {
+            if (albumKey == null && !queued) songs.map { indexLetterOf(titleKey(it.title)) } else emptyList()
+        }
+        val page = "downloads:songs:$queued:$sourceId:$library:$albumKey"
+        val selection = rememberSelection(page)
+        val key = { song: DownloadedSong -> "${song.source.id}\u0000${song.id}" }
+        DownloadedPage(title, selection, songs.isNotEmpty(), { picked -> songs.filter { key(it) in picked } }, queued = queued) {
+            IndexedList(page, letters, headerCount = 0) {
+                items(songs, key = key) { song ->
+                    SizedRow(
+                        title = song.title,
+                        // Not on the phone yet: nothing to size. Its artist, where the list is the whole queue.
+                        subtitle = if (queued && albumKey == null) song.artist else "",
+                        sizeText = if (queued) "" else formatBytes(song.bytes),
+                        selected = if (selection.active) key(song) in selection.selected else null,
+                    ) {
+                        if (selection.active) selection.toggle(key(song))
+                    }
                 }
             }
         }

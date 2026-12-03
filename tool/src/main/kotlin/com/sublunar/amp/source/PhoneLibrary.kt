@@ -26,6 +26,9 @@ interface PhoneLibrary {
     /** Whether the app may read the folder now, and if not, why. */
     suspend fun access(): PhoneAccess
 
+    /** What the folder takes up on the phone, everything in it; null where it can't be read. */
+    suspend fun bytesUsed(): Long?
+
     /** The permission that makes cover images beside the music readable. */
     val coverPermission: String
 

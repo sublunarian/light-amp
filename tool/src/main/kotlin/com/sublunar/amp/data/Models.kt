@@ -61,6 +61,13 @@ fun Track.isLossless(): Boolean? = when (codec) {
     else -> null
 }
 
+/**
+ * Whether the phone can't play the file as it is: Apple Lossless, which LightOS
+ * can't decode yet, by name or as an MP4 at a lossless bitrate. Such a file is
+ * fetched converted however the quality is set — see MusicSource.wifiFormatFor.
+ */
+fun Track.unplayableAsIs(): Boolean = codec == "alac" || (codec in MP4_CONTAINERS && isLossless() == true)
+
 private val LOSSLESS_CODECS =
     setOf("flac", "alac", "wav", "wave", "aiff", "aif", "aifc", "ape", "wv", "tta", "dsf", "dff", "pcm")
 private val LOSSY_CODECS =
@@ -239,7 +246,7 @@ enum class StreamFormat(val id: String, val maxBitRate: Int?) {
          * Opus at 192 kbps: transparent for practically all material, ~40% the
          * size of MP3 320, and cheaper for the server to transcode. The default
          * where data or room costs something — cellular and downloads; Wi-Fi
-         * defaults to the original (see MusicSource.wifiFormat).
+         * streams the original (see MusicSource.wifiFormatFor).
          */
         val DEFAULT = OPUS
 

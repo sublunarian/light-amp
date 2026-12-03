@@ -49,6 +49,7 @@ object LocalProvider : SourceProvider {
         libraries = false,
         releaseTypes = true,
         popularSongs = false,
+        artistPhotos = false,
     )
 
     /** There is no server behind the phone's own music at all. */

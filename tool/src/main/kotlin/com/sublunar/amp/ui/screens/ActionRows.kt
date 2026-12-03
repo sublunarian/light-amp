@@ -1,9 +1,17 @@
 package com.sublunar.amp.ui.screens
 
-import com.sublunar.amp.ui.components.RatingStars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.sublunar.amp.data.LikeTarget
+import com.sublunar.amp.ui.components.StarRatingRow
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import com.sublunar.amp.App
 import com.sublunar.amp.data.MusicSource
 import com.sublunar.amp.data.Track
@@ -65,21 +73,40 @@ fun SimpleLightScreen<Unit>.LikeTrackRow(track: Track) {
 }
 
 @Composable
-fun SimpleLightScreen<*>.RatingRow(id: String, title: String, rating: Int, isAlbum: Boolean) =
-    RatingRow(title, rating) { App.library.setRating(id, it, isAlbum, previous = rating) }
+fun RatingRow(id: String, rating: Int, isAlbum: Boolean) =
+    RatingRow(rating, if (isAlbum) LikeTarget.ALBUM else LikeTarget.SONG, id) { stars, previous ->
+        App.library.setRating(id, stars, isAlbum, previous)
+    }
 
-/** The same for an artist, whose rating is the server's as last read. */
+/** The same for an artist, whose rating is kept by name. */
 @Composable
-fun SimpleLightScreen<*>.ArtistRatingRow(name: String) {
+fun ArtistRatingRow(name: String) {
     val rating = App.library.artistRatings.collectAsState().value[name] ?: 0
-    LaunchedEffect(Unit) { App.library.primeArtistRatings() }
-    RatingRow(name, rating) { App.library.setArtistRating(name, it, previous = rating) }
+    RatingRow(rating, LikeTarget.ARTIST, name) { stars, previous ->
+        App.library.setArtistRating(name, stars, previous)
+    }
 }
 
+/**
+ * Stars to rate with right in the menu, which stays open. The rating shows at
+ * once and goes to the server after, queued when it can't be reached, as a
+ * like is; one refused goes back, and says why. The server is asked for the
+ * rating as the menu opens: another app may have changed it.
+ */
 @Composable
-private fun SimpleLightScreen<*>.RatingRow(title: String, rating: Int, save: suspend (Int) -> WriteResult) {
-    TextRow(title = "Rating", value = "", valueContent = { RatingStars(rating) }) {
-        go { RatingScreen(it, title, rating, save) }
+private fun RatingRow(rating: Int, target: LikeTarget, id: String, save: suspend (Int, Int) -> WriteResult) {
+    var shown by remember(rating) { mutableStateOf(rating) }
+    // One at a time, in the order tapped, so the last tap is what the server keeps.
+    val writes = remember { Mutex() }
+    LaunchedEffect(target, id) { App.library.refreshRating(target, id) }
+    StarRatingRow(shown) { stars ->
+        val previous = shown
+        if (stars == previous) return@StarRatingRow
+        shown = stars
+        App.scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            val refused = writes.withLock { save(stars, previous) } as? WriteResult.Refused ?: return@launch
+            App.tell("Couldn't save\n${refused.reason}")
+        }
     }
 }
 

@@ -1,5 +1,9 @@
 package com.sublunar.amp.ui.screens
 
+import com.sublunar.amp.ui.components.AppText
+import com.sublunar.amp.ui.components.ROW_TYPE
+import com.sublunar.amp.ui.pxSp
+import com.sublunar.amp.data.FavoriteRating
 import com.sublunar.amp.data.RowMark
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
@@ -7,6 +11,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.sublunar.amp.App
 import com.sublunar.amp.data.ArtworkMode
@@ -62,19 +67,19 @@ class SettingsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
 
         ListScreen(onBack = { goBack() }, title = "Settings", headingRows = true) {
             ScrollableList {
-                item { TextRow(title = "Appearance") { go { AppearanceScreen(it) } } }
                 item { TextRow(title = "Sources") { go { SourceListScreen(it) } } }
-                // The one row that says where it stands: the mode decides what
-                // works away from Wi-Fi, so it's worth seeing without a tap.
+                item { TextRow(title = "Library") { go { LibrarySettingsScreen(it) } } }
+                item { TextRow(title = "Audio") { go { AudioScreen(it) } } }
+                // The one row that says where it stands: it decides what works
+                // away from Wi-Fi, so it's worth seeing without a tap.
                 item {
-                    TextRow(title = "Data Mode", subtitle = dataModeLabel(dataMode)) {
-                        go { DataModeScreen(it) }
+                    TextRow(title = "Data", subtitle = cellularLabel(dataMode)) {
+                        go { CellularScreen(it) }
                     }
                 }
                 if (hasServers) {
-                    item { TextRow(title = "Streams & Downloads") { go { StreamsDownloadsScreen(it) } } }
+                    item { TextRow(title = "Downloads") { go { DownloadSettingsScreen(it) } } }
                 }
-                item { TextRow(title = "Playback") { go { PlaybackScreen(it) } } }
                 item { TextRow(title = "About") { go { AboutScreen(it) } } }
                 item { TextRow(title = "Test") { go { TestScreen(it) } } }
             }
@@ -83,13 +88,13 @@ class SettingsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
 }
 
 /** How the audio itself is treated on the way out: levels, not sources. */
-class PlaybackScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
+class AudioScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
 
     @Composable
     override fun Content() {
         val replayGain by App.settings.replayGain.state.collectAsState()
 
-        ListScreen(onBack = { goBack() }, title = "Playback", headingRows = true) {
+        ListScreen(onBack = { goBack() }, title = "Audio", headingRows = true) {
             ScrollableList {
                 item {
                     // From the loudness the server or the file measured. Only
@@ -105,37 +110,33 @@ class PlaybackScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
 }
 
 /** How the app looks — every switch, none of them about any one source. */
-class AppearanceScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
+class LibrarySettingsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
 
     @Composable
     override fun Content() {
-        val syncedLyrics by App.settings.syncedLyrics.state.collectAsState()
         val rowMark by App.settings.rowMark.state.collectAsState()
+        val favoriteRating by App.settings.favoriteRating.state.collectAsState()
         val sources by App.settings.sources.state.collectAsState()
         val layoutMode by App.settings.layoutMode.state.collectAsState()
-        val showPopularSongs by App.settings.showPopularSongs.state.collectAsState()
 
-        ListScreen(onBack = { goBack() }, title = "Appearance", headingRows = true) {
+        ListScreen(onBack = { goBack() }, title = "Library", headingRows = true) {
             ScrollableList {
-                // Only where there is something to mark: likes, or music that
-                // can be downloaded rather than being on the phone already.
-                if (sources.any { it.supportsLikes || it.supportsDownloads }) {
+                // Only where there is something to mark: favorites, or music
+                // that can be downloaded rather than being on the phone already.
+                if (sources.any { it.supportsLikes || it.supportsRatings || it.supportsDownloads }) {
                     item {
                         TextRow(title = "Indicator Icon", value = rowMark.label) { go { RowMarkScreen(it) } }
                     }
                 }
-                item {
-                    ToggleRow("Synced Lyrics", syncedLyrics) {
-                        App.scope.launch { App.settings.syncedLyrics.set(!syncedLyrics) }
+                if (sources.any { it.supportsRatings }) {
+                    item {
+                        TextRow(title = "Favorite Ratings", value = favoriteRating.label) { go { FavoriteRatingScreen(it) } }
                     }
                 }
-                // Only a server can rank an artist's songs; the phone's own music has no plays to go on.
-                if (sources.any { it.supportsPopularSongs }) {
-                    item {
-                        ToggleRow("Show Popular Songs", showPopularSongs) {
-                            App.scope.launch { App.settings.showPopularSongs.set(!showPopularSongs) }
-                        }
-                    }
+                item { TextRow(title = "Artwork") { go { ArtworkScreen(it) } } }
+                // The home list is the simple layout's alone: the tabs' bar is fixed.
+                if (layoutMode == LayoutMode.SIMPLIFIED) {
+                    item { TextRow(title = "Library Home") { go { HomeLayoutScreen(it) } } }
                 }
                 item {
                     // On, the default, is the phone's own three buttons with the
@@ -152,11 +153,6 @@ class AppearanceScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
                         }
                     }
                 }
-                // The home list is the simple layout's alone: the tabs' bar is fixed.
-                if (layoutMode == LayoutMode.SIMPLIFIED) {
-                    item { TextRow(title = "Library Home") { go { HomeLayoutScreen(it) } } }
-                }
-                item { TextRow(title = "Artwork") { go { ArtworkScreen(it) } } }
             }
         }
     }
@@ -181,36 +177,73 @@ class RowMarkScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
     }
 }
 
-/** Trials, before each is kept or dropped. With none on trial, Settings leaves its row out. */
-class TestScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
+/** How many stars make a favorite — see [AppSettings.favoriteRating]. */
+class FavoriteRatingScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
 
     @Composable
     override fun Content() {
-        val trials = listOf(
-            "Hide Home Icons" to App.settings.hideHomeIcons,
-        )
-
-        // Rows a step below the other settings pages', so a trial's whole name fits.
-        ListScreen(onBack = { goBack() }, title = "Test") {
+        val current by App.settings.favoriteRating.state.collectAsState()
+        ListScreen(onBack = { goBack() }, title = "Favorite Ratings", headingRows = true) {
             ScrollableList {
-                items(trials) { (name, pref) ->
-                    val on by pref.state.collectAsState()
-                    ToggleRow(name, on) { App.scope.launch { pref.set(!on) } }
+                items(FavoriteRating.entries.toList()) { rating ->
+                    TextRow(title = rating.label, checked = rating == current) {
+                        App.scope.launch { App.settings.favoriteRating.set(rating) }
+                        goBack()
+                    }
                 }
             }
         }
     }
 }
 
-/** Where covers and pictures show: everywhere or nowhere first, then each kind of list. */
+/** TEMPORARY: switches on trial, gathered so none is forgotten under another page. */
+class TestScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
+
+    @Composable
+    override fun Content() {
+        val grey by App.settings.greyArtwork.state.collectAsState()
+        val searchHeadings by App.settings.searchStyleHeadings.state.collectAsState()
+        val headingIndent by App.settings.headingIndent.state.collectAsState()
+        ListScreen(onBack = { goBack() }, title = "Test", headingRows = true) {
+            ScrollableList {
+                item {
+                    ToggleRow("Greyscale", grey, subtitle = "Covers in grey, artwork on") {
+                        App.scope.launch { App.settings.greyArtwork.set(!grey) }
+                    }
+                }
+                item {
+                    ToggleRow("Search Headings", searchHeadings, subtitle = "Artist page groups headed as in Search") {
+                        App.scope.launch { App.settings.searchStyleHeadings.set(!searchHeadings) }
+                    }
+                }
+                item {
+                    ToggleRow("Heading Indent", headingIndent, subtitle = "With Search Headings, headings start where album titles do") {
+                        App.scope.launch { App.settings.headingIndent.set(!headingIndent) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Where covers and pictures show: everywhere or nowhere first, then each place. */
 class ArtworkScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
 
     @Composable
     override fun Content() {
         val artwork by App.settings.artwork.state.collectAsState()
-        val listArtwork by App.settings.listArtwork.state.collectAsState()
-        val playlistArtwork by App.settings.playlistArtwork.state.collectAsState()
-        val hideArtistImages by App.settings.hideArtistImages.state.collectAsState()
+        val settings = App.settings
+        val sources by settings.sources.state.collectAsState()
+        val artistPhotos = sources.any { it.supportsArtistPhotos }
+        // The artists' switch is stored the other way round: see AppSettings.hideArtistImages.
+        val places = listOfNotNull(
+            "Album Pages" to settings.albumPageArtwork,
+            ("Artist Pages" to settings.artistPageArtwork).takeIf { artistPhotos },
+            "Now Playing" to settings.nowPlayingArtwork,
+            "Album Art in Lists" to settings.listArtwork,
+            ("Artist Photos in Lists" to null).takeIf { artistPhotos },
+        )
+        val hideArtistImages by settings.hideArtistImages.state.collectAsState()
 
         ListScreen(onBack = { goBack() }, title = "Artwork", headingRows = true) {
             ScrollableList {
@@ -219,28 +252,20 @@ class ArtworkScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
                     // fetching and decoding them.
                     val shown = artwork != ArtworkMode.NONE
                     ToggleRow("Enable Artwork", shown) {
-                        App.scope.launch {
-                            App.settings.artwork.set(if (shown) ArtworkMode.NONE else ArtworkMode.SMALL)
-                        }
+                        App.scope.launch { settings.enableArtwork(!shown) }
                     }
                 }
-                // With Enable Artwork off, every list has already lost its covers.
+                // With Enable Artwork off, every place has already lost its covers;
+                // each keeps its own answer for when it is back on.
                 if (artwork != ArtworkMode.NONE) {
-                    item {
-                        ToggleRow("Album Art in Lists", listArtwork) {
-                            App.scope.launch { App.settings.listArtwork.set(!listArtwork) }
-                        }
-                    }
-                    item {
-                        ToggleRow("Playlists Art", playlistArtwork) {
-                            App.scope.launch { App.settings.playlistArtwork.set(!playlistArtwork) }
-                        }
-                    }
-                    item {
-                        ToggleRow("Artist Thumbnails", !hideArtistImages) {
-                            App.scope.launch {
-                                App.settings.hideArtistImages.set(!hideArtistImages)
+                    items(places) { (name, pref) ->
+                        if (pref == null) {
+                            ToggleRow(name, !hideArtistImages) {
+                                App.scope.launch { settings.hideArtistImages.set(!hideArtistImages) }
                             }
+                        } else {
+                            val on by pref.state.collectAsState()
+                            ToggleRow(name, on) { App.scope.launch { pref.set(!on) } }
                         }
                     }
                 }
@@ -256,150 +281,61 @@ class ArtworkScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
  * Qualities are per server because only some servers can transcode — see
  * MusicSource.streamFormats.
  */
-class StreamsDownloadsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
+class DownloadSettingsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
 
     @Composable
     override fun Content() {
         val sources by App.settings.sources.state.collectAsState()
+        val limit by App.settings.downloadLimit.state.collectAsState()
+        val downloadedIds by App.library.downloadedTrackIds.collectAsState()
+        // Off the disk, and again as downloads land or go; blank until measured.
+        var used by remember { mutableStateOf<Long?>(null) }
+        LaunchedEffect(downloadedIds) { used = withContext(Dispatchers.IO) { App.downloads.usedBytesEverywhere() } }
 
-        ListScreen(onBack = { goBack() }, title = "Streams & Downloads", headingRows = true) {
+        ListScreen(onBack = { goBack() }, title = "Downloads", headingRows = true) {
             ScrollableList {
-                ServerSetting.entries.forEach { setting ->
+                item {
+                    TextRow(title = "Downloaded Music", trailing = { used?.let { RightValue(formatBytes(it)) } }) {
+                        go { DownloadsOverviewScreen(it) }
+                    }
+                }
+                item { TextRow(title = "Storage Limit", trailing = { RightValue(formatBytes(limit)) }) { go { SizeLimitScreen(it) } } }
+                // The stream qualities are on the Data page, with the cellular switch.
+                ServerSetting.entries.filter { it != ServerSetting.CELLULAR && it != ServerSetting.WIFI }.forEach { setting ->
                     val servers = setting.servers(sources)
                     if (servers.isNotEmpty()) {
                         item(key = setting.name) {
                             // One server: straight to its choice. Several: which first.
                             TextRow(title = setting.title) {
                                 val only = servers.singleOrNull()
-                                if (only != null) setting.open(this@StreamsDownloadsScreen, only)
+                                if (only != null) setting.open(this@DownloadSettingsScreen, only)
                                 else go { ServerSettingScreen(it, setting) }
                             }
                         }
                     }
                 }
-                item { TextRow(title = "Downloads") { go { DownloadsOverviewScreen(it) } } }
-                item { TextRow(title = "Storage") { go { StorageScreen(it) } } }
             }
         }
     }
 }
 
-/**
- * What the phone holds: the budget downloads fit in (one for the phone, which is
- * what runs out of room), the downloads themselves, and the way to clear them.
- */
-class StorageScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
-
-    // Off the disk and off Main; null until measured. Held on the screen, not in
-    // a remember: pushing the confirmation tears this page's composition down
-    // (the SDK composes only the top of the back stack), so state written by
-    // the Clear callback would never be read.
-    private var used by mutableStateOf<Pair<Long, Long>?>(null)
-
-    private suspend fun measure() {
-        used = withContext(Dispatchers.IO) { App.downloads.usedBytesEverywhere() to App.artwork.cacheBytes() }
-    }
-
-    @Composable
-    override fun Content() {
-        val limit by App.settings.downloadLimit.state.collectAsState()
-        val reserve by App.cacheReserve.bytes.collectAsState()
-        // Again each time the page comes back to the top: the pages it leads to move the numbers.
-        LaunchedEffect(Unit) { measure() }
-
-        ListScreen(onBack = { goBack() }, title = "Storage", headingRows = true) {
-            ScrollableList {
-                // The limit's two shares, neither hidden: the cache's is kept for
-                // it so downloads can't crowd out new covers — see CacheReserve.
-                item {
-                    SectionLabel(
-                        used?.let { (downloads, cache) ->
-                            "Downloads ${formatBytes(downloads)} of ${formatBytes(limit - reserve)} · " +
-                                "Cache ${formatBytes(cache)} of ${formatBytes(reserve)}"
-                        } ?: " ",
-                    )
-                }
-                item { TextRow(title = "Storage Limit") { go { SizeLimitScreen(it) } } }
-                // Every server's audio, or one server's when there are several
-                // — see ClearDownloadsScreen.
-                item {
-                    TextRow(title = "Clear Downloads") {
-                        val servers = App.settings.sources.value.filter { it.supportsDownloads }
-                        if (servers.size > 1) {
-                            go { ClearDownloadsScreen(it) }
-                        } else {
-                            confirmClearDownloads(null) { measure() }
-                        }
-                    }
-                }
-            }
-        }
-    }
+/** A figure at a settings row's right edge, grey, at the size of Downloaded Music's. */
+@Composable
+internal fun RightValue(text: String) {
+    AppText(
+        text,
+        pxSp(ROW_TYPE.titlePx),
+        lineHeight = pxSp(ROW_TYPE.titleLinePx),
+        role = ROW_TYPE.titleRole,
+        dim = true,
+        maxLines = 1,
+    )
 }
 
-/**
- * Clear Downloads with several servers: all of them, or one, each with what it
- * takes up, so the choice says what it frees.
- */
-class ClearDownloadsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
-
-    // Off the disk; held on the screen, as Storage's figures are.
-    private var sizes by mutableStateOf<Map<String, Long>>(emptyMap())
-
-    @Composable
-    override fun Content() {
-        val sources by App.settings.sources.state.collectAsState()
-        val servers = sources.filter { it.supportsDownloads }
-        LaunchedEffect(servers) {
-            sizes = withContext(Dispatchers.IO) { servers.associate { it.id to App.downloads.usedBytes(it.id) } }
-        }
-        ListScreen(onBack = { goBack() }, title = "Clear Downloads", headingRows = true) {
-            ScrollableList {
-                item {
-                    TextRow(title = "All Servers", value = sizes.takeIf { it.isNotEmpty() }?.let { formatBytes(it.values.sum()) }) {
-                        confirmClearDownloads(null) { goBack() }
-                    }
-                }
-                items(servers, key = { it.id }) { source ->
-                    TextRow(title = source.name, value = sizes[source.id]?.let { formatBytes(it) }) {
-                        confirmClearDownloads(source) { goBack() }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * Ask, then clear [source]'s downloads, or every server's when null. Auto-Download
- * starts again straight after — see App.deleteAllDownloads. [then] runs once done.
- */
-private fun SimpleLightScreen<*>.confirmClearDownloads(source: MusicSource?, then: suspend () -> Unit) {
-    confirm(
-        if (source == null) {
-            "Are you sure you want to clear all downloads?"
-        } else {
-            "Are you sure you want to clear the downloads from ${source.name}?"
-        },
-        detail = if (source == null) {
-            "This removes every source's downloaded music from this phone. Your " +
-                "libraries on the servers are untouched."
-        } else {
-            "This removes its downloaded music from this phone. Its library on " +
-                "the server is untouched."
-        },
-    ) {
-        App.scope.launch {
-            if (source == null) App.deleteAllDownloads() else App.deleteDownloadsFor(source)
-            withContext(Dispatchers.Main) { then() }
-        }
-    }
-}
-
-/** A setting each server keeps its own of, set from [StreamsDownloadsScreen]. */
+/** A setting each server keeps its own of, set from [DownloadSettingsScreen] and [CellularScreen]. */
 enum class ServerSetting(val title: String) {
-    WIFI("Wi-Fi Quality"),
-    CELLULAR("Cellular Quality"),
+    WIFI("Wi-Fi Stream Quality"),
+    CELLULAR("Cellular Stream Quality"),
     DOWNLOAD("Download Quality"),
     AUTO_DOWNLOAD("Auto-Download"),
     ;
@@ -421,6 +357,12 @@ enum class ServerSetting(val title: String) {
         CELLULAR -> formatLabel(server.cellularFormat, server)
         DOWNLOAD -> downloadQualityLabel(server)
         AUTO_DOWNLOAD -> offlineModeLabel(server.offlineMode)
+    }
+
+    /** From one row for every server: one server goes straight to its choice, several ask which first. */
+    fun openFor(from: SimpleLightScreen<*>, servers: List<MusicSource>) {
+        val only = servers.singleOrNull()
+        if (only != null) open(from, only) else from.go { ServerSettingScreen(it, this) }
     }
 
     fun open(from: SimpleLightScreen<*>, server: MusicSource) {
@@ -457,8 +399,8 @@ class ServerSettingScreen(
 
 /** Which of a source's three qualities a [FormatPickerScreen] sets, under the title it carries. */
 enum class FormatSlot(val title: String) {
-    WIFI("Wi-Fi Quality"),
-    CELLULAR("Cellular Quality"),
+    WIFI("Wi-Fi Stream Quality"),
+    CELLULAR("Cellular Stream Quality"),
     DOWNLOAD("Download Quality"),
     ;
 
@@ -515,9 +457,10 @@ class FormatPickerScreen(
 
 /** A switch before its label, as on the phone's own settings pages (APN Enabled). */
 @Composable
-fun ToggleRow(label: String, value: Boolean, onToggle: () -> Unit) {
+fun ToggleRow(label: String, value: Boolean, subtitle: String? = null, onToggle: () -> Unit) {
     TextRow(
         title = label,
+        subtitle = subtitle,
         onClick = onToggle,
         leading = { ToggleMark(value) },
     )

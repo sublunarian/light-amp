@@ -295,6 +295,12 @@ interface MusicServer {
      */
     suspend fun setRating(id: String, stars: Int): Unit = throw RefusedWrite()
 
+    /** One item's rating as the server has it now, 0 for none; null where it can't say. */
+    suspend fun getRating(target: LikeTarget, id: String): Int? = null
+
+    /** Every album and song rated now, by id — see [Rated]. */
+    suspend fun getRated(musicFolderId: String? = null): Rated = Rated(albums = null, songs = null)
+
     /** Like or unlike [target] by the server's own [id] for it — an artist's from [getArtistIndex]. */
     suspend fun setLiked(target: LikeTarget, id: String, liked: Boolean): Unit = throw RefusedWrite()
 
@@ -399,6 +405,13 @@ sealed interface SongChanges {
 
 /** What a like is for — see [MusicServer.setLiked]. */
 enum class LikeTarget { SONG, ALBUM, ARTIST }
+
+/**
+ * Every rated album and song on a server, by id, with its stars: an id missing
+ * is unrated. Null for a kind the server can't list this way, which then keeps
+ * what the library has.
+ */
+data class Rated(val albums: Map<String, Int>?, val songs: Map<String, Int>?)
 
 /** What [MusicServer.reportTimeline] tells the server a session is doing. */
 enum class TimelineState {

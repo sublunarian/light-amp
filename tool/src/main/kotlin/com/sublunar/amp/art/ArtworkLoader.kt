@@ -522,7 +522,7 @@ class ArtworkLoader(
 
     private fun refreshFile(sourceId: String) = File(refreshDir, md5Hex(sourceId))
 
-    /** What the covers on disk come to, for the Storage page. */
+    /** What the covers on disk come to, for the cover sync to keep inside its budget. */
     suspend fun cacheBytes(): Long = withContext(Dispatchers.IO) { coverFiles().sumOf { it.length() } }
 
     /** The cache in one line, for the launch log: its size, and how many of each copy. */

@@ -47,11 +47,11 @@ import com.sublunar.amp.App
 import com.sublunar.amp.ui.GREY_ALPHA
 import com.sublunar.amp.ui.sdkGreyAlpha
 import com.sublunar.amp.art.ArtworkNeed
-import com.sublunar.amp.data.ArtworkMode
 import com.sublunar.amp.data.LastSection
 import com.sublunar.amp.data.Track
 import com.sublunar.amp.ui.LightType
 import com.sublunar.amp.ui.PlayerTheme
+import com.sublunar.amp.ui.components.rememberTapHaptics
 import com.sublunar.amp.ui.components.AppHeader
 import com.sublunar.amp.ui.components.AppIcon
 import com.sublunar.amp.ui.components.AppIcons
@@ -172,11 +172,14 @@ class NowPlayingScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
     @Composable
     private fun ScrubButton(icon: ImageVector, direction: Int, boxPx: Int, onSkip: () -> Unit) {
         val scope = rememberCoroutineScope()
+        val (tick, _) = rememberTapHaptics()
         Box(
             // Fills the cell so tap-to-skip and hold-to-scrub get the whole square.
             modifier = Modifier.fillMaxSize().pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown()
+                    // On the finger landing, as the SDK's buttons click.
+                    tick()
                     var scrubbing = false
                     val hold = scope.launch {
                         delay(SCRUB_HOLD_MS)
@@ -212,7 +215,7 @@ class NowPlayingScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
      */
     @Composable
     private fun ArtPlayer(current: Track) {
-        val artwork by App.settings.artwork.state.collectAsState()
+        val artworkHidden by App.hideNowPlayingArtwork.collectAsState()
         // Parked (see PlaybackController.waitingFor) or buffering: a line says
         // so, or the screen looks like a paused player and gets tapped again.
         // Under a cover it's the credit's; with none, the album's at the bottom.
@@ -222,9 +225,13 @@ class NowPlayingScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
         val credit = status ?: current.artist
         // Decoded at the panel's own width, which a full-bleed cover fills, and
         // fetched wherever the music itself is — see ArtworkNeed.
-        val cover = rememberArtworkLoad(current.coverArtId, currentScale().windowWidthPx, ArtworkNeed.FOCUSED)
+        val cover = rememberArtworkLoad(
+            current.coverArtId.takeUnless { artworkHidden },
+            currentScale().windowWidthPx,
+            ArtworkNeed.FOCUSED,
+        )
         // Covers hidden, or a track without one: the same page either way.
-        val noCover = artwork == ArtworkMode.NONE || (cover.settled && cover.image == null)
+        val noCover = artworkHidden || (cover.settled && cover.image == null)
         val lyrics = NowPlayingNav.lyricsOverlay.value
         // With no cover the track takes the panel. Lyrics want the whole panel,
         // so then the title stays in the header.
@@ -529,19 +536,21 @@ class NowPlayingScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
     private fun BoxScope.SecondaryRow(current: Track, alpha: Float) {
         val size = px(SECONDARY_BOX_PX)
         val libraryTracks by App.library.tracks.collectAsState()
-        val liked = remember(libraryTracks, current) {
-            libraryTracks.firstOrNull { it.id == current.id }?.liked ?: current.liked
+        val favorite by App.library.favoriteRule.collectAsState()
+        // Liked, or rated at Favorite Ratings or over: a favorite either way.
+        val liked = remember(libraryTracks, current, favorite) {
+            favorite.of(libraryTracks.firstOrNull { it.id == current.id } ?: current)
         }
 
         Band(SECONDARY_UP_PX, SECONDARY_ROW_PX) {
             // "+" rather than a heart: liking is one of several ways to file the
-            // track. Ringed once it is liked, so the button keeps its meaning.
+            // track. Ringed once it is a favorite, so the button keeps its meaning.
             Slot(SlotAt.FromStart(SIDE_X_PX), onClick = { go { AddActionsScreen(it, current.id) } }) {
-                // Light's ringed plus fills its box, so it takes a smaller one: its
-                // ring 46px across, as Material's was.
+                // The plain plus fills only three fifths of its box, so it takes a
+                // larger one than the ringed plus, which fills its own.
                 AppIcon(
                     if (liked) AppIcons.AddCircle else AppIcons.Add,
-                    size = if (liked) px(ADD_CIRCLE_BOX_PX) else size,
+                    size = px(if (liked) SECONDARY_BOX_PX else ADD_BOX_PX),
                     modifier = Modifier.alpha(alpha),
                 )
             }
@@ -772,13 +781,17 @@ private const val SEEK_BOX_PX = 87
 
 /** How far right of centre play sits so the triangle looks centred, as Material's did. */
 private const val PLAY_NUDGE_PX = 8
-private const val SECONDARY_BOX_PX = 54
 
-/** Light's ringed plus, boxed so its ring is 46px across, as Material's was (measured on the phone). */
-private const val ADD_CIRCLE_BOX_PX = 47
+/**
+ * Add, cast and queue at an album page's sizes: its shuffle's box, which the
+ * ringed plus shares (a 56px ring), and its plain plus's, which the plus fills
+ * three fifths of (44px). Measured on the phone.
+ */
+private const val SECONDARY_BOX_PX = 57
+private const val ADD_BOX_PX = 74
 
 /** The tile the queue glyph inverts into while that page is on screen. */
-private const val QUEUE_TILE_PX = 66
+private const val QUEUE_TILE_PX = 70
 private const val QUEUE_TILE_RADIUS_PX = 6
 
 /** Transport is full white; everything else on black is knocked back to the grey. */

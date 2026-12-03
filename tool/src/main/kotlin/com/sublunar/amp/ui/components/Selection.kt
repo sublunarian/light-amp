@@ -27,6 +27,11 @@ class SelectionState {
         selected = if (id in selected) selected - id else selected + id
     }
 
+    /** Exactly these picked, as an "all" row picks every row under it. */
+    fun set(ids: Set<String>) {
+        selected = ids
+    }
+
     fun clear() {
         active = false
         selected = emptySet()

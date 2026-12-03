@@ -29,6 +29,7 @@ class SettingsKeysTest {
                 // A first source settles the defaults — see ChangedDefaultsTest.
                 "pref.layoutMode" to "SIMPLIFIED",
                 "pref.artworkMode" to "NONE",
+                "pref.rowMark" to "LIKED",
                 "pref.artistAlbumOrder" to "DATE_RELEASED",
             ),
             store.all(),
@@ -74,7 +75,6 @@ class SettingsKeysTest {
 
     @Test
     fun `display and playback`() = runBlocking {
-        settings.syncedLyrics.set(false)
         settings.latinLyrics.set(true)
         settings.replayGain.set(false)
         settings.layoutMode.set(LayoutMode.SIMPLIFIED)
@@ -88,7 +88,6 @@ class SettingsKeysTest {
         settings.homeLayout.set(HomeLayout.DEFAULT.toggled(HomeCategory.GENRES).moved(HomeCategory.GENRES, 0))
         assertEquals(
             mapOf(
-                "pref.karaokeLyrics" to false,
                 "pref.latinLyrics" to true,
                 "pref.replayGain" to false,
                 "pref.layoutMode" to "SIMPLIFIED",
@@ -159,6 +158,7 @@ class SettingsKeysTest {
                 // A fresh install's first source settles the new looks — see AppSettings.CHANGED_DEFAULTS.
                 "pref.layoutMode" to "SIMPLIFIED",
                 "pref.artworkMode" to "NONE",
+                "pref.rowMark" to "LIKED",
                 "pref.artistAlbumOrder" to "DATE_RELEASED",
                 "pref.sources" to """[{"id":"src-2","kind":"SUBSONIC","name":"Home","baseUrl":"https://x.example"}]""",
                 "state.pendingActions" to "[]",

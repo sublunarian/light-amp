@@ -116,7 +116,6 @@ class CapabilitySnapshotTest {
             assertEquals(expected[kind], download, "$kind downloads")
             for (id in stored.filterNotNull()) {
                 val reads = source.copy(downloadFormatId = id).downloadFormat
-                assertEquals(reads, source.copy(streamFormatId = id).wifiFormat, "$kind Wi-Fi $id")
                 assertEquals(reads, source.copy(cellularFormatId = id).cellularFormat, "$kind cellular $id")
             }
         }
@@ -129,15 +128,15 @@ class CapabilitySnapshotTest {
         assertEquals(listOf(StreamFormat.MP3), bandcamp.streamFormats)
         assertEquals(listOf(StreamFormat.MP3), bandcamp.downloadFormats)
         for (id in listOf(null, "mp3", "opus", "flac", "raw")) {
-            if (id != null) assertEquals(StreamFormat.MP3, bandcamp.copy(streamFormatId = id).wifiFormat, "Wi-Fi $id")
+            if (id != null) assertEquals(StreamFormat.MP3, bandcamp.copy(cellularFormatId = id).cellularFormat, "cellular $id")
             assertEquals(StreamFormat.MP3, bandcamp.copy(downloadFormatId = id).downloadFormat, "download $id")
         }
     }
 
     @Test
-    fun `until chosen, Wi-Fi plays the original and cellular and downloads the smaller default`() {
+    fun `Wi-Fi plays the original, and cellular and downloads the smaller default until chosen`() {
         val navidrome = source(SourceKind.SUBSONIC)
-        assertEquals(StreamFormat.RAW, navidrome.wifiFormat)
+        assertEquals(StreamFormat.RAW, navidrome.wifiFormatFor(song("flac", 900)))
         assertEquals(StreamFormat.OPUS, navidrome.cellularFormat)
         assertEquals(StreamFormat.OPUS, navidrome.downloadFormat)
         assertEquals(StreamFormat.MP3, navidrome.copy(cellularFormatId = "mp3").cellularFormat)
@@ -146,9 +145,27 @@ class CapabilitySnapshotTest {
         assertEquals(StreamFormat.MP3, noOpus.cellularFormat)
         assertEquals(StreamFormat.MP3, noOpus.downloadFormat)
         val plex = source(SourceKind.PLEX)
-        assertEquals(StreamFormat.RAW, plex.wifiFormat)
+        assertEquals(StreamFormat.RAW, plex.wifiFormatFor(song("flac", 900)))
         assertEquals(StreamFormat.MP3, plex.cellularFormat)
     }
+
+    @Test
+    fun `Apple Lossless comes converted on Wi-Fi and to an Original download, the phone can't play it`() {
+        val navidrome = source(SourceKind.SUBSONIC)
+        assertEquals(StreamFormat.OPUS, navidrome.wifiFormatFor(song("alac", 900)))
+        // Navidrome names an ALAC file by its suffix: an MP4 at a lossless bitrate.
+        assertEquals(StreamFormat.OPUS, navidrome.wifiFormatFor(song("m4a", 900)))
+        assertEquals(StreamFormat.RAW, navidrome.wifiFormatFor(song("m4a", 256)))
+        val original = navidrome.copy(downloadFormatId = "raw")
+        assertEquals(StreamFormat.OPUS, original.downloadFormatFor(song("m4a", 900)))
+        assertEquals(StreamFormat.RAW, original.downloadFormatFor(song("flac", 900)))
+    }
+
+    private fun song(codec: String, kbps: Int) = Track(
+        id = "t", title = "t", artist = "a", album = "b", albumArtist = "a", albumId = "b",
+        coverArtId = null, durationMs = 0, trackNumber = null, discNumber = null, year = null,
+        playCount = 0, lastPlayedMs = 0, codec = codec, bitRateKbps = kbps,
+    )
 
     @Test
     fun `whether a chosen download quality can be met`() {

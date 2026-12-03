@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import com.sublunar.amp.data.formatBytes
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -429,6 +430,11 @@ class SourceDetailScreen(
         LaunchedEffect(sync.syncing, sync.lastSyncedMs, source?.id) { access = source?.phoneLibrary?.access() ?: PhoneAccess.GRANTED }
         val canRead = access == PhoneAccess.GRANTED
         val askAccess = rememberAccessRequest(source?.phoneLibrary)
+        // The phone's own music folder, what it takes up: measured off the disk, again as syncs read it.
+        var folderBytes by remember { mutableStateOf<Long?>(null) }
+        LaunchedEffect(sync.syncing, sync.lastSyncedMs, source?.id, canRead) {
+            folderBytes = source?.phoneLibrary?.bytesUsed()
+        }
 
         ListScreen(onBack = { goBack() }, title = source?.name ?: "Source", headingRows = true) {
             ScrollableList {
@@ -476,6 +482,11 @@ class SourceDetailScreen(
                                 }
                             },
                         )
+                    }
+                }
+                if (source.phoneLibrary != null && canRead) {
+                    item {
+                        TextRow(title = "Storage", trailing = { folderBytes?.let { RightValue(formatBytes(it)) } })
                     }
                 }
                 // Only with a choice to make: one library has nothing to hide.

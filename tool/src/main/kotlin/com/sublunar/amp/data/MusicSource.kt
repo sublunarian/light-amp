@@ -141,6 +141,12 @@ data class MusicSource(
      */
     val hiddenLibraryIds: List<String?> = emptyList(),
     /**
+     * Libraries browsed but left out of Auto-Download, by id. Stored as what to
+     * skip, as [hiddenLibraryIds] is, so a library the server gains later
+     * downloads like the rest.
+     */
+    val autoSkippedLibraryIds: List<String> = emptyList(),
+    /**
      * Every address Plex advertised for this server, best first.
      *
      * [baseUrl] is whichever one answered when the server was linked, usually
@@ -203,6 +209,14 @@ data class MusicSource(
     val cellularFormat: StreamFormat get() = supported(cellularFormatId, smallDefault)
 
     /**
+     * [wifiFormat] for [track]: an Original the phone can't play as it is
+     * ([unplayableAsIs]) comes as [smallDefault], the only way it plays. Where
+     * the server can't convert, it stays as it is, and says it can't play.
+     */
+    fun wifiFormatFor(track: Track): StreamFormat =
+        if (wifiFormat == StreamFormat.RAW && track.unplayableAsIs()) smallDefault else wifiFormat
+
+    /**
      * Downloading quality — exactly what was chosen, even where this server
      * turns out not to be able to serve it. Quietly reading a stored Original
      * as something smaller would be a silent substitution: files would come
@@ -211,6 +225,12 @@ data class MusicSource(
      * the downloader stops and says why rather than fetching something else.
      */
     val downloadFormat: StreamFormat get() = supported(downloadFormatId, smallDefault)
+
+    /** [downloadFormat] for [track]: an Original the phone can't play as it is ([unplayableAsIs]) comes converted, where it can be. */
+    fun downloadFormatFor(track: Track): StreamFormat {
+        if (downloadFormat != StreamFormat.RAW || !track.unplayableAsIs()) return downloadFormat
+        return smallDefault.takeIf { it in downloadFormats } ?: downloadFormat
+    }
 
     /**
      * Whether this server can serve [downloadFormat] — false for an Original
@@ -229,6 +249,9 @@ data class MusicSource(
 
     /** [hiddenLibraryIds] as every reader means it: without the null older builds stored. */
     val hiddenLibraries: Set<String> get() = hiddenLibraryIds.filterNotNull().toSet()
+
+    /** The libraries Auto-Download leaves alone: hidden on the Sources page, or switched off on its own page. */
+    val autoDownloadSkips: Set<String> get() = hiddenLibraries + autoSkippedLibraryIds
 
     /**
      * The libraries being browsed, or null for all of them: several can be
@@ -344,6 +367,9 @@ data class MusicSource(
 
     /** Star ratings for artists — on the Subsonic servers known to keep them, see SubsonicProvider. */
     val supportsArtistRatings: Boolean get() = capabilities.artistRatings
+
+    /** Artist photos — every server kind; the phone's own music has none. */
+    val supportsArtistPhotos: Boolean get() = capabilities.artistPhotos
 
     /**
      * A radio seeded by one song — see [MusicServer.getSimilarSongs]. Every

@@ -23,6 +23,7 @@ class ChangedDefaultsTest {
         assertEquals(ArtworkMode.SMALL, settings.artwork.value)
         assertEquals("STANDARD", store.raw("pref.layoutMode"))
         assertEquals("SMALL", store.raw("pref.artworkMode"))
+        assertEquals(RowMark.DOWNLOADED, settings.rowMark.value)
     }
 
     @Test
@@ -53,6 +54,7 @@ class ChangedDefaultsTest {
         val first = store.settings()
         assertEquals(LayoutMode.SIMPLIFIED, first.layoutMode.value)
         assertEquals(ArtworkMode.NONE, first.artwork.value)
+        assertEquals(RowMark.LIKED, first.rowMark.value)
         first.saveSource(source)
         val relaunched = store.settings()
         assertEquals(LayoutMode.SIMPLIFIED, relaunched.layoutMode.value)

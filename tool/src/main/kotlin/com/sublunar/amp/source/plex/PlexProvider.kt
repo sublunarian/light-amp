@@ -49,6 +49,8 @@ object PlexProvider : SourceProvider {
         libraries = true,
         releaseTypes = true,
         popularSongs = true,
+        // Rated by rating key, as albums and songs are: /:/rate takes any.
+        artistRatings = true,
     )
 
     override fun createClient(source: MusicSource): MusicServer? =

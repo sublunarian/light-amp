@@ -33,12 +33,16 @@ import com.sublunar.amp.data.shuffled
 import com.sublunar.amp.ui.components.ActionList
 import com.sublunar.amp.ui.components.AlbumGrid
 import com.sublunar.amp.ui.components.AppHeader
+import com.sublunar.amp.ui.components.AppIcon
+import com.sublunar.amp.ui.components.SectionLabel
 import com.sublunar.amp.ui.components.AppIcons
 import com.sublunar.amp.ui.components.EmptyState
 import com.sublunar.amp.ui.components.GlyphPlayRow
 import androidx.compose.foundation.layout.Column
 import com.sublunar.amp.ui.components.rowClickable
 import com.sublunar.amp.ui.components.ROW_H_PX
+import com.sublunar.amp.ui.components.ROW_TITLE_LINE_PX
+import com.sublunar.amp.ui.components.rowTitleStartPx
 import com.sublunar.amp.ui.pxSp
 import com.sublunar.amp.ui.components.AppText
 import com.sublunar.amp.ui.components.ROW_TYPE
@@ -93,19 +97,23 @@ class ArtistDetailScreen(
      * has answered.
      */
     @Composable
-    private fun PopularPreview(popular: List<Track>, grouped: Boolean) {
+    private fun PopularPreview(popular: List<Track>, grouped: Boolean, inGrid: Boolean = false) {
         if (popular.isEmpty()) return
         // Tight over its songs, with as much air under its words as each song has
         // above its own, so heading and songs read at one even spacing.
         val line = ROW_TYPE.titleLinePx
         val headingPx = (ROW_H_PX - line) / 2 + line + (POPULAR_ROW_PX - line) / 2
-        HeadingRow(
-            "Popular Songs",
-            leadPx = if (grouped) 0 else LIST_LEAD_PX,
-            tight = true,
-            tightHeightPx = headingPx,
-        ) {
-            go { ArtistPopularScreen(it, name, downloaded) }
+        val openPopular = { go { ArtistPopularScreen(it, name, downloaded) } }
+        if (grouped && App.settings.searchStyleHeadings.state.collectAsState().value) {
+            GroupHeading("Popular Songs", first = false, inGrid = inGrid, onClick = openPopular)
+        } else {
+            HeadingRow(
+                "Popular Songs",
+                leadPx = if (grouped) 0 else LIST_LEAD_PX,
+                tight = true,
+                tightHeightPx = headingPx,
+                onClick = openPopular,
+            )
         }
         popular.take(POPULAR_PREVIEW).forEachIndexed { index, track ->
             TrackRow(
@@ -143,7 +151,10 @@ class ArtistDetailScreen(
     ) {
         // One block, the gap under it included: a grid cell lays its parts over
         // each other, where a list's item stacks them.
-        val liked = name in App.library.likedArtistNames.collectAsState().value
+        // A favorite either way: liked, or rated at Favorite Ratings or over.
+        val favorite by App.library.favoriteRule.collectAsState()
+        val liked = name in App.library.likedArtistNames.collectAsState().value ||
+            favorite.rated(favorite.artistRatings[name] ?: 0)
         Column {
             GlyphPlayRow(
                 liked = liked,
@@ -172,7 +183,7 @@ class ArtistDetailScreen(
      */
     @Composable
     private fun rememberPhoto(): ArtistPhoto? {
-        val artworkHidden by App.hideArtwork.collectAsState()
+        val artworkHidden by App.hideArtistPhoto.collectAsState()
         val wanted = App.source.collectAsState().value.hasServer && !artworkHidden
         // The lists ask for the pictures only where they show them.
         LaunchedEffect(wanted) { if (wanted) App.library.primeArtistImages() }
@@ -214,10 +225,8 @@ class ArtistDetailScreen(
 
         val grid = App.artistAlbumGrid.collectAsState().value
         val order by App.settings.artistAlbumOrder.state.collectAsState()
-        // By name as the Albums tab sorts by title; otherwise the dates' order.
-        val ordered = remember(artistAlbums, order) {
-            if (order == ArtistAlbumOrder.NAME) artistAlbums.sortedBy { nameKey(it.title) } else artistAlbums
-        }
+        val reversed by App.settings.artistAlbumOrderReversed.state.collectAsState()
+        val ordered = remember(artistAlbums, order, reversed) { artistOrder(artistAlbums, order, reversed) }
         // Grouped only where the source knows release types (see
         // MusicSource.supportsReleaseTypes). Singles and EPs as one, the page's
         // order in each group. Every group headed, one alone included, so the
@@ -269,7 +278,7 @@ class ArtistDetailScreen(
                             val start = at
                             at += group.albums.size
                             start to @Composable {
-                                HeadingRow(group.heading.orEmpty(), first = start == 0) {
+                                GroupHeading(group.heading.orEmpty(), first = start == 0, inGrid = true) {
                                     go { GroupPlayScreen(it, name, group.heading.orEmpty(), group.albums, downloaded) }
                                 }
                             }
@@ -287,7 +296,7 @@ class ArtistDetailScreen(
                             // Nor here, where it adds the grid's gap.
                             if (popular.isNotEmpty()) {
                                 item(span = { GridItemSpan(maxLineSpan) }) {
-                                    Column { PopularPreview(popular, grouped = groups != null) }
+                                    Column { PopularPreview(popular, grouped = groups != null, inGrid = true) }
                                 }
                             }
                         },
@@ -314,7 +323,7 @@ class ArtistDetailScreen(
                     sections.forEachIndexed { index, group ->
                         if (group.heading != null) {
                             item(key = "group-${group.heading}") {
-                                HeadingRow(group.heading, first = index == 0) {
+                                GroupHeading(group.heading, first = index == 0) {
                                     go { GroupPlayScreen(it, name, group.heading, group.albums, downloaded) }
                                 }
                             }
@@ -329,7 +338,7 @@ class ArtistDetailScreen(
                                 coverArtId = album.coverArtId,
                                 fallback = AppIcons.Album,
                                 downloaded = album.id in downloadedAlbums,
-                                liked = album.liked,
+                                liked = App.library.favoriteRule.collectAsState().value.of(album),
                                 onClick = { openAlbum(album.id, Parent.Here, downloaded) },
                                 onLongClick = { go { AlbumActionsScreen(it, album.id, onArtistPage = name, downloaded = downloaded) } },
                                 tall = true,
@@ -428,13 +437,13 @@ class ArtistActionsScreen(
 
         ListScreen(onBack = { goBack() }, title = name, headingRows = true) {
             ActionList {
+                if (source.supportsArtistRatings) ArtistRatingRow(name)
                 if (source.supportsLikes) {
                     TextRow(title = if (liked) "Unlike Artist" else "Like Artist") {
                         App.scope.launch { App.library.setArtistLiked(name, !liked) }
                         goBack()
                     }
                 }
-                if (source.supportsArtistRatings) ArtistRatingRow(name)
                 PlayRows(artistTracks, queueName = name)
                 QueueRows(artistTracks)
                 if (artistTracks.isNotEmpty()) AddToPlaylistRow(artistTracks.map { it.id }) { goBack() }
@@ -466,13 +475,13 @@ class ArtistAddScreen(
 
         ListScreen(onBack = { goBack() }, title = name, headingRows = true) {
             ActionList {
+                if (source.supportsArtistRatings) ArtistRatingRow(name)
                 if (source.supportsLikes) {
                     TextRow(title = if (liked) "Unlike Artist" else "Like Artist") {
                         App.scope.launch { App.library.setArtistLiked(name, !liked) }
                         goBack()
                     }
                 }
-                if (source.supportsArtistRatings) ArtistRatingRow(name)
                 if (songs.isNotEmpty()) QueueRows(songs)
                 if (songs.isNotEmpty()) AddToPlaylistRow(songs.map { it.id }) { goBack() }
                 DownloadRow(source, theirs, name in downloadedArtists, "Download All Albums")
@@ -546,7 +555,7 @@ class ArtistPopularScreen(
                             subtitle = track.album,
                             coverArtId = track.coverArtId,
                             downloaded = track.id in downloadedIds,
-                            liked = songLikes[track.id] ?: track.liked,
+                            liked = (songLikes[track.id] ?: track.liked) || App.library.favoriteRule.collectAsState().value.rated(track.rating),
                             selected = if (selection.active) track.id in selection.selected else null,
                             onClick = {
                                 if (selection.active) {
@@ -645,6 +654,29 @@ private fun HeadingRow(
 }
 
 /**
+ * A release-type heading: as [HeadingRow], or under the Search Headings test as
+ * Search's are — small and white at the list's edge, nothing above its words,
+ * the air between groups ([GROUP_GAP_PX]) left under the group before. A tap opens what it heads.
+ */
+@Composable
+private fun GroupHeading(text: String, first: Boolean, inGrid: Boolean = false, onClick: () -> Unit) {
+    if (!App.settings.searchStyleHeadings.state.collectAsState().value) {
+        HeadingRow(text, first = first, onClick = onClick)
+        return
+    }
+    Column {
+        if (!first) Spacer(Modifier.height(px(GROUP_GAP_PX)))
+        // In the list, under the Heading Indent test, on the album titles' line; a grid's titles are at its edge already.
+        val indent = !inGrid && App.settings.headingIndent.state.collectAsState().value
+        val startPx = if (indent) rowTitleStartPx(tall = true, artworkHidden = App.hideListArtwork.collectAsState().value) else 0
+        SectionLabel(text, dim = false, onClick = onClick, startPx = startPx, topPx = 0)
+    }
+}
+
+/** Under each group, for [GroupHeading]: the air a [HeadingRow] has above its words. */
+private const val GROUP_GAP_PX = (ROW_H_PX - ROW_TITLE_LINE_PX) / 2
+
+/**
  * The first heading's height, with no gap above it: its words stand nearer its
  * records than the actions, and with a one-line name the list's last row is cut
  * in half, a sign there is more. Half a row less than a heading and that gap.
@@ -689,17 +721,53 @@ class GroupPlayScreen(
 
 
 /** An artist's page's order: by date or by name. */
+/**
+ * By name as the Albums tab sorts by title, otherwise the dates' order, oldest
+ * first; [reversed] turns either around, records with no date still last.
+ */
+private fun artistOrder(albums: List<Album>, order: ArtistAlbumOrder, reversed: Boolean): List<Album> {
+    val sorted = if (order == ArtistAlbumOrder.NAME) albums.sortedBy { nameKey(it.title) } else albums
+    if (!reversed) return sorted
+    val (placed, undated) = sorted.partition { order == ArtistAlbumOrder.NAME || it.releaseDate != 0L }
+    return placed.reversed() + undated
+}
+
+/**
+ * "Sort by" for an artist's records, as the tabs' are: picking one applies it and
+ * closes, tapping the current one again reverses it, and the arrow shows which way.
+ */
 class ArtistAlbumOrderScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
     @Composable
     override fun Content() {
         val order by App.settings.artistAlbumOrder.state.collectAsState()
+        val reversed by App.settings.artistAlbumOrderReversed.state.collectAsState()
         ListScreen(onBack = { goBack() }, title = "Sort by", subtitle = "Records", headingRows = true) {
             ScrollableList {
+                item { SectionLabel("Tap the current sort again to reverse it") }
                 items(ArtistAlbumOrder.entries) { option ->
-                    TextRow(title = option.label, checked = option == order) {
-                        App.scope.launch { App.settings.artistAlbumOrder.set(option) }
-                        goBack(Unit)
-                    }
+                    val selected = option == order
+                    TextRow(
+                        title = option.label,
+                        onClick = {
+                            App.scope.launch {
+                                if (selected) {
+                                    App.settings.artistAlbumOrderReversed.set(!reversed)
+                                } else {
+                                    App.settings.artistAlbumOrder.set(option)
+                                    App.settings.artistAlbumOrderReversed.set(false)
+                                }
+                            }
+                            goBack(Unit)
+                        },
+                        trailing = {
+                            if (selected) {
+                                AppIcon(
+                                    if (reversed) AppIcons.ArrowDownward else AppIcons.ArrowUpward,
+                                    size = px(SORT_ARROW_PX),
+                                )
+                            }
+                        },
+                    )
                 }
             }
         }

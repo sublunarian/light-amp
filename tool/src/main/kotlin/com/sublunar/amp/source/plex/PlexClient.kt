@@ -15,6 +15,8 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import com.sublunar.amp.data.LikeTarget
+import com.sublunar.amp.data.Rated
 import com.sublunar.amp.data.Album
 import com.sublunar.amp.data.ReleaseType
 import com.sublunar.amp.data.ArtistRef
@@ -343,7 +345,7 @@ class PlexClient(
     override suspend fun getArtistIndex(musicFolderId: String?): List<ArtistRef> =
         sectionIds(musicFolderId)
             .flatMap { pagedSection(it, ARTIST_TYPE) }
-            .map { ArtistRef(id = it.ratingKey, name = it.title, imageId = it.thumb) }
+            .map { ArtistRef(id = it.ratingKey, name = it.title, imageId = it.thumb, rating = starsFrom(it.userRating)) }
             .distinctBy { it.id }
 
     /**
@@ -801,6 +803,26 @@ class PlexClient(
             ),
         )
     }
+
+    /**
+     * Only what is rated, by asking for a rating over nothing ("userRating>>",
+     * Plex's greater-than). A server that ignores the filter sends everything,
+     * still with its ratings, so the answer holds either way, only larger.
+     */
+    override suspend fun getRated(musicFolderId: String?): Rated {
+        val sections = sectionIds(musicFolderId)
+        suspend fun rated(type: String): Map<String, Int> {
+            val listed = sections.flatMap { paged("/library/sections/$it/all", listOf("type" to type, "userRating>>" to "0")) }
+            val stars = listed.associate { it.ratingKey to starsFrom(it.userRating) }.filterValues { it > 0 }
+            Log.i("AmpSync", "plex rated type $type: ${stars.size} of ${listed.size} listed")
+            return stars
+        }
+        return Rated(albums = rated(ALBUM_TYPE), songs = rated(TRACK_TYPE))
+    }
+
+    /** Any item: albums, songs and artists are all metadata here, rated alike. */
+    override suspend fun getRating(target: LikeTarget, id: String): Int? =
+        fetch("/library/metadata/$id").container.metadata.firstOrNull()?.let { starsFrom(it.userRating) }
 
     // --- Playlists -----------------------------------------------------------
 

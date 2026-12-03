@@ -105,11 +105,12 @@ class TrackActionsScreen(
             }
             ActionList {
                 status?.let { SectionLabel(it) }
-                // Like leads every menu that has it, with the rating under it.
-                if (!fromPlayer && source.supportsLikes) LikeTrackRow(track)
+                // The stars lead every menu that has them, where a server with
+                // no likes puts them too, with Like under them.
                 if (!fromPlayer && source.supportsRatings) {
-                    RatingRow(track.id, track.title, track.rating, isAlbum = false)
+                    RatingRow(track.id, track.rating, isAlbum = false)
                 }
+                if (!fromPlayer && source.supportsLikes) LikeTrackRow(track)
                 // Before the rest: it changes what the list is doing rather than
                 // acting on this one track.
                 if (onSelect != null) {
@@ -130,15 +131,8 @@ class TrackActionsScreen(
                         goBack()
                     }
                 }
+                // No Play: a tap on the song's row plays it.
                 if (!isCurrent) {
-                    // This song alone: the queue becomes just it. Not from the
-                    // queue itself, where a tap on the row already plays it.
-                    if (queueIndex == null) {
-                        TextRow(title = "Play") {
-                            App.playback.playQueue(listOf(track), 0)
-                            replaceWithPlayer()
-                        }
-                    }
                     if (!playsNext) {
                         TextRow(title = "Play Next") {
                             App.playback.playNext(listOf(track))
@@ -153,11 +147,12 @@ class TrackActionsScreen(
                         }
                     }
                 }
-                // A queue that starts on this song and carries on with what the
-                // server thinks follows (LibraryRepository.radioFrom). The sheet
-                // stays up while it asks, so "nothing" is said here rather than
-                // something else played in its place.
-                if (source.supportsRadio) {
+                // The song playing carries on into what the server thinks follows
+                // it (LibraryRepository.radioFrom). Only from the player: to start
+                // one from another song, play it first. The sheet stays up while
+                // it asks, so "nothing" is said here rather than something else
+                // played in its place.
+                if (fromPlayer && isCurrent && source.supportsRadio) {
                     TextRow(title = "Start Song Radio") {
                         if (tuning) return@TextRow
                         tuning = true
@@ -173,18 +168,13 @@ class TrackActionsScreen(
                                 tuning = false
                                 if (radio.isEmpty()) {
                                     status = "No radio for this song"
-                                } else if (isCurrent) {
-                                    // Seeded by the song already playing: it
-                                    // carries on and the radio replaces what was
-                                    // queued after it. The radio's first entry is
-                                    // the seed itself, so it is skipped.
+                                } else {
+                                    // The radio replaces what was queued after the
+                                    // song. Its first entry is the song itself, so
+                                    // it is skipped.
                                     status = null
                                     App.playback.replaceUpcoming(radio.drop(1), name = "${track.title} Radio")
                                     goBack()
-                                } else {
-                                    status = null
-                                    App.playback.playQueue(radio, 0, name = "${track.title} Radio")
-                                    replaceWithPlayer()
                                 }
                             }
                         }
@@ -221,7 +211,8 @@ class TrackActionsScreen(
                         openArtist(artist, Parent.tab(LibraryTab.ARTISTS), downloaded = downloaded)
                     }
                 }
-                TextRow(title = "Song Info") { go { SongInfoScreen(it, track) } }
+                // Only from the player: it is about the song playing.
+                if (fromPlayer) TextRow(title = "Song Info") { go { SongInfoScreen(it, track) } }
             }
         }
     }
