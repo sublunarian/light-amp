@@ -459,7 +459,7 @@ private fun SimpleLightScreen<*>.DownloadedPage(
     queued: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    // The library's grey for the lines under the names and the sizes.
+    // The library's grey for the lines under the names.
     PlayerTheme(library = true) {
         Column(modifier = Modifier.fillMaxSize()) {
             if (selection.active) {
@@ -568,14 +568,13 @@ private fun SizedRow(
         artworkHidden = true,
         trailing = if (sizeText.isEmpty()) null else {
             {
-                // As large as the names, grey so they still lead.
+                // As large and as white as the names.
                 AppText(
                     sizeText,
                     pxSp(ROW_TYPE.titlePx),
                     lineHeight = pxSp(ROW_TYPE.titleLinePx),
                     modifier = Modifier.padding(start = px(SIZE_GAP_PX)),
                     role = ROW_TYPE.titleRole,
-                    dim = true,
                     maxLines = 1,
                 )
             }
