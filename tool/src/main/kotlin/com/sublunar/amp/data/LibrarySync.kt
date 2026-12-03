@@ -246,7 +246,7 @@ class LibrarySync(
         // incremental filter below sees only what the *server* changed — see
         // MusicSource.parserGeneration.
         val refillForParser =
-            source != null && source.parserGeneration != TRACK_PARSER_GENERATION
+            source != null && source.parserGeneration < source.provider.trackParserGeneration
         val client = repointed ?: serverClient.value ?: return notRun("no client")
         notRunSaid = null
         val startedMs = monotonicMs()
@@ -319,8 +319,9 @@ class LibrarySync(
                 settings.setSongCheck(source.id, reread.next)
             }
             if (starred != null) reconcileLikes(dao, starred, wrote)
-            // Only now: a run that threw part-way refills again next time.
-            if (refillForParser && source != null) {
+            // Only now, and only with every album read: a run that threw
+            // part-way, or left an album unanswered, refills again next time.
+            if (refillForParser && source != null && unread == 0) {
                 settings.setParserGeneration(source.id, TRACK_PARSER_GENERATION)
             }
 
@@ -944,9 +945,12 @@ class LibrarySync(
          * OpenSubsonic's display* fields; 2: multi-artist credits from its
          * structured `artists`; 3: each file's format and bitrate (see
          * Track.codec); 4: Jellyfin's from the audio stream, not its MP4
-         * container list; 5: each song's own artist credits (Track.artists).
+         * container list; 5: each song's own artist credits (Track.artists);
+         * 6: Plex's loudness gain (Track.gainDb), for Plex alone. The highest
+         * number any kind has reached; which one a source needs is its
+         * provider's SourceProvider.trackParserGeneration.
          */
-        const val TRACK_PARSER_GENERATION = 5
+        const val TRACK_PARSER_GENERATION = 6
 
         /** How many downloads a sync may take out without being doubted — see reportLostDownloads. */
         private const val LOST_DOWNLOADS_ALWAYS_OK = 10

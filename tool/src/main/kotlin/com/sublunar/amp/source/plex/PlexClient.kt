@@ -406,8 +406,25 @@ class PlexClient(
             keys[name]
         }
 
-    override suspend fun getAlbumTracks(albumId: String): List<Track> =
-        fetch("/library/metadata/$albumId/children").container.metadata.map { it.toTrack() }
+    override suspend fun getAlbumTracks(albumId: String): List<Track> {
+        val songs = fetch("/library/metadata/$albumId/children").container.metadata
+        val gains = loudnessOf(songs.map { it.ratingKey })
+        return songs.map { it.toTrack().copy(gainDb = gains[it.ratingKey]) }
+    }
+
+    /**
+     * Each song's loudness gain, from the songs' own metadata: a listing leaves
+     * out the audio stream that carries it, but one request with the rating
+     * keys comma-joined answers for every song in it. A song Plex hasn't
+     * analysed is left out. Throws when Plex doesn't answer, so the album is
+     * read again rather than stored without its gains.
+     */
+    private suspend fun loudnessOf(songIds: List<String>): Map<String, Float> =
+        songIds.filter { it.isNotBlank() }.chunked(LOUDNESS_BATCH).flatMap { batch ->
+            fetch("/library/metadata/${batch.joinToString(",")}").container.metadata.mapNotNull { song ->
+                song.loudnessGain?.let { song.ratingKey to it }
+            }
+        }.toMap()
 
     /**
      * Songs like this one, from the first of Plex's own three answers that has
@@ -1036,6 +1053,9 @@ class PlexClient(
 
         /** [PlexStream.streamType] of a lyric stream. */
         private const val LYRIC_STREAM = 4
+
+        /** Songs per loudness request: a song's whole metadata is a couple of KB, and a box set's discs can hold hundreds. */
+        private const val LOUDNESS_BATCH = 100
 
         /**
          * A player name as a header can carry it: ASCII only. A curly quote,
