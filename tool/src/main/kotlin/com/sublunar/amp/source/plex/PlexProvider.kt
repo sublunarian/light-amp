@@ -30,9 +30,6 @@ object PlexProvider : SourceProvider {
      */
     override val streamFormats: List<StreamFormat> = listOf(StreamFormat.RAW, StreamFormat.MP3)
 
-    /** 6: each song's loudness gain, from its own metadata. */
-    override val trackParserGeneration: Int get() = 6
-
 
     /**
      * Plex has star ratings but no separate favourite, so nothing for a heart

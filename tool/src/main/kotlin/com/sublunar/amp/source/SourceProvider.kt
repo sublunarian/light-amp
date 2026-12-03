@@ -35,13 +35,6 @@ interface SourceProvider {
     fun kbps(format: StreamFormat): Int? = format.maxBitRate
 
     /**
-     * The LibrarySync.TRACK_PARSER_GENERATION a source of this kind must have
-     * been filled by. A kind whose songs are read differently raises its own,
-     * so the other kinds' songs aren't all fetched again for nothing.
-     */
-    val trackParserGeneration: Int get() = 5
-
-    /**
      * What one source of this kind can be asked for: [streamFormats], unless
      * this server is known to send something narrower.
      */

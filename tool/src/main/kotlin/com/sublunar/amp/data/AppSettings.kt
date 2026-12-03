@@ -441,14 +441,6 @@ class AppSettings(
     /** Lyrics in another script shown in Latin letters, chosen at the end of such lyrics. */
     val latinLyrics: Pref<Boolean> = bool("pref.latinLyrics", false)
 
-    /**
-     * Even out the volume between songs, from the loudness the server or the
-     * file measured. On by default: with it off, a remaster can be 10 dB louder
-     * than the record before it. Attenuate-only, so it never adds clipping;
-     * a song with no measurement plays untouched.
-     */
-    val replayGain: Pref<Boolean> = bool("pref.replayGain", true)
-
     /** How an artist's page orders their records — see [ArtistAlbumOrder]. */
     val artistAlbumOrder: Pref<ArtistAlbumOrder> = enum(ARTIST_ALBUM_ORDER.name, ArtistAlbumOrder.DATE_RELEASED)
 

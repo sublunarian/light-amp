@@ -130,31 +130,7 @@ data class PlexPart(
 data class PlexStream(
     val streamType: Int = 0,
     val key: String? = null,
-    /**
-     * On an audio stream that Plex has analysed: the loudness-levelling gain in
-     * dB, and the album's. Strings in Plex's JSON ("-5.13"), so read through
-     * [plexFloat]. Only a song's own metadata carries streams, never a listing.
-     */
-    val gain: JsonElement? = null,
-    val albumGain: JsonElement? = null,
 )
-
-/** [PlexStream.streamType] of an audio stream. */
-private const val AUDIO_STREAM = 2
-
-/**
- * The gain Plex's loudness analysis gives this song, in dB, or null if it
- * hasn't analysed it. Only a song's own metadata has the stream it is on.
- */
-internal val PlexMetadata.loudnessGain: Float?
-    get() {
-        val audio = media.flatMap { it.parts }.flatMap { it.streams }.firstOrNull { it.streamType == AUDIO_STREAM }
-        return audio?.gain.plexFloat ?: audio?.albumGain.plexFloat
-    }
-
-/** A number Plex may write as a string or as a number; null for neither. */
-internal val JsonElement?.plexFloat: Float?
-    get() = (this as? JsonPrimitive)?.content?.toFloatOrNull()
 
 // --- plex.tv, for linking and for finding the user's servers ----------------
 
