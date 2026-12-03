@@ -177,7 +177,8 @@ private fun LazyListScope.levelRows(
     val everyKey = groups.map { it.key }.toSet()
     item(key = "all-songs") {
         val all = everyKey.isNotEmpty() && selection.selected.containsAll(everyKey)
-        SizedRow("All Songs", sizeText = allSize, selected = if (selection.active) all else null) {
+        // As tall as the rows under it, with nothing on its second line.
+        SizedRow("All Songs", sizeText = allSize, keepSubtitleLine = true, selected = if (selection.active) all else null) {
             if (selection.active) selection.set(if (all) emptySet() else everyKey) else openAll()
         }
     }
@@ -388,21 +389,12 @@ class DownloadsMenuScreen(
     sealed: SealedLightActivity,
     private val title: String,
     private val queued: Boolean,
-    private val onEdit: (() -> Unit)?,
 ) : AmpScreen<Unit>(sealed) {
     @Composable
     override fun Content() {
         val (sort, reversed) = shelfSortOf(queued)
         ListScreen(onBack = { goBack() }, title = title, headingRows = true) {
             ScrollableList {
-                if (onEdit != null) {
-                    item {
-                        TextRow(title = "Edit") {
-                            onEdit.invoke()
-                            goBack()
-                        }
-                    }
-                }
                 item {
                     TextRow(
                         title = "Sort by",
@@ -554,7 +546,7 @@ private suspend fun songsOf(
 }
 
 /**
- * A Downloaded Music page: its header, and a bar below with EDIT in the middle
+ * A Downloaded Music page: its header, and a bar below with EDIT at the left
  * where there is something to pick. While picking, the count is above and the
  * bin below, once something is picked. [pick] turns the picked rows' keys into
  * their songs.
@@ -587,9 +579,9 @@ private fun SimpleLightScreen<*>.DownloadedPage(
                     title = title.takeIf { subtitle == null },
                     titleContent = subtitle?.let { { TitleCard(title, it) } },
                     fitTitle = true,
-                    // More, as the library's pages have: Edit, then Sort by.
+                    // More, as the library's pages have: Sort by.
                     rightAction = HeaderAction(AppIcons.Sort) {
-                        go { DownloadsMenuScreen(it, title, queued, onEdit = if (hasRows) ({ selection.begin() }) else null) }
+                        go { DownloadsMenuScreen(it, title, queued) }
                     },
                 )
             }
@@ -611,7 +603,8 @@ private fun SimpleLightScreen<*>.DownloadedPage(
             } else {
                 // The bar stays with nothing to pick, so the list and its A–Z strip keep their height.
                 LightBottomBar(
-                    items = if (hasRows) listOf(LightBarButton.Text(text = "EDIT", onClick = { selection.begin() })) else emptyList(),
+                    // EDIT at the left, where the bin then stands: an empty end slot keeps it there.
+                    items = if (hasRows) listOf(LightBarButton.Text(text = "EDIT", onClick = { selection.begin() }), null) else emptyList(),
                 )
             }
         }
@@ -678,12 +671,15 @@ private fun SizedRow(
     subtitle: String = "",
     bytes: Long = 0L,
     sizeText: String = formatBytes(bytes),
+    /** A two-line row's height and layout though [subtitle] is blank. */
+    keepSubtitleLine: Boolean = false,
     selected: Boolean? = null,
     onClick: () -> Unit,
 ) {
     TrackRow(
         title = title,
         subtitle = subtitle,
+        keepSubtitleLine = keepSubtitleLine,
         coverArtId = null,
         onClick = onClick,
         selected = selected,
@@ -698,7 +694,7 @@ private fun SizedRow(
                     lineHeight = pxSp(ROW_TYPE.titleLinePx),
                     modifier = Modifier
                         .padding(start = px(SIZE_GAP_PX))
-                        .offset(y = if (subtitle.isBlank()) 0.dp else -px(ROW_TYPE.subLinePx) / 2),
+                        .offset(y = if (subtitle.isBlank() && !keepSubtitleLine) 0.dp else -px(ROW_TYPE.subLinePx) / 2),
                     role = ROW_TYPE.titleRole,
                     maxLines = 1,
                 )
