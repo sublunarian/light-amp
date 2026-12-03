@@ -3,13 +3,15 @@
 What Amp would do with an API it doesn't have yet. Since 3 Dec 2026 it builds
 on the SDK as published, as a Tool Library build must, so each gap below is now
 a feature Amp goes without, or one it does a supported way, rather than a
-workaround in the SDK. Checked against SDK 0.2.15 (`caf6f41`, 2 Dec 2026), which is where the
+workaround in the SDK. Checked against SDK 0.3.0 (`2af7ad6`, 3 Dec 2026), which is where the
 `light-sdk` submodule is pinned. 0.2.0 closed plain `http://` (see Data modes
 below), 0.2.1 brought single-item queue edits and 0.2.3 let a tool configure its
 Room database. 0.2.14 merged Amp's own player additions (light-sdk#390): playback
 state, a start position, multi-item queue edits, pausing when headphones
 disconnect, player volume, repeat mode, the phone's media volume, and the
 detached-player crash fix (#299). That retired `audio-player.patch`.
+0.3.0 is LightOS's tool-trust work (signed builds, a trust bundle, install
+filter levels); for a tool it only changes how a refused SDK token is reported.
 
 Built the way Light's store builder builds it (a pristine SDK, via
 `scripts/store-build-check.sh`), Amp builds with no errors since 3 Dec 2026,
