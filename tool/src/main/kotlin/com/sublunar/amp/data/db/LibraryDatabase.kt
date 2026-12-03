@@ -4,7 +4,6 @@ import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.OnConflictStrategy
 import androidx.room.Insert
-import androidx.room.AutoMigration
 import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
@@ -674,32 +673,10 @@ interface LibraryDao {
     ],
     version = 19,
     exportSchema = true,
-    // Generated from the committed schemas in tool/src/main/assets/schemas (assets,
-    // because that is what Light's store builder copies). Every schema change adds
-    // a step here rather than lean on the SDK's drop-everything fallback.
-    autoMigrations = [
-        AutoMigration(from = 9, to = 10),
-        AutoMigration(from = 10, to = 11),
-        AutoMigration(from = 11, to = 12),
-        // The index on tracks.albumId: Room copies the tracks table into an indexed
-        // one, once, inside SQLite (a tool can't hand Room a bare CREATE INDEX).
-        // Storage order is kept; rowids are renumbered, which nothing keeps.
-        AutoMigration(from = 12, to = 13),
-        // Adds playlist_tracks, empty: "nothing primed yet", refilled as on a fresh install.
-        AutoMigration(from = 13, to = 14),
-        // Adds artist_images, empty: filled the next time a page shows artists.
-        AutoMigration(from = 14, to = 15),
-        // Adds lyrics, empty: each song's filled the first time it's looked up.
-        AutoMigration(from = 15, to = 16),
-        // Adds tracks.codec and tracks.bitRateKbps, blank until the next sync
-        // reads every song again (LibrarySync.TRACK_PARSER_GENERATION 3).
-        AutoMigration(from = 16, to = 17),
-        // Adds albums.releaseType, Album until the next sync reads every album again.
-        AutoMigration(from = 17, to = 18),
-        // Adds tracks.artists, blank until the next sync reads every song again
-        // (LibrarySync.TRACK_PARSER_GENERATION 5).
-        AutoMigration(from = 18, to = 19),
-    ],
+    // Schema 19 is where every release since 0.9.0 is; older libraries are dropped
+    // and re-synced. The next schema change adds AutoMigration(from = 19, to = 20)
+    // here, from the committed schemas in tool/src/main/assets/schemas (assets,
+    // because that is what Light's store builder copies).
 )
 abstract class LibraryDatabase : RoomDatabase() {
     abstract fun libraryDao(): LibraryDao

@@ -27,8 +27,7 @@ import kotlinx.serialization.json.Json
  * How much of the player the cover gets.
  *
  * [NONE] is the default; [SMALL] is what Enable Artwork turns on: the cover in its
- * own panel keeps the controls on black where they need no help to be read. An
- * install that had covers by default keeps them — see AppSettings.CHANGED_DEFAULTS.
+ * own panel keeps the controls on black where they need no help to be read.
  */
 enum class ArtworkMode {
     /** In the panel between the header and the controls, as a square. */
@@ -155,8 +154,7 @@ enum class LastSection { LIBRARY, NOW_PLAYING }
  * How the bottom bar is arranged, and what that implies for the pages above it.
  *
  * [SIMPLIFIED] is the default, as Light's own tools are laid out; Library Tabs is
- * the heavier choice. Installs from before it was keep [STANDARD] — see
- * [AppSettings.CHANGED_DEFAULTS].
+ * the heavier choice.
  */
 enum class LayoutMode {
     /** Expanded: the four library tabs along the bar, with search as a fifth. */
@@ -217,10 +215,7 @@ class AppSettings(
      * starts. Let go once they all have (see the init block after the last
      * of them), as it holds the cached playlists and up to a thousand queue ids.
      */
-    private var launchSnapshot: Preferences? = runBlocking {
-        keepEarlierDefaults()
-        dataStore.data.first()
-    }
+    private var launchSnapshot: Preferences? = runBlocking { dataStore.data.first() }
     private val loaded: Preferences get() = checkNotNull(launchSnapshot) { "settings read after construction" }
 
     // --- Sources -------------------------------------------------------------
@@ -308,7 +303,6 @@ class AppSettings(
      * write. The records it can't read go back where they were.
      */
     private fun MutablePreferences.editSources(block: (List<MusicSource>) -> List<MusicSource>) {
-        if (this[SOURCES] == null) settleNewDefaults()
         val stored = readSources(this[SOURCES])
         this[SOURCES] = stored.encode(sourcesJson, block(stored.readable))
     }
@@ -478,7 +472,7 @@ class AppSettings(
     val latinLyrics: Pref<Boolean> = bool("pref.latinLyrics", false)
 
     /** How an artist's page orders their records — see [ArtistAlbumOrder]. */
-    val artistAlbumOrder: Pref<ArtistAlbumOrder> = enum(ARTIST_ALBUM_ORDER.name, ArtistAlbumOrder.DATE_RELEASED)
+    val artistAlbumOrder: Pref<ArtistAlbumOrder> = enum("pref.artistAlbumOrder", ArtistAlbumOrder.DATE_RELEASED)
 
     /** That order turned around: newest or Z first. */
     val artistAlbumOrderReversed: Pref<Boolean> = bool("pref.artistAlbumOrderReversed", false)
@@ -488,7 +482,7 @@ class AppSettings(
      * source knows release types. Off for new installs; an install that had
      * Release Type as its order, chosen or by default, keeps it on.
      */
-    val groupReleaseTypes: Pref<Boolean> = bool(GROUP_RELEASE_TYPES.name, false)
+    val groupReleaseTypes: Pref<Boolean> = bool("pref.groupReleaseTypes", false)
 
     /**
      * Each playlist's own order on its page, by [playlistSortKey]: a playlist
@@ -546,7 +540,7 @@ class AppSettings(
     }
 
     /** Whether to use the simplified or standard layout mode. */
-    val layoutMode: Pref<LayoutMode> = enum(LAYOUT_MODE.name, LayoutMode.SIMPLIFIED)
+    val layoutMode: Pref<LayoutMode> = enum("pref.layoutMode", LayoutMode.SIMPLIFIED)
 
     /** Where the app was when it was last closed — see [LastSection]. */
     val lastSection: Pref<LastSection> = enum("pref.lastSection", LastSection.LIBRARY)
@@ -588,7 +582,7 @@ class AppSettings(
      * downloaded, or nothing. The margin stays either way, because it is also
      * what keeps every list's titles on one axis.
      */
-    val rowMark: Pref<RowMark> = enum(ROW_MARK.name, RowMark.LIKED)
+    val rowMark: Pref<RowMark> = enum("pref.rowMark", RowMark.LIKED)
 
     /** Ratings that make favorites, where a source rates: 3 stars and up, as Plexamp's ❤️ Tracks. */
     val favoriteRating: Pref<FavoriteRating> = enum("pref.favoriteRating", FavoriteRating.THREE)
@@ -617,7 +611,7 @@ class AppSettings(
     val albumPageArtwork: Pref<Boolean> = bool("pref.albumPageArtwork", true)
 
     /** Whether artwork has been on before: the first time, the pages get covers and the lists stay text. */
-    private val artworkPlacesChosen: Pref<Boolean> = bool(ARTWORK_PLACES_CHOSEN.name, false)
+    private val artworkPlacesChosen: Pref<Boolean> = bool("pref.artworkPlacesChosen", false)
 
     /** Artwork on or off; the places keep their own switches across the two. */
     suspend fun enableArtwork(on: Boolean) {
@@ -634,7 +628,7 @@ class AppSettings(
     }
 
     /** How much of the player the cover gets, if any. None to start, as Light's own tools: covers are the heavier choice. */
-    val artwork: Pref<ArtworkMode> = enum(ARTWORK_MODE.name, ArtworkMode.NONE)
+    val artwork: Pref<ArtworkMode> = enum("pref.artworkMode", ArtworkMode.NONE)
 
     // --- Network and downloads -----------------------------------------------
 
@@ -827,124 +821,14 @@ class AppSettings(
         dataStore.edit { it[key] = value }
     }
 
-    /**
-     * An install from before a default changed, still on it because it never
-     * chose, keeps it: the earlier value is written down. Such an install has
-     * sources saved; a fresh one has none until [settleNewDefaults] has run.
-     */
-    private suspend fun keepEarlierDefaults() {
-        dataStore.edit { p ->
-            p.forgetRemovedSorts()
-            // The question about folder covers went with the photos permission.
-            p.remove(booleanPreferencesKey("pref.folderCoverQuestionAnswered"))
-            p.carryHiddenDownloadIcons()
-            // Smaller Library Font, released in 0.10.0 and since removed, and its name before that.
-            p.remove(booleanPreferencesKey("pref.smallerFont"))
-            p.remove(booleanPreferencesKey("pref.smallerListText"))
-            // Synced Lyrics, removed after 0.10.0: lyrics follow the song wherever they can.
-            p.remove(booleanPreferencesKey("pref.karaokeLyrics"))
-            // Heading Indent, a test toggle taken out: headings stay at the list's edge.
-            p.remove(booleanPreferencesKey("pref.testNoGroupGap"))
-            // Search Headings, a test toggle that became how grouped artist pages always look.
-            p.remove(booleanPreferencesKey("pref.testSearchHeadings"))
-            // Album Track Marks, a test toggle that became how album pages look while there is a mark.
-            p.remove(booleanPreferencesKey("pref.testAlbumTrackMarks"))
-            // Greyscale, a test toggle taken out with the Test page.
-            p.remove(booleanPreferencesKey("pref.testGreyArtwork"))
-            p.carryArtworkPlaces()
-            if (p[SOURCES] == null) return@edit
-            for ((key, change) in CHANGED_DEFAULTS) if (p[key] !in change.known) p[key] = change.was
-            // Release Type was an order until it became its own switch.
-            val order = p[ARTIST_ALBUM_ORDER]
-            if (order == null || order == "RELEASE_TYPE") {
-                p[GROUP_RELEASE_TYPES] = true
-                p[ARTIST_ALBUM_ORDER] = ArtistAlbumOrder.DATE_RELEASED.name
-            }
-        }
-    }
-
-    /** A list left on an order that no longer exists starts again from its default, the right way up. */
-    private fun MutablePreferences.forgetRemovedSorts() {
-        for ((list, removed) in REMOVED_SORTS) {
-            val sort = stringPreferencesKey("pref.${list}Sort")
-            if (this[sort] !in removed) continue
-            remove(sort)
-            remove(booleanPreferencesKey("pref.${list}SortReversed"))
-        }
-        remove(SHUFFLE_NONCE)
-    }
-
-    /**
-     * Artwork set up before it had a switch per place: those choices are kept,
-     * and the Playlists list's own switch goes, the lists' one covering it.
-     */
-    private fun MutablePreferences.carryArtworkPlaces() {
-        keepArtworkChoices()
-        remove(booleanPreferencesKey("pref.playlistArtwork"))
-    }
-
-    private fun MutablePreferences.keepArtworkChoices() {
-        if (this[ARTWORK_PLACES_CHOSEN] != null) return
-        val touched = this[ARTWORK_MODE] == ArtworkMode.SMALL.name ||
-            listOf("pref.listArtwork", "pref.playlistArtwork", "pref.hideArtistImages")
-                .any { booleanPreferencesKey(it) in this }
-        if (!touched) return
-        this[ARTWORK_PLACES_CHOSEN] = true
-    }
-
-    /** Hide Download Icons, switched on, became the row mark's None. */
-    private fun MutablePreferences.carryHiddenDownloadIcons() {
-        val hidden = this[HIDE_DOWNLOAD_ICONS] ?: return
-        remove(HIDE_DOWNLOAD_ICONS)
-        if (hidden && this[ROW_MARK] == null) this[ROW_MARK] = RowMark.NONE.name
-    }
-
-    /** A fresh install's first source: today's defaults written down, so [keepEarlierDefaults] never mistakes it for an old one. */
-    private fun MutablePreferences.settleNewDefaults() {
-        for ((key, change) in CHANGED_DEFAULTS) if (this[key] !in change.known) this[key] = change.now
-        if (this[ARTIST_ALBUM_ORDER] == null) this[ARTIST_ALBUM_ORDER] = ArtistAlbumOrder.DATE_RELEASED.name
-    }
-
     companion object {
         private val SOURCES = stringPreferencesKey("pref.sources")
-        private val LAYOUT_MODE = stringPreferencesKey("pref.layoutMode")
-        private val ARTWORK_MODE = stringPreferencesKey("pref.artworkMode")
-        private val ARTWORK_PLACES_CHOSEN = booleanPreferencesKey("pref.artworkPlacesChosen")
-        private val ARTIST_ALBUM_ORDER = stringPreferencesKey("pref.artistAlbumOrder")
-        private val GROUP_RELEASE_TYPES = booleanPreferencesKey("pref.groupReleaseTypes")
         private val PLAYLIST_SORTS = stringPreferencesKey("pref.playlistSorts")
         private val PLAYLIST_PLAYS = stringPreferencesKey("pref.playlistPlays")
         private val ARTIST_RATINGS = stringPreferencesKey("state.artistRatings")
         private val LAST_HOLDINGS = stringPreferencesKey("state.holdings")
-        private val ROW_MARK = stringPreferencesKey("pref.rowMark")
-        private val HIDE_DOWNLOAD_ICONS = booleanPreferencesKey("pref.hideDownloadIcons")
 
-        /** The orders each list has had taken away, as they were stored. */
-        private val REMOVED_SORTS = mapOf(
-            "album" to setOf("MOST_PLAYED", "RANDOM"),
-            "song" to setOf("MOST_PLAYED"),
-            "artist" to setOf("MOST_PLAYED"),
-        )
-
-        /**
-         * A default that has changed. A stored value outside [known] (unset, or
-         * a mode since dropped) was read as the default, so counts as unchosen.
-         */
-        private class ChangedDefault(val was: String, val now: String, val known: Set<String>)
-
-        private inline fun <reified E : Enum<E>> changed(was: E, now: E) =
-            ChangedDefault(was.name, now.name, enumValues<E>().mapTo(HashSet()) { it.name })
-
-        /** Each default that has changed, by its key. */
-        private val CHANGED_DEFAULTS = mapOf(
-            // 2026-11: Simple and no covers, as Light's own tools are.
-            LAYOUT_MODE to changed(LayoutMode.STANDARD, LayoutMode.SIMPLIFIED),
-            ARTWORK_MODE to changed(ArtworkMode.SMALL, ArtworkMode.NONE),
-            // 2026-12: favorites, which ratings can now make where there are no likes.
-            ROW_MARK to changed(RowMark.DOWNLOADED, RowMark.LIKED),
-        )
         private val ACTIVE_SOURCE = stringPreferencesKey("pref.activeSource")
-        private val SHUFFLE_NONCE = intPreferencesKey("pref.shuffleNonce")
         private val CACHED_PLAYLISTS = stringPreferencesKey("state.playlists")
         private val PENDING_ACTIONS = stringPreferencesKey("state.pendingActions")
         private val PLAYLIST_EDITS = stringPreferencesKey("state.playlistEdits")

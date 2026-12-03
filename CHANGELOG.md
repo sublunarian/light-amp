@@ -11,6 +11,8 @@
 - Artwork stays grey, like the rest of the phone.
 - Downloads slow right down when you leave Amp, unless music is playing.
 - Needs LightOS 596 or later.
+- Updating from before 0.11.0 can reset a few display settings, such as the
+  Indicator Icon. From 0.8 or earlier, the library syncs again once.
 
 ## 0.11.0
 
