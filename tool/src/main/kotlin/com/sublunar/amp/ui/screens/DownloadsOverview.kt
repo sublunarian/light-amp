@@ -546,7 +546,7 @@ private suspend fun songsOf(
 }
 
 /**
- * A Downloaded Music page: its header, and a bar below with EDIT at the left
+ * A Downloaded Music page: its header, and a bar below with EDIT in the middle
  * where there is something to pick. While picking, the count is above and the
  * bin below, once something is picked. [pick] turns the picked rows' keys into
  * their songs.
@@ -603,8 +603,7 @@ private fun SimpleLightScreen<*>.DownloadedPage(
             } else {
                 // The bar stays with nothing to pick, so the list and its A–Z strip keep their height.
                 LightBottomBar(
-                    // EDIT at the left, where the bin then stands: an empty end slot keeps it there.
-                    items = if (hasRows) listOf(LightBarButton.Text(text = "EDIT", onClick = { selection.begin() }), null) else emptyList(),
+                    items = if (hasRows) listOf(LightBarButton.Text(text = "EDIT", onClick = { selection.begin() })) else emptyList(),
                 )
             }
         }
