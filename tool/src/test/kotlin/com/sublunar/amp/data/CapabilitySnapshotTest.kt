@@ -150,12 +150,15 @@ class CapabilitySnapshotTest {
     }
 
     @Test
-    fun `Apple Lossless comes converted on Wi-Fi and to an Original download, the phone can't play it`() {
+    fun `Apple Lossless comes converted on Wi-Fi, on cellular and to an Original download, the phone can't play it`() {
         val navidrome = source(SourceKind.SUBSONIC)
         assertEquals(StreamFormat.OPUS, navidrome.wifiFormatFor(song("alac", 900)))
         // Navidrome names an ALAC file by its suffix: an MP4 at a lossless bitrate.
         assertEquals(StreamFormat.OPUS, navidrome.wifiFormatFor(song("m4a", 900)))
         assertEquals(StreamFormat.RAW, navidrome.wifiFormatFor(song("m4a", 256)))
+        val cellularOriginal = navidrome.copy(cellularFormatId = "raw")
+        assertEquals(StreamFormat.OPUS, cellularOriginal.cellularFormatFor(song("alac", 900)))
+        assertEquals(StreamFormat.RAW, cellularOriginal.cellularFormatFor(song("flac", 900)))
         val original = navidrome.copy(downloadFormatId = "raw")
         assertEquals(StreamFormat.OPUS, original.downloadFormatFor(song("m4a", 900)))
         assertEquals(StreamFormat.RAW, original.downloadFormatFor(song("flac", 900)))

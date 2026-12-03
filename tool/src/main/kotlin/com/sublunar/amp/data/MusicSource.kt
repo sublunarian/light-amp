@@ -209,12 +209,15 @@ data class MusicSource(
     val cellularFormat: StreamFormat get() = supported(cellularFormatId, smallDefault)
 
     /**
-     * [wifiFormat] for [track]: an Original the phone can't play as it is
-     * ([unplayableAsIs]) comes as [smallDefault], the only way it plays. Where
-     * the server can't convert, it stays as it is, and says it can't play.
+     * [wifiFormat] or [cellularFormat] for [track]: an Original the phone can't
+     * play as it is ([unplayableAsIs]) comes as [smallDefault], the only way it
+     * plays. Where the server can't convert, it stays as it is, and says it can't play.
      */
-    fun wifiFormatFor(track: Track): StreamFormat =
-        if (wifiFormat == StreamFormat.RAW && track.unplayableAsIs()) smallDefault else wifiFormat
+    fun wifiFormatFor(track: Track): StreamFormat = playable(wifiFormat, track)
+    fun cellularFormatFor(track: Track): StreamFormat = playable(cellularFormat, track)
+
+    private fun playable(format: StreamFormat, track: Track): StreamFormat =
+        if (format == StreamFormat.RAW && track.unplayableAsIs()) smallDefault else format
 
     /**
      * Downloading quality — exactly what was chosen, even where this server

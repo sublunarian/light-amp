@@ -133,7 +133,7 @@ internal class TrackSources(
 
     /** The format [source] is set to for this link, before [MusicSource.formatFor] looks at the file. */
     private fun chosenFormat(source: MusicSource, track: Track): StreamFormat =
-        if (App.rules.value.unmetered) source.wifiFormatFor(track) else source.cellularFormat
+        if (App.rules.value.unmetered) source.wifiFormatFor(track) else source.cellularFormatFor(track)
 
     /**
      * Says so when the stream of [track], starting at queue row [index], is its
