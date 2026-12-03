@@ -80,7 +80,6 @@ class SettingsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
                     item { TextRow(title = "Downloads") { go { DownloadSettingsScreen(it) } } }
                 }
                 item { TextRow(title = "About") { go { AboutScreen(it) } } }
-                item { TextRow(title = "Test") { go { TestScreen(it) } } }
             }
         }
     }
@@ -107,7 +106,7 @@ class LibrarySettingsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(seale
                 }
                 if (sources.any { it.supportsRatings }) {
                     item {
-                        TextRow(title = "Favorite Ratings", value = favoriteRating.label) { go { FavoriteRatingScreen(it) } }
+                        TextRow(title = "Minimum Favorite Rating", value = favoriteRating.label) { go { FavoriteRatingScreen(it) } }
                     }
                 }
                 item { TextRow(title = "Artwork") { go { ArtworkScreen(it) } } }
@@ -160,30 +159,12 @@ class FavoriteRatingScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed
     @Composable
     override fun Content() {
         val current by App.settings.favoriteRating.state.collectAsState()
-        ListScreen(onBack = { goBack() }, title = "Favorite Ratings", headingRows = true) {
+        ListScreen(onBack = { goBack() }, title = "Minimum Favorite Rating", headingRows = true) {
             ScrollableList {
                 items(FavoriteRating.entries.toList()) { rating ->
                     TextRow(title = rating.label, checked = rating == current) {
                         App.scope.launch { App.settings.favoriteRating.set(rating) }
                         goBack()
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** TEMPORARY: switches on trial, gathered so none is forgotten under another page. */
-class TestScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
-
-    @Composable
-    override fun Content() {
-        val grey by App.settings.greyArtwork.state.collectAsState()
-        ListScreen(onBack = { goBack() }, title = "Test", headingRows = true) {
-            ScrollableList {
-                item {
-                    ToggleRow("Greyscale", grey, subtitle = "Covers in grey, artwork on") {
-                        App.scope.launch { App.settings.greyArtwork.set(!grey) }
                     }
                 }
             }

@@ -760,9 +760,7 @@ object App {
             // The colour workaround (an off-SDK spike, see LightDisplayColor)
             // follows the artwork switch: with no covers there is nothing for it to do.
             scope.launch {
-                combine(settings.artwork.state, settings.greyArtwork.state) { artwork, grey ->
-                    artwork != ArtworkMode.NONE && !grey
-                }.collect { LightDisplayColor.enabled = it }
+                settings.artwork.collect { LightDisplayColor.enabled = it != ArtworkMode.NONE }
             }
             // The lists' covers switched on: fetch what they will now ask for.
             scope.launch {

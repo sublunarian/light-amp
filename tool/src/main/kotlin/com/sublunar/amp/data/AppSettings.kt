@@ -116,11 +116,11 @@ enum class ArtistAlbumOrder(val label: String) {
     NAME("Title"),
 }
 
-/** How many stars make a rated song, album or artist a favorite — see FavoriteRule. Stored by name. */
+/** The fewest stars that make a rated song, album or artist a favorite — see FavoriteRule. Stored by name. */
 enum class FavoriteRating(val stars: Int, val label: String) {
     OFF(0, "Off"),
-    THREE(3, "3 Stars & Up"),
-    FOUR(4, "4 Stars & Up"),
+    THREE(3, "3 Stars"),
+    FOUR(4, "4 Stars"),
     FIVE(5, "5 Stars"),
 }
 
@@ -598,9 +598,6 @@ class AppSettings(
      */
     val listArtwork: Pref<Boolean> = bool("pref.listArtwork", true)
 
-    /** TEST: covers in LightOS's grey, the colour workaround (LightDisplayColor) left off. */
-    val greyArtwork: Pref<Boolean> = bool("pref.testGreyArtwork", false)
-
     /** The cover on the player. */
     val nowPlayingArtwork: Pref<Boolean> = bool("pref.nowPlayingArtwork", true)
 
@@ -844,6 +841,8 @@ class AppSettings(
             p.remove(booleanPreferencesKey("pref.testSearchHeadings"))
             // Album Track Marks, a test toggle that became how album pages look while there is a mark.
             p.remove(booleanPreferencesKey("pref.testAlbumTrackMarks"))
+            // Greyscale, a test toggle taken out with the Test page.
+            p.remove(booleanPreferencesKey("pref.testGreyArtwork"))
             p.carryArtworkPlaces()
             if (p[SOURCES] == null) return@edit
             for ((key, change) in CHANGED_DEFAULTS) if (p[key] !in change.known) p[key] = change.was

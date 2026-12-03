@@ -15,6 +15,7 @@
 - Tap the song that's downloading to see the queue, laid out the same way. Clear songs from it with Edit.
 - Choose which libraries Auto-Download fetches.
 - Album pages show the Indicator Icon beside each song.
+- Songs, albums and artists rated high enough count as favorites. Set Minimum Favorite Rating in Settings > Library.
 - Local Music's page shows how much room its folder takes.
 
 ### Changed
