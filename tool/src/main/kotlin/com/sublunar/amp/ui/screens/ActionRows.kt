@@ -122,26 +122,30 @@ fun SimpleLightScreen<*>.AddToPlaylistRow(trackIds: List<String>, onAdded: () ->
 }
 
 /**
- * Remove [tracks] from the phone once every one is there ([downloaded]), or
- * download them under [addLabel]. Nothing where the source has no downloads
- * (the phone's own music is there already), and no offer to download where it
- * refuses them (see MusicSource.mayDownload).
+ * Download the rest of [tracks] under [addLabel] while any aren't on the phone,
+ * and Remove from Downloads while any are: a partly downloaded album, artist or
+ * playlist offers both. Nothing where the source has no downloads (the phone's
+ * own music is there already), and no offer to download where it refuses them
+ * (see MusicSource.mayDownload).
  */
 @Composable
-fun SimpleLightScreen<Unit>.DownloadRow(
+fun SimpleLightScreen<Unit>.DownloadRows(
     source: MusicSource,
     tracks: List<Track>,
-    downloaded: Boolean,
     addLabel: String,
 ) {
-    if (tracks.isEmpty()) return
-    when {
-        downloaded && source.supportsDownloads -> TextRow(title = "Remove from Downloads") {
-            App.scope.launch { App.downloader.removeAll(tracks.map { it.id }) }
+    if (tracks.isEmpty() || !source.supportsDownloads) return
+    val downloadedIds by App.library.downloadedTrackIds.collectAsState()
+    val onPhone = tracks.filter { it.id in downloadedIds }
+    if (onPhone.size < tracks.size && source.mayDownload) {
+        TextRow(title = addLabel) {
+            App.downloader.enqueue(tracks)
             goBack()
         }
-        !downloaded && source.mayDownload -> TextRow(title = addLabel) {
-            App.downloader.enqueue(tracks)
+    }
+    if (onPhone.isNotEmpty()) {
+        TextRow(title = "Remove from Downloads") {
+            App.scope.launch { App.downloader.removeAll(onPhone.map { it.id }) }
             goBack()
         }
     }

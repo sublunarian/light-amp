@@ -559,7 +559,8 @@ class AppSettings(
      *
      * Chosen from the header on the album lists themselves rather than here —
      * it is a property of that list, not of the app. Ignored when artwork is
-     * off: a grid of empty tiles is worse than the list it replaced.
+     * off altogether: a grid of empty tiles is worse than the list it replaced.
+     * Album Art in Lists doesn't matter: the grid is covers by choice.
      */
     val albumGrid: Pref<Boolean> = bool("pref.albumGrid", false)
 
@@ -601,8 +602,8 @@ class AppSettings(
 
     /**
      * Covers beside list rows: albums, songs, playlists, the queue, search. Off,
-     * lists take the text-only pitch, albums have no grid, and covers are only
-     * fetched as pages open (see CoverUpkeep). Artists' pictures have their own switch.
+     * lists take the text-only pitch, and covers are only fetched as pages open
+     * (see CoverUpkeep) unless an album grid is chosen: a grid shows covers either way. Artists' pictures have their own switch.
      */
     val listArtwork: Pref<Boolean> = bool("pref.listArtwork", true)
 

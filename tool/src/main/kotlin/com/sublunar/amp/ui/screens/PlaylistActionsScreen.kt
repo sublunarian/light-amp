@@ -30,8 +30,6 @@ class PlaylistActionsScreen(
             tracks = App.playlists.playlistTracks(playlistId)
         }
         val list = tracks ?: emptyList()
-        val downloadedIds by App.library.downloadedTrackIds.collectAsState()
-        val fullyDownloaded = list.isNotEmpty() && list.all { it.id in downloadedIds }
         val playlist = App.playlists.allPlaylists.collectAsState().value.firstOrNull { it.id == playlistId }
         // Its name now: it can be renamed from here.
         val name = playlist?.name ?: playlistName
@@ -53,7 +51,7 @@ class PlaylistActionsScreen(
             ActionList {
                 PlayRows(list, onPlay = { notePlaylistPlayed(playlistId) })
                 QueueRows(list)
-                DownloadRow(source, list, fullyDownloaded, "Download Playlist")
+                DownloadRows(source, list, "Download Playlist")
                 // Its page, already editing, in this menu's place.
                 TextRow(title = "Edit") {
                     goBack()

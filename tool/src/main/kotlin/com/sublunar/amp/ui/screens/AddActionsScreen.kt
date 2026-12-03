@@ -31,8 +31,6 @@ class AddActionsScreen(
         val track = remember(tracks, playing, id) {
             tracks.firstOrNull { it.id == id } ?: playing?.takeIf { it.id == id }
         }
-        val downloadedIds by App.library.downloadedTrackIds.collectAsState()
-        val downloaded = id in downloadedIds
 
         ListScreen(
             onBack = { goBack() },
@@ -50,7 +48,7 @@ class AddActionsScreen(
                 AddToPlaylistRow(listOf(track.id)) { goBack() }
                 // Last: a different kind of keeping, and its destructive half
                 // shouldn't sit where a tap aimed at Like might land.
-                DownloadRow(source, listOf(track), downloaded, "Add to Downloads")
+                DownloadRows(source, listOf(track), "Add to Downloads")
             }
         }
     }

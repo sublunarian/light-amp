@@ -39,8 +39,6 @@ class AlbumActionsScreen(
         LaunchedEffect(albumId) { tracks = App.library.getAlbumTracks(albumId) }
         val whole = tracks.orEmpty()
         val list = whole.among(downloadedIdsIf(downloaded))
-        val downloadedIds by App.library.downloadedTrackIds.collectAsState()
-        val fullyDownloaded = whole.isNotEmpty() && whole.all { it.id in downloadedIds }
         val layout by App.settings.layoutMode.state.collectAsState()
 
         ListScreen(
@@ -73,7 +71,7 @@ class AlbumActionsScreen(
                 PlayRows(list, play = !fromAlbumPage)
                 QueueRows(list)
                 if (list.isNotEmpty()) AddToPlaylistRow(list.map { it.id }) { goBack() }
-                DownloadRow(source, whole, fullyDownloaded, "Download Album")
+                DownloadRows(source, whole, "Download Album")
                 if (album != null && album.artist.isNotBlank() && album.artist != onArtistPage) {
                     TextRow(title = "Go to Artist") {
                         openArtist(album.artist, Parent.tab(LibraryTab.ARTISTS), downloaded = downloaded)
@@ -101,8 +99,6 @@ class AlbumAddScreen(
         val source by App.source.collectAsState()
         val albums by App.library.albums.collectAsState()
         val album = remember(albums, albumId) { albums.firstOrNull { it.id == albumId } }
-        val downloadedIds by App.library.downloadedTrackIds.collectAsState()
-        val downloaded = whole.all { it.id in downloadedIds }
 
         ListScreen(onBack = { goBack() }, title = album?.title ?: "Album", headingRows = true) {
             ActionList {
@@ -117,7 +113,7 @@ class AlbumAddScreen(
                 }
                 QueueRows(songs)
                 AddToPlaylistRow(songs.map { it.id }) { goBack() }
-                DownloadRow(source, whole, downloaded, "Download Album")
+                DownloadRows(source, whole, "Download Album")
             }
         }
     }

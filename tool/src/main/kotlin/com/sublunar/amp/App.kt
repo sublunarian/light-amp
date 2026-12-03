@@ -762,9 +762,9 @@ object App {
             scope.launch {
                 settings.artwork.collect { LightDisplayColor.enabled = it != ArtworkMode.NONE }
             }
-            // The lists' covers switched on: fetch what they will now ask for.
+            // The lists' covers switched on, or a grid chosen: fetch what they will now ask for.
             scope.launch {
-                hideListArtwork.drop(1).filter { hidden -> !hidden }.collect { covers.sync("list art on") }
+                albumCoversInLists.drop(1).filter { shown -> shown }.collect { covers.sync("list art on") }
             }
 
             // The client, the database and the source change over together, in
@@ -1063,16 +1063,23 @@ object App {
     }
 
     /**
-     * Read by both album lists — see [AppSettings.albumGrid]. False whenever
-     * albums' covers are off, since the grid is nothing but artwork.
+     * Read by both album lists — see [AppSettings.albumGrid]. False only with
+     * artwork off altogether: the grid is nothing but artwork, and choosing it
+     * is choosing covers, whatever the lists' own switch says.
      */
     val albumGrid: StateFlow<Boolean> by lazy {
-        held(settings.albumGrid.state, hideListArtwork) { grid, hidden -> grid && !hidden }
+        held(settings.albumGrid.state, hideArtwork) { grid, hidden -> grid && !hidden }
     }
 
     /** The same, for an artist's own page — see [AppSettings.artistAlbumGrid]. */
     val artistAlbumGrid: StateFlow<Boolean> by lazy {
-        held(settings.artistAlbumGrid.state, hideListArtwork) { grid, hidden -> grid && !hidden }
+        held(settings.artistAlbumGrid.state, hideArtwork) { grid, hidden -> grid && !hidden }
+    }
+
+    /** Albums' covers shown somewhere in the lists, beside rows or as a grid: what the cover sync fetches for. */
+    val albumCoversInLists: StateFlow<Boolean> by lazy {
+        combine(hideListArtwork, albumGrid, artistAlbumGrid) { hidden, grid, artistGrid -> !hidden || grid || artistGrid }
+            .stateIn(scope, SharingStarted.Eagerly, !hideListArtwork.value || albumGrid.value || artistAlbumGrid.value)
     }
 
     /**

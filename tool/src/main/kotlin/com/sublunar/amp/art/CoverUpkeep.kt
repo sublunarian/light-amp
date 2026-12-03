@@ -67,8 +67,9 @@ class CoverUpkeep(
                 // newest first: those are the covers a run cut short is most
                 // likely to be asked for.
                 val view = LibraryView(source.selectedLibraries, source.hiddenLibraries)
-                // None with the lists' covers off: the pages fetch their own as they open.
-                val albums = if (!settings.listArtwork.first()) {
+                // None with the lists' covers off and no grid chosen: the pages fetch their own as they open.
+                val inLists = settings.listArtwork.first() || settings.albumGrid.first() || settings.artistAlbumGrid.first()
+                val albums = if (!inLists) {
                     emptyList()
                 } else {
                     runCatching { daoFor(source).allAlbumsSnapshot() }

@@ -81,8 +81,6 @@ class TrackActionsScreen(
                 ?: playing?.takeIf { it.id == id }
                 ?: known?.takeIf { it.id == id }
         }
-        val downloadedIds by App.library.downloadedTrackIds.collectAsState()
-        val onPhone = id in downloadedIds
         val queue by App.playback.queue.collectAsState()
         val queueIndexOf = queue.indexOfFirst { it.id == id }
         val inQueue = queueIndexOf >= 0
@@ -181,7 +179,7 @@ class TrackActionsScreen(
                     }
                 }
                 if (!fromPlayer) AddToPlaylistRow(listOf(track.id)) { goBack() }
-                if (showDownload) DownloadRow(source, listOf(track), onPhone, "Add to Downloads")
+                if (showDownload) DownloadRows(source, listOf(track), "Add to Downloads")
                 // Lyrics and the full cover are only offered by the player: they are
                 // things to look at while the track plays.
                 if (onToggleLyrics != null) {

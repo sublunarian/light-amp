@@ -432,7 +432,6 @@ class ArtistActionsScreen(
         val tracks by App.library.tracks.collectAsState()
         val theirs = remember(tracks, name) { App.library.tracksForArtist(name, credit) }
         val artistTracks = theirs.among(downloadedIdsIf(downloaded))
-        val downloadedArtists by App.library.downloadedArtistNames(credit).collectAsState()
 
         ListScreen(onBack = { goBack() }, title = name, headingRows = true) {
             ActionList {
@@ -446,7 +445,7 @@ class ArtistActionsScreen(
                 PlayRows(artistTracks, queueName = name)
                 QueueRows(artistTracks)
                 if (artistTracks.isNotEmpty()) AddToPlaylistRow(artistTracks.map { it.id }) { goBack() }
-                DownloadRow(source, theirs, name in downloadedArtists, "Download All Albums")
+                DownloadRows(source, theirs, "Download All Albums")
             }
         }
     }
@@ -470,7 +469,6 @@ class ArtistAddScreen(
     override fun Content() {
         val liked = name in App.library.likedArtistNames.collectAsState().value
         val source by App.source.collectAsState()
-        val downloadedArtists by App.library.downloadedArtistNames(credit).collectAsState()
 
         ListScreen(onBack = { goBack() }, title = name, headingRows = true) {
             ActionList {
@@ -483,7 +481,7 @@ class ArtistAddScreen(
                 }
                 if (songs.isNotEmpty()) QueueRows(songs)
                 if (songs.isNotEmpty()) AddToPlaylistRow(songs.map { it.id }) { goBack() }
-                DownloadRow(source, theirs, name in downloadedArtists, "Download All Albums")
+                DownloadRows(source, theirs, "Download All Albums")
             }
         }
     }

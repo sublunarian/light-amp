@@ -257,13 +257,14 @@ private class PageSetting(
 /**
  * List or grid.
  *
-* Only album lists have the choice, and only while their covers are on — a grid of
- * blank squares is not a way of looking at anything. The albums tab and an
+* Only album lists have the choice, and only while artwork is on — a grid of
+ * blank squares is not a way of looking at anything. Album Art in Lists off
+ * doesn't take it away: choosing the grid is choosing covers. The albums tab and an
  * artist's discography keep separate answers, so each names its own screen.
  */
 @Composable
 private fun viewOf(page: LibraryPage): PageSetting {
-    val hidden = App.hideListArtwork.collectAsState().value
+    val hidden = App.hideArtwork.collectAsState().value
     val grid = when (page) {
         LibraryPage.ALBUMS -> App.albumGrid.collectAsState().value
         LibraryPage.ARTIST -> App.artistAlbumGrid.collectAsState().value

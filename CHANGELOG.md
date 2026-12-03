@@ -2,54 +2,28 @@
 
 ## Unreleased
 
-### Added
-
-- Tap the artist on an album's page to open theirs.
-- Artist photos at the top of their pages, while artwork is on. Hold one to see it full screen.
-- Add to Playlist in an artist's menu.
-- Search results show the Indicator Icon, as the lists do.
-- Rate artists, on Navidrome and gonic.
-- Rename or delete a playlist from its page's menu, and edit one by holding it in the list.
-- Dots at the bottom of album pages and artists' lists show there's more below.
-- Downloaded Music goes by source, library and artist, with sizes, an A-Z strip and Sort by. Select some to remove with Edit, or All Songs to remove everything.
-- Tap the song that's downloading to see the queue, laid out the same way. Clear songs from it with Edit.
-- Choose which libraries Auto-Download fetches.
-- Album pages show the Indicator Icon beside each song.
-- Songs, albums and artists rated high enough count as favorites, as liked ones do. Choose how many stars in Settings > Library > Favorites.
-- Local Music's page shows how much room its folder takes.
-
 ### Changed
 
-- Artist and album pages have +, Play and Shuffle icons. An album's menu is now its +.
-- Release types on an artist's page are headed like search's, smaller and further left.
-- Album pages have a larger cover, centred at the top of the screen.
-- Albums and artists opened from Downloaded show and play only what's downloaded.
-- Back returns to the page you came from, after you open an album or artist from a link, a menu or search.
-- The home page's icons match the tab icons' sizes.
-- Long titles and names fill each line before they wrap.
-- Like and Rating come first in every menu that has them.
-- While you select songs or edit a playlist, the actions are at the bottom of the page.
-- Deleting a playlist, or removing songs while editing one, asks first on its own page. Amp's other confirmations look the same.
-- Smaller Library Font is gone: lists are always the regular size.
-- The All Songs page is gone from artists' menus.
-- Song Info is a simple centred page, now with the release date. With no artwork in the player, tap the song's name to open it.
-- Built on Light's SDK 0.2.15.
-- Reading the phone's music is much faster: only new or changed songs are read again.
-- Settings are Sources, Library, Data, Downloads and About. Data holds cellular use and both stream qualities.
-- Server addresses, Plex tokens and Bandcamp logins wrap as you type, so all of it shows and a tap moves the cursor to fix it.
-- The Bandcamp password shows as you type it. Saved, it's still hidden.
-- Adding Bandcamp no longer points to the Tool Manager, until it works with tools.
-- With quality set to Original, Apple Lossless songs play and download converted, since the phone can't play them as they are.
-- Removing many downloads at once is much faster.
-- Every row and button gives a tap you can feel.
+- New album and artist pages, a simpler Settings page, and a tap you can feel on
+  every button. Smaller Library Font is gone.
+- Back returns to the page you came from.
+- Long server addresses and logins are easier to type: you can see all of it and
+  tap to fix a mistake.
+- Scanning your phone's music and removing downloads are much faster.
+
+### Added
+
+- Artist photos on artists' pages, and artist ratings on Navidrome and gonic.
+- Downloaded Music is sorted into sources, libraries and artists, with sizes, and
+  you can choose which libraries Auto-Download fetches. Tap the song that's
+  downloading to see the queue and clear songs from it.
+- Songs, albums and artists you rate highly can count as favorites, in
+  Settings > Library > Favorites.
+- Rename, delete and edit playlists from their own pages.
 
 ### Fixed
 
-- The scroll bar stopped short of the bottom on short albums.
-- In album grids, the scroll bar moves smoothly instead of a row at a time.
-- Sync Now could miss new music when the server was slow to answer during its scan.
-- The player showed the play icon while a song was buffering. It now shows pause.
-- A phone song whose file was moved or deleted showed "Waiting for server". It now says "File not found" and the phone's music is read again.
+- Sync Now could miss new music, and several scrolling and display bugs.
 
 ## 0.10.0
 
