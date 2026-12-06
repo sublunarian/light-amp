@@ -87,22 +87,12 @@ fun WelcomeContent(
 }
 
 /**
- * TRIAL: the first-run page as a settings page under an AMP header: the
- * question on the page's first line, and the choices at the settings' size
- * and pitch, centred in the space below it.
+ * TRIAL: the first-run page as a settings page, the question its title, and
+ * the choices at the settings' size and pitch, centred on the page.
  */
 @Composable
 private fun ListOpening(entries: List<AddEntry>, onChoose: (AddEntry) -> Unit, onBack: (() -> Unit)?) {
-    ListScreen(onBack = onBack, title = "AMP") {
-        AppText(
-            "Where is your music?",
-            pxSp(LightType.DETAIL_PX),
-            lineHeight = pxSp(LightType.DETAIL_LINE_PX),
-            role = TextRole.Detail,
-            dim = true,
-            align = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
+    ListScreen(onBack = onBack, title = "Where is your music?") {
         Column(
             modifier = Modifier.fillMaxWidth().weight(1f),
             verticalArrangement = Arrangement.Center,
