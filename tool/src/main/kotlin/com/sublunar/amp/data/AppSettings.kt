@@ -603,10 +603,10 @@ class AppSettings(
     /** Artwork on or off; the places keep their own switches across the two. */
     suspend fun enableArtwork(on: Boolean) {
         if (on && !artworkPlacesChosen.first()) {
-            // The pages, not the player, where a full-width cover takes the
-            // screen, nor the lists: those are each a choice to make.
-            listOf(artistPageArtwork, albumPageArtwork).forEach { it.set(true) }
-            nowPlayingArtwork.set(false)
+            // The player and the album pages, where a cover is the record's
+            // own; artists and the lists are each a choice to make.
+            listOf(nowPlayingArtwork, albumPageArtwork).forEach { it.set(true) }
+            artistPageArtwork.set(false)
             listArtwork.set(false)
             hideArtistImages.set(true)
             artworkPlacesChosen.set(true)

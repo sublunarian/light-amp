@@ -5,12 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.offset
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.IntOffset
 import com.sublunar.amp.ui.currentScale
 import kotlin.math.roundToInt
@@ -34,9 +28,12 @@ import com.thelightphone.sdk.ui.LightIcons
 
 /**
  * A rating set in place, a menu row tall: five of Light's stars centred on the
- * screen, not between the list's margins, which sit off-centre. The whole row
- * takes the tap: a star, or the gap halfway to the next, rates that many;
- * anywhere left of the first clears it, anywhere right of the last is five.
+ * screen, not between the list's margins, which sit off-centre. A star, or the
+ * gap halfway to the next, rates that many; anywhere left of the first clears
+ * it. Right of the last star is nothing: five takes the fifth star itself.
+ *
+ * Only in a list, whose rows start [LIST_EDGE_PX] in: known up front, so the
+ * stars are centred from the first frame rather than moving once laid out.
  */
 @Composable
 fun StarRatingRow(stars: Int, onRate: (Int) -> Unit) {
@@ -47,16 +44,15 @@ fun StarRatingRow(stars: Int, onRate: (Int) -> Unit) {
     val gap = with(LocalDensity.current) { px(STAR_ROW_GAP_PX).toPx() }
     val stars5 = 5 * star + 4 * gap
     val screenWidth = currentScale().windowWidthPx
-    // Where the row starts on screen, so the stars can sit on the screen's middle.
-    var rowLeft by remember { mutableFloatStateOf(0f) }
+    val rowLeft = with(LocalDensity.current) { px(LIST_EDGE_PX).toPx() }
     val first = screenWidth / 2f - rowLeft - stars5 / 2
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(px(LocalHeadingRowPx.current))
-            .onGloballyPositioned { rowLeft = it.positionInWindow().x }
             .pointerInput(first, star, gap) {
                 detectTapGestures { at ->
+                    if (at.x > first + stars5) return@detectTapGestures
                     val rated = if (at.x < first) 0 else ((at.x - first + gap / 2) / (star + gap)).toInt().coerceIn(0, 4) + 1
                     tick()
                     onRate(rated)

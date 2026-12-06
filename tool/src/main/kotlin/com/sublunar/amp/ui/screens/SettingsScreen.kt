@@ -170,10 +170,10 @@ class ArtworkScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
         val artistPhotos = sources.any { it.supportsArtistPhotos }
         // The artists' switch is stored the other way round: see AppSettings.hideArtistImages.
         val places = listOfNotNull(
-            "Album Pages" to settings.albumPageArtwork,
-            ("Artist Pages" to settings.artistPageArtwork).takeIf { artistPhotos },
             "Now Playing" to settings.nowPlayingArtwork,
+            "Album Pages" to settings.albumPageArtwork,
             "Album Art in Lists" to settings.listArtwork,
+            ("Artist Pages" to settings.artistPageArtwork).takeIf { artistPhotos },
             ("Artist Photos in Lists" to null).takeIf { artistPhotos },
         )
         val hideArtistImages by settings.hideArtistImages.state.collectAsState()

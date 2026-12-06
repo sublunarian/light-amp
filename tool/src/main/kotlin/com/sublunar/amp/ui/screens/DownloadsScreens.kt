@@ -99,16 +99,29 @@ private fun RefusedDownloadsRow(source: MusicSource) {
 /**
  * What one server downloads without being asked. Titled "Auto-Download", not after
  * the OfflineMode setting, which sounds like a switch that takes the app offline.
+ *
+ * A mode picked here is saved only on leaving the page: saved, it starts
+ * downloading at once, and with several libraries some may be switched off
+ * first. The library switches save as they are tapped.
  */
 class OfflineModeScreen(
     sealed: SealedLightActivity,
     private val sourceId: String,
 ) : AmpScreen<Unit>(sealed) {
+
+    /** The mode picked on this page, null until one is: on the screen, not in remember{}, to outlive the composition. */
+    private var picked by mutableStateOf<OfflineMode?>(null)
+
+    override fun onScreenDestroy() {
+        val mode = picked ?: return
+        App.scope.launch { App.settings.setSourceOfflineMode(sourceId, mode) }
+    }
+
     @Composable
     override fun Content() {
         val sources by App.settings.sources.state.collectAsState()
         val source = sources.firstOrNull { it.id == sourceId }
-        val current = source?.offlineMode ?: OfflineMode.MANUAL
+        val current = picked ?: source?.offlineMode ?: OfflineMode.MANUAL
         // Which of its libraries it takes, where there is a choice and it takes any.
         val libraries = source?.visibleLibraries.orEmpty().takeIf { it.size > 1 && current != OfflineMode.MANUAL }.orEmpty()
         ListScreen(onBack = { goBack() }, title = "Auto-Download", headingRows = true, settingsPage = true) {
@@ -118,10 +131,7 @@ class OfflineModeScreen(
                         title = offlineModeLabel(mode),
                         subtitle = offlineModeDetail(mode),
                         subtitleLines = MODE_DETAIL_LINES,
-                        onClick = {
-                            App.scope.launch { App.settings.setSourceOfflineMode(sourceId, mode) }
-                            goBack()
-                        },
+                        onClick = { picked = mode },
                         checked = mode == current,
                     )
                 }
