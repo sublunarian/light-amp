@@ -600,6 +600,9 @@ private const val NUMBERED_SUB_LINE_PX = ROW_SUB_LINE_PX
 private const val NUMBERED_ROW_H_PX = ROW_H_PX
 private const val NUMBERED_ROW_TALL_PX = ROW_H_PX + ROW_SUB_LINE_PX - 21
 
+/** The playing track's waveform, in the number's place. */
+private const val WAVEFORM_PX = 41
+
 /** Air between a number's right edge and the title axis: a cover's gap less 8px, as a number is narrower than a cover. */
 private const val NUMBER_GAP_PX = ROW_GAP_PX - 8
 
@@ -625,6 +628,20 @@ fun rememberNumberColumn(numbers: List<Int>): Dp {
     }
     val widest = with(LocalDensity.current) { widestPx.toDp() }
     return widest
+}
+
+/** TRIAL: this row's own number width (or the waveform's), rather than the album's widest. */
+@Composable
+private fun rememberOwnNumberWidth(number: Int, current: Boolean, evenDigits: Boolean): Dp {
+    val style = appTextStyle(
+        pxSp(NUMBERED_TITLE_PX),
+        lineHeight = pxSp(NUMBERED_TITLE_LINE_PX),
+        role = TextRole.Fine,
+        exact = true,
+    ).let { if (evenDigits) it.copy(fontFeatureSettings = "tnum") else it }
+    val measurer = rememberTextMeasurer()
+    val widthPx = remember(number, style) { measurer.measure(number.toString(), style, softWrap = false).size.width }
+    return if (current) px(WAVEFORM_PX) else with(LocalDensity.current) { widthPx.toDp() }
 }
 
 /** Track number (or the waveform while it plays), title, and the lines under it. */
@@ -660,7 +677,12 @@ fun NumberedRow(
     // first, the air above and below its lines as a one-line title's.
     val rowPx = if (subtitle.isNotBlank()) NUMBERED_ROW_TALL_PX else NUMBERED_ROW_H_PX
     val linesPx = NUMBERED_TITLE_LINE_PX + NUMBERED_SUB_LINE_PX * (if (subtitle.isNotBlank()) 2 else 1)
-    val numberLead = numberColumn + px(NUMBER_GAP_PX) + if (markLead) px(LIST_LEAD_PX) else 0.dp
+    // TRIAL: the number set from the mark and the title right after it, so titles
+    // don't line up; optionally with even-width digits.
+    val evenDigits = App.settings.trialEvenWidthNumbers.state.collectAsState().value
+    val afterMark = evenDigits || App.settings.trialNumbersAfterMark.state.collectAsState().value
+    val ownColumn = if (afterMark) rememberOwnNumberWidth(number, current, evenDigits) else numberColumn
+    val numberLead = ownColumn + px(NUMBER_GAP_PX) + if (markLead) px(LIST_LEAD_PX) else 0.dp
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -711,7 +733,7 @@ fun NumberedRow(
                         contentAlignment = Alignment.CenterEnd,
                     ) {
                         if (current) {
-                            AppIcon(AppIcons.Waveform, size = px(41))
+                            AppIcon(AppIcons.Waveform, size = px(WAVEFORM_PX))
                         } else {
                             AppText(
                                 number.toString(),
@@ -722,6 +744,7 @@ fun NumberedRow(
                                 dim = true,
                                 maxLines = 1,
                                 align = TextAlign.End,
+                                evenDigits = evenDigits,
                             )
                         }
                     }
