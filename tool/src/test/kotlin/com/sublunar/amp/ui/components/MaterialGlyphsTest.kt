@@ -108,7 +108,6 @@ class MaterialGlyphsTest {
             Material.AutoMirrored.Filled.Backspace to Icons.AutoMirrored.Filled.Backspace,
             Material.Filled.Album to Icons.Filled.Album,
             Material.Filled.CloudOff to Icons.Filled.CloudOff,
-            Material.Filled.Dns to Icons.Filled.Dns,
             Material.Filled.FavoriteBorder to Icons.Filled.FavoriteBorder,
             Material.Filled.Star to Icons.Filled.Star,
             Material.Filled.StarBorder to Icons.Filled.StarBorder,

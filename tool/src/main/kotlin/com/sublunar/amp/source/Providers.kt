@@ -38,7 +38,4 @@ object Providers {
                 !entry.singleton || existing.none { it.kind == provider.kind }
             }
         }.sortedBy { it.selfHosted }
-
-    /** What the kinds cover, where their names alone don't say. */
-    val addNotes: List<String> get() = all.mapNotNull { it.ui.addNote }
 }

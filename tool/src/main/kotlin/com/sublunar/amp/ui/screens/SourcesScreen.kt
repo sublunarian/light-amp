@@ -11,7 +11,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import com.sublunar.amp.App
 import com.sublunar.amp.data.MusicSource
 import com.sublunar.amp.data.SyncState
@@ -19,7 +18,6 @@ import com.sublunar.amp.log.Log
 import com.sublunar.amp.log.logRef
 import com.sublunar.amp.source.AddAction
 import com.sublunar.amp.source.AddEntry
-import com.sublunar.amp.source.AddIcon
 import com.sublunar.amp.source.PendingServer
 import com.sublunar.amp.source.Providers
 import com.sublunar.amp.ui.components.AppIcon
@@ -356,27 +354,7 @@ class AddSourceScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
     @Composable
     override fun Content() {
         val sources by App.settings.sources.state.collectAsState()
-        val listOpening by App.settings.trialListOpening.state.collectAsState()
-        val leftOpening by App.settings.trialLeftOpening.state.collectAsState()
-
-        if (listOpening || leftOpening) {
-            SourceChoices("Add Source", Providers.addEntries(sources), { begin(it, thenBack = true) }, onBack = { goBack() }, centred = false)
-            return
-        }
-        ListScreen(onBack = { goBack() }, title = "Add Source", headingRows = true) {
-            ScrollableList {
-                Providers.addNotes.forEach { note -> item { SectionLabel(note) } }
-                Providers.addEntries(sources).forEach { entry ->
-                    item {
-                        TextRow(
-                            title = entry.label,
-                            leading = { AppIcon(entry.icon.vector, size = px(56)) },
-                            onClick = { begin(entry, thenBack = true) },
-                        )
-                    }
-                }
-            }
-        }
+        SourceChoices("Add Source", Providers.addEntries(sources), { begin(it, thenBack = true) }, onBack = { goBack() })
     }
 }
 
@@ -396,16 +374,9 @@ internal fun SimpleLightScreen<*>.begin(entry: AddEntry, thenBack: Boolean) {
                 App.settings.setActiveSource(source.id)
             }
             if (thenBack) goBack()
-            action.after?.let { go(it) }
         }
     }
 }
-
-private val AddIcon.vector: ImageVector
-    get() = when (this) {
-        AddIcon.PHONE -> AppIcons.Smartphone
-        AddIcon.SERVER -> AppIcons.Dns
-    }
 
 /** Where a source's music comes from, for the row that names it. */
 private fun subtitleFor(source: MusicSource): String =

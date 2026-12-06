@@ -85,8 +85,6 @@ class LibrarySettingsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(seale
         val rowMark by App.settings.rowMark.state.collectAsState()
         val favoriteRating by App.settings.favoriteRating.state.collectAsState()
         val sources by App.settings.sources.state.collectAsState()
-        val listOpening by App.settings.trialListOpening.state.collectAsState()
-        val leftOpening by App.settings.trialLeftOpening.state.collectAsState()
 
         ListScreen(onBack = { goBack() }, title = "Library", headingRows = true) {
             ScrollableList {
@@ -106,17 +104,6 @@ class LibrarySettingsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(seale
                 }
                 item { TextRow(title = "Artwork") { go { ArtworkScreen(it) } } }
                 item { TextRow(title = "Library Home") { go { HomeLayoutScreen(it) } } }
-                item {
-                    ToggleRow("Trial: List Opening Page", listOpening) {
-                        App.scope.launch { App.settings.trialListOpening.set(!listOpening) }
-                    }
-                }
-                item {
-                    ToggleRow("Trial: Left-Aligned Opening Page", leftOpening) {
-                        App.scope.launch { App.settings.trialLeftOpening.set(!leftOpening) }
-                    }
-                }
-                item { TextRow(title = "Preview Opening Page") { go { WelcomePreviewScreen(it) } } }
             }
         }
     }

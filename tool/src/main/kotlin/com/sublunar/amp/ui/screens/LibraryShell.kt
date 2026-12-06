@@ -269,7 +269,8 @@ private fun SimpleLightScreen<*>.libraryNotices(empty: Boolean): List<@Composabl
 private fun phoneLibraryEmptyText(empty: Boolean): String? {
     val onPhone = App.source.collectAsState().value.phoneLibrary != null
     val syncing = App.librarySync.syncState.collectAsState().value.syncing
-    return if (onPhone && empty && !syncing) "Add music from a computer, through LightOS's Tool Manager." else null
+    return if (onPhone && empty && !syncing) "Add music from a computer. Open the phone's Settings, find Tool Manager and follow the instructions. " +
+            "Add music to Amp's Music folder from your computer." else null
 }
 
 private val ALBUMS_PHASE = Regex("""Albums (\d+)/(\d+)""")

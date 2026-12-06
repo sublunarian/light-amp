@@ -7,7 +7,6 @@ import com.sublunar.amp.data.SourceKind
 import com.sublunar.amp.data.StreamFormat
 import com.sublunar.amp.source.AddAction
 import com.sublunar.amp.source.AddEntry
-import com.sublunar.amp.source.AddIcon
 import com.sublunar.amp.source.ConnectionRow
 import com.sublunar.amp.source.SourceCapabilities
 import com.sublunar.amp.source.SourceProvider
@@ -93,7 +92,7 @@ object JellyfinProvider : SourceProvider {
 private const val SIGN_OUT_TIMEOUT_MS = 5_000L
 
 private object JellyfinUi : SourceUi {
-    override val addEntries = listOf(AddEntry("Jellyfin Server", AddIcon.SERVER, AddAction.OpenScreen { JellyfinLinkScreen(it) }))
+    override val addEntries = listOf(AddEntry("Jellyfin Server", AddAction.OpenScreen { JellyfinLinkScreen(it) }))
 
     // Signing in again, here rather than by logging out and adding the
     // server anew, keeps its library and downloads.

@@ -84,43 +84,6 @@ object Icons {
             }
         }
 
-        val Dns: ImageVector by glyph("Filled.Dns") {
-            shape {
-                moveTo(20.0f, 13.0f)
-                horizontalLineTo(4.0f)
-                curveToRelative(-0.55f, 0.0f, -1.0f, 0.45f, -1.0f, 1.0f)
-                verticalLineToRelative(6.0f)
-                curveToRelative(0.0f, 0.55f, 0.45f, 1.0f, 1.0f, 1.0f)
-                horizontalLineToRelative(16.0f)
-                curveToRelative(0.55f, 0.0f, 1.0f, -0.45f, 1.0f, -1.0f)
-                verticalLineToRelative(-6.0f)
-                curveToRelative(0.0f, -0.55f, -0.45f, -1.0f, -1.0f, -1.0f)
-                close()
-                moveTo(7.0f, 19.0f)
-                curveToRelative(-1.1f, 0.0f, -2.0f, -0.9f, -2.0f, -2.0f)
-                reflectiveCurveToRelative(0.9f, -2.0f, 2.0f, -2.0f)
-                reflectiveCurveToRelative(2.0f, 0.9f, 2.0f, 2.0f)
-                reflectiveCurveToRelative(-0.9f, 2.0f, -2.0f, 2.0f)
-                close()
-                moveTo(20.0f, 3.0f)
-                horizontalLineTo(4.0f)
-                curveToRelative(-0.55f, 0.0f, -1.0f, 0.45f, -1.0f, 1.0f)
-                verticalLineToRelative(6.0f)
-                curveToRelative(0.0f, 0.55f, 0.45f, 1.0f, 1.0f, 1.0f)
-                horizontalLineToRelative(16.0f)
-                curveToRelative(0.55f, 0.0f, 1.0f, -0.45f, 1.0f, -1.0f)
-                verticalLineTo(4.0f)
-                curveToRelative(0.0f, -0.55f, -0.45f, -1.0f, -1.0f, -1.0f)
-                close()
-                moveTo(7.0f, 9.0f)
-                curveToRelative(-1.1f, 0.0f, -2.0f, -0.9f, -2.0f, -2.0f)
-                reflectiveCurveToRelative(0.9f, -2.0f, 2.0f, -2.0f)
-                reflectiveCurveToRelative(2.0f, 0.9f, 2.0f, 2.0f)
-                reflectiveCurveToRelative(-0.9f, 2.0f, -2.0f, 2.0f)
-                close()
-            }
-        }
-
         val FavoriteBorder: ImageVector by glyph("Filled.FavoriteBorder") {
             shape {
                 moveTo(16.5f, 3.0f)

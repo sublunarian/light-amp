@@ -7,7 +7,6 @@ import com.sublunar.amp.data.SourceKind
 import com.sublunar.amp.data.StreamFormat
 import com.sublunar.amp.source.AddAction
 import com.sublunar.amp.source.AddEntry
-import com.sublunar.amp.source.AddIcon
 import com.sublunar.amp.source.ConnectionRow
 import com.sublunar.amp.source.SourceCapabilities
 import com.sublunar.amp.source.SourceProvider
@@ -98,7 +97,7 @@ object PlexProvider : SourceProvider {
 internal fun relocationOrder(source: MusicSource): List<String> = (source.connections - source.baseUrl) + source.baseUrl
 
 private object PlexUi : SourceUi {
-    override val addEntries = listOf(AddEntry("Plex Server", AddIcon.SERVER, AddAction.OpenScreen { PlexLinkScreen(it) }))
+    override val addEntries = listOf(AddEntry("Plex Server", AddAction.OpenScreen { PlexLinkScreen(it) }))
 
     // Plex signs in by token, so there are no fields to edit: a different
     // server or account means linking again, which updates this source in

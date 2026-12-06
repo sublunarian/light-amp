@@ -109,7 +109,6 @@ object AppIcons {
     val Bluetooth: ImageVector @Composable get() = ImageVector.vectorResource(LightIcons.BLUETOOTH.drawableResource)
     val Smartphone = Icons.Filled.Smartphone
     val Speaker = SpeakerSymbol
-    val Dns = Icons.Filled.Dns
     /** LightOS's own trash. */
     val DeleteOutline: ImageVector @Composable get() = ImageVector.vectorResource(LightIcons.TRASH.drawableResource)
     /** A sort's direction, in Light's arrow — see LightArrowUp. */

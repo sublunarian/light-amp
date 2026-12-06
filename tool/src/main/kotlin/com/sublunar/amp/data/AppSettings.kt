@@ -386,12 +386,6 @@ class AppSettings(
     val playlistSort: Pref<PlaylistSort> = enum("pref.playlistSort", PlaylistSort.NAME)
 
     // Inverts each tab's sort; re-tapping the selected option flips it.
-    /** TRIAL: the first-run page as a settings list, "Where is your music?", rather than centred buttons. */
-    val trialListOpening: Pref<Boolean> = bool("pref.trialListOpening", false)
-
-    /** TRIAL: the first-run page laid out as Add Source is, from the top and left-aligned. */
-    val trialLeftOpening: Pref<Boolean> = bool("pref.trialLeftOpening", false)
-
     val albumSortReversed: Pref<Boolean> = bool("pref.albumSortReversed", false)
     val songSortReversed: Pref<Boolean> = bool("pref.songSortReversed", false)
     val artistSortReversed: Pref<Boolean> = bool("pref.artistSortReversed", false)

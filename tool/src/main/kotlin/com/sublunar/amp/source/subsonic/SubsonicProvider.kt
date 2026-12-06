@@ -9,7 +9,6 @@ import com.sublunar.amp.data.allows
 import com.sublunar.amp.data.promises
 import com.sublunar.amp.source.AddAction
 import com.sublunar.amp.source.AddEntry
-import com.sublunar.amp.source.AddIcon
 import com.sublunar.amp.source.ConnectionRow
 import com.sublunar.amp.source.SourceCapabilities
 import com.sublunar.amp.source.SourceProvider
@@ -96,22 +95,16 @@ private object SubsonicUi : SourceUi {
     override val addEntries = listOf(
         AddEntry(
             "Bandcamp",
-            AddIcon.SERVER,
             AddAction.OpenScreen { ServerScreen(it, sourceId = null, bandcamp = true) },
             selfHosted = false,
         ),
         AddEntry(
             "Subsonic Server",
-            AddIcon.SERVER,
             AddAction.OpenScreen { ServerScreen(it, sourceId = null) },
             detail = "Navidrome, gonic and others",
         ),
     )
 
-    // Named because "Subsonic" is the protocol, not the thing most people
-    // run — someone with a Navidrome server needs telling that the Subsonic
-    // choice is theirs.
-    override val addNote = "Subsonic covers Navidrome, Airsonic and Ampache"
 
     override fun connection(source: MusicSource) = ConnectionRow(open = { ServerScreen(it, sourceId = source.id) })
 }

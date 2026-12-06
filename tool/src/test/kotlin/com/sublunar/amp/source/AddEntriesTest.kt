@@ -18,7 +18,6 @@ class AddEntriesTest {
     fun `with no sources, every way to add one, in order`() {
         val entries = Providers.addEntries(emptyList())
         assertEquals(labels, entries.map { it.label })
-        assertEquals(listOf(AddIcon.PHONE) + List(4) { AddIcon.SERVER }, entries.map { it.icon })
     }
 
     @Test
@@ -38,7 +37,10 @@ class AddEntriesTest {
     }
 
     @Test
-    fun `what the kinds cover is one line, about Subsonic`() {
-        assertEquals(listOf("Subsonic covers Navidrome, Airsonic and Ampache"), Providers.addNotes)
+    fun `only Subsonic says what it covers`() {
+        assertEquals(
+            listOf(null, null, null, null, "Navidrome, gonic and others"),
+            Providers.addEntries(emptyList()).map { it.detail },
+        )
     }
 }

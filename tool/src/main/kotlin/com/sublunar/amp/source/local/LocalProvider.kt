@@ -7,7 +7,6 @@ import com.sublunar.amp.data.SourceKind
 import com.sublunar.amp.data.StreamFormat
 import com.sublunar.amp.source.AddAction
 import com.sublunar.amp.source.AddEntry
-import com.sublunar.amp.source.AddIcon
 import com.sublunar.amp.source.ConnectionRow
 import com.sublunar.amp.source.PhoneLibrary
 import com.sublunar.amp.source.SourceCapabilities
@@ -65,8 +64,7 @@ private object LocalUi : SourceUi {
     override val addEntries = listOf(
         AddEntry(
             "Local Music",
-            AddIcon.PHONE,
-            AddAction.AddAtOnce(source = { LocalProvider.newSource() }, after = { LocalMusicIntroScreen(it) }),
+            AddAction.AddAtOnce(source = { LocalProvider.newSource() }),
             singleton = true,
             selfHosted = false,
         ),

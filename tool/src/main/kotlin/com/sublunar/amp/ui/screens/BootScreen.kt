@@ -125,7 +125,6 @@ class BootScreen(private val sealed: SealedLightActivity) : LightScreen<Unit, Bo
             // No source yet, so none to leave out of the choices.
             BootState.NeedsLogin -> WelcomeContent(
                 entries = Providers.addEntries(emptyList()),
-                notes = Providers.addNotes,
                 onChoose = { begin(it, thenBack = false) },
             )
             BootState.Ready -> {
