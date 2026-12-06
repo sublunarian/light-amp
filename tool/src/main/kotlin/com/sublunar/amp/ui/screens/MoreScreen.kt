@@ -410,17 +410,16 @@ class AboutScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
                 AppText(
                     "Amp will always remain free and private for all Light users. " +
                         "Please consider supporting by sponsoring me on GitHub, or buying me a vinyl!",
-                    pxSp(LightType.PARAGRAPH_PX),
-                    lineHeight = pxSp(LightType.PARAGRAPH_LINE_PX),
+                    pxSp(LightType.DETAIL_PX),
+                    lineHeight = pxSp(LightType.DETAIL_LINE_PX),
                     align = TextAlign.Center,
-                    balanced = true,
                     modifier = Modifier.padding(top = px(54)),
                 )
                 // A tool can neither open a browser nor hand LightOS a link, so
                 // each opens as a QR code for another phone's camera. Centred in
                 // what the page has left below the paragraph, a line nearer it.
                 Column(
-                    modifier = Modifier.weight(1f).offset(y = -px(LightType.PARAGRAPH_LINE_PX)),
+                    modifier = Modifier.weight(1f).offset(y = -px(LightType.DETAIL_LINE_PX)),
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {

@@ -39,19 +39,19 @@ class QrScreen(
 }
 
 /**
- * Dark on light whatever the theme, as cameras expect, with the four-module
+ * Light modules on black, as the LP3 draws everything, with the four-module
  * quiet zone the standard asks for. Modules are whole pixels, so edges stay sharp.
  */
 @Composable
 private fun QrPicture(qr: QrCode) {
     Canvas(modifier = Modifier.fillMaxWidth().aspectRatio(1f)) {
-        drawRect(Color.White)
+        drawRect(Color.Black)
         val modules = qr.size + 2 * QUIET_ZONE
         val module = (size.minDimension / modules).toInt().toFloat()
         val origin = (size.minDimension - module * modules) / 2 + module * QUIET_ZONE
         for (y in 0 until qr.size) for (x in 0 until qr.size) {
             if (!qr[x, y]) continue
-            drawRect(Color.Black, Offset(origin + x * module, origin + y * module), Size(module, module))
+            drawRect(Color.White, Offset(origin + x * module, origin + y * module), Size(module, module))
         }
     }
 }
