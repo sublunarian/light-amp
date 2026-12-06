@@ -1,5 +1,6 @@
 package com.sublunar.amp.ui.screens
 
+import com.sublunar.amp.data.primaryAlbumArtist
 import com.sublunar.amp.ui.SDK_GREY
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -380,18 +381,22 @@ class NowPlayingScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                // A tap opens the text whole.
-                Column(
-                    modifier = Modifier.fillMaxWidth().appClickable { go { SongInfoScreen(it, current) } },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    // Artist above the song, album below it, each one line, cut
-                    // where too long: only the title takes a second. A status
-                    // ("Buffering…") stands in for the album.
-                    HeroLine(current.artist, HERO_SIDE_PX, HERO_SIDE_LINE_PX, dim = true)
-                    HeroTitle(current.title)
-                    HeroLine(status ?: current.album, HERO_SIDE_PX, HERO_SIDE_LINE_PX, dim = true)
-                }
+                // Artist above the song, album below it, each one line, cut
+                // where too long: only the title takes a second. A status
+                // ("Buffering…") stands in for the album. Each line goes where
+                // the menu's rows would: the artist and album to their pages
+                // (the artist as Go to Artist picks it), the title to Song Info,
+                // which has every line whole.
+                val artist = current.primaryAlbumArtist()
+                HeroLine(
+                    current.artist, HERO_SIDE_PX, HERO_SIDE_LINE_PX, dim = true,
+                    onClick = { openArtist(artist, Parent.tab(LibraryTab.ARTISTS)) },
+                )
+                HeroTitle(current.title, onClick = { go { SongInfoScreen(it, current) } })
+                HeroLine(
+                    status ?: current.album, HERO_SIDE_PX, HERO_SIDE_LINE_PX, dim = true,
+                    onClick = current.albumId?.let { id -> { openAlbum(id, Parent.artist(artist)) } },
+                )
             }
         }
     }
@@ -402,7 +407,7 @@ class NowPlayingScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
      * other lines do: see HERO_TITLE_WRAP_LINE_PX.
      */
     @Composable
-    private fun HeroTitle(text: String) {
+    private fun HeroTitle(text: String, onClick: () -> Unit) {
         if (text.isBlank()) return
         AppText(
             text,
@@ -412,12 +417,19 @@ class NowPlayingScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
             maxLines = HERO_TITLE_LINES,
             align = TextAlign.Center,
             lineHeightOverride = pxSp(HERO_TITLE_WRAP_LINE_PX),
-            modifier = Modifier.fillMaxWidth().padding(vertical = px(HERO_TITLE_PAD_PX)),
+            modifier = Modifier.fillMaxWidth().appClickable(onClick = onClick).padding(vertical = px(HERO_TITLE_PAD_PX)),
         )
     }
 
     @Composable
-    private fun HeroLine(text: String, sizePx: Int, linePx: Int, dim: Boolean, maxLines: Int = 1) {
+    private fun HeroLine(
+        text: String,
+        sizePx: Int,
+        linePx: Int,
+        dim: Boolean,
+        maxLines: Int = 1,
+        onClick: (() -> Unit)? = null,
+    ) {
         if (text.isBlank()) return
         AppText(
             text,
@@ -428,7 +440,7 @@ class NowPlayingScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
             // Cut, not scrolled, as the stock tools do; Song Info has it whole.
             maxLines = maxLines,
             align = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().let { if (onClick == null) it else it.appClickable(onClick = onClick) },
         )
     }
 
