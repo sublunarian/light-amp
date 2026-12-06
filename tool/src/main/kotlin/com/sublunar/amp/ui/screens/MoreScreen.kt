@@ -379,9 +379,8 @@ class AboutScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
     override fun Content() {
         // No title: the page says what it is.
         ListScreen(onBack = { goBack() }, title = "", headingRows = true) {
-            // A line higher than the padding alone would set it.
             Column(
-                modifier = Modifier.fillMaxSize().padding(px(40)).offset(y = -px(LightType.DETAIL_LINE_PX)),
+                modifier = Modifier.fillMaxSize().padding(px(40)),
                 verticalArrangement = Arrangement.spacedBy(px(26)),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -392,7 +391,8 @@ class AboutScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
                     verticalArrangement = Arrangement.spacedBy(px(26)),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    AppText("AMP", pxSp(LightType.HEADING_PX))
+                    // A line higher than its place in the column; the rest stays put.
+                    AppText("AMP", pxSp(LightType.HEADING_PX), modifier = Modifier.offset(y = -px(LightType.DETAIL_LINE_PX)))
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         AppText("by sublunarian", pxSp(BYLINE_PX), dim = true)
                         AppText("Version ${BuildConfig.VERSION_NAME}", pxSp(LightType.DETAIL_PX), dim = true)
