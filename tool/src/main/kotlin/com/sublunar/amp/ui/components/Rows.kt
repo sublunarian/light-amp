@@ -208,7 +208,8 @@ fun TrackRow(
 /** The row's mark, as [AppSettings.rowMark] chooses: a heart where [liked], Light's arrow where [downloaded]. */
 @Composable
 private fun RowMarkGlyph(downloaded: Boolean, liked: Boolean, modifier: Modifier = Modifier) {
-    when (App.settings.rowMark.state.collectAsState().value) {
+    val sources by App.settings.sources.state.collectAsState()
+    when (App.settings.rowMark.state.collectAsState().value.among(sources)) {
         // Light's own arrow (as the stock Podcasts tool marks a download), white
         // as the row's own text.
         RowMark.DOWNLOADED -> if (downloaded) {
@@ -220,7 +221,6 @@ private fun RowMarkGlyph(downloaded: Boolean, liked: Boolean, modifier: Modifier
             )
         }
         RowMark.LIKED -> if (liked) AppIcon(AppIcons.LikedMark, size = px(DOWNLOAD_MARK_PX), modifier = modifier)
-        RowMark.NONE -> Unit
     }
 }
 

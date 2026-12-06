@@ -89,9 +89,9 @@ class LibrarySettingsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(seale
         ListScreen(onBack = { goBack() }, title = "Library", headingRows = true) {
             ScrollableList {
                 item { TextRow(title = "Library Home") { go { HomeLayoutScreen(it) } } }
-                // Only where there is something to mark: favorites, or music
-                // that can be downloaded rather than being on the phone already.
-                if (sources.any { it.supportsLikes || it.supportsRatings || it.supportsDownloads }) {
+                // A choice only where something can be downloaded: elsewhere
+                // (the phone's own music) the mark is favorites.
+                if (sources.any { it.supportsDownloads }) {
                     item {
                         TextRow(title = "Indicator Icon", value = rowMark.label) { go { RowMarkScreen(it) } }
                     }

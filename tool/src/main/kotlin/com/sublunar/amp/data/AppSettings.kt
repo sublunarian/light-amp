@@ -131,11 +131,17 @@ enum class FavoriteRating(val stars: Int) {
     }
 }
 
-/** What the margin before a list's rows marks. Stored by name: never rename one. */
+/**
+ * What the margin before a list's rows marks. Stored by name: never rename one.
+ * A stored name no longer here (NONE, dropped in 1.0.1) reads as the default.
+ */
 enum class RowMark(val label: String) {
     LIKED("Favorites"),
-    DOWNLOADED("Downloaded"),
-    NONE("None"),
+    DOWNLOADED("Downloaded");
+
+    /** Downloads only mark anything where a source can download: elsewhere it is favorites. */
+    fun among(sources: List<MusicSource>): RowMark =
+        if (sources.any { it.supportsDownloads }) this else LIKED
 }
 
 /** The Playlists list's orders, as its menu lists them. Stored by name: never rename one. */

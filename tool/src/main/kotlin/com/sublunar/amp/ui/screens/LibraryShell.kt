@@ -162,7 +162,8 @@ private fun SimpleLightScreen<*>.TabHeader(tab: LibraryTab) {
     val liked = likedOnly(tab)
     val title = tabTitle(tab, liked)
     // Ratings decide favorites, and the marks beside a list's rows.
-    val marksFavorites = App.settings.rowMark.state.collectAsState().value == RowMark.LIKED
+    val sources = App.settings.sources.state.collectAsState().value
+    val marksFavorites = App.settings.rowMark.state.collectAsState().value.among(sources) == RowMark.LIKED
     LaunchedEffect(tab, liked, marksFavorites) {
         if (liked || (marksFavorites && tab != LibraryTab.PLAYLISTS)) App.library.refreshFavoriteRatings()
     }

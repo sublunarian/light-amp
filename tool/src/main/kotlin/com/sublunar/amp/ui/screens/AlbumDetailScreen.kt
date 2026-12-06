@@ -1,6 +1,5 @@
 package com.sublunar.amp.ui.screens
 
-import com.sublunar.amp.data.RowMark
 import com.sublunar.amp.ui.SDK_GREY
 import com.sublunar.amp.data.shuffled
 import com.sublunar.amp.data.workTitles
@@ -83,8 +82,6 @@ class AlbumDetailScreen(
         val album = remember(albums, albumId) { albums.firstOrNull { it.id == albumId } }
         val current by App.playback.currentTrack.collectAsState()
         val artworkHidden by App.hideAlbumPageArtwork.collectAsState()
-        // The lists' mark beside each song, in their margin; with none chosen, the songs keep the room.
-        val trackMarks = App.settings.rowMark.state.collectAsState().value != RowMark.NONE
         val downloadedIds by App.library.downloadedTrackIds.collectAsState()
         // Likes changed since the songs were read: see LibraryRepository.songLikes.
         val songLikes by App.library.songLikes.collectAsState()
@@ -243,7 +240,7 @@ class AlbumDetailScreen(
                                 selected = if (selection.active) track.id in selection.selected else null,
                                 coverArtId = track.coverArtId,
                                 numberColumn = numberColumn,
-                                markLead = trackMarks,
+                                markLead = true,
                                 downloaded = track.id in downloadedIds,
                                 liked = (songLikes[track.id] ?: track.liked) || favoriteRule.rated(track.rating),
                                 onClick = {
