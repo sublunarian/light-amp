@@ -30,6 +30,8 @@ fun ListScreen(
     headingRows: Boolean = false,
     /** Rows at an artless library list's type and pitch, for a page of things to listen to — see [LocalMenuListType]. */
     listRows: Boolean = false,
+    /** A page under Settings: its one-line rows six to the screen, not seven — see [SETTINGS_ROW_PX]. */
+    settingsPage: Boolean = false,
     rightAction: HeaderAction? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -37,6 +39,7 @@ fun ListScreen(
         CompositionLocalProvider(
             LocalMenuHeading provides headingRows,
             LocalMenuListType provides if (listRows) ROW_TYPE else null,
+            LocalHeadingRowPx provides if (settingsPage) SETTINGS_ROW_PX else HEADING_ROW_PX,
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 AppHeader(

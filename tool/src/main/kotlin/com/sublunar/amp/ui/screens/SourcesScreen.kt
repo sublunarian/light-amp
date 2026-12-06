@@ -181,7 +181,7 @@ class LibraryVisibilityScreen(
         val sources by App.settings.sources.state.collectAsState()
         val source = sources.firstOrNull { it.id == sourceId }
 
-        ListScreen(onBack = { leave() }, title = if (adding) "Choose Libraries" else "Library", headingRows = true) {
+        ListScreen(onBack = { leave() }, title = if (adding) "Choose Libraries" else "Library", headingRows = true, settingsPage = true) {
             ScrollableList {
                 if (source == null) return@ScrollableList
                 item {
@@ -292,7 +292,7 @@ class SourceListScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
         val active by App.settings.activeSource.state.collectAsState()
         val sync by App.librarySync.syncState.collectAsState()
 
-        ListScreen(onBack = { goBack() }, title = "Sources", headingRows = true) {
+        ListScreen(onBack = { goBack() }, title = "Sources", headingRows = true, settingsPage = true) {
             ScrollableList {
                 active?.let { inUse -> item(key = "sync") { SyncRow(inUse, sync) } }
                 items(sources, key = { it.id }) { source ->
@@ -359,7 +359,7 @@ class AddSourceScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
     override fun Content() {
         val sources by App.settings.sources.state.collectAsState()
 
-        ListScreen(onBack = { goBack() }, title = "Add Source", headingRows = true) {
+        ListScreen(onBack = { goBack() }, title = "Add Source", headingRows = true, settingsPage = true) {
             ScrollableList {
                 Providers.addNotes.forEach { note -> item { SectionLabel(note) } }
                 Providers.addEntries(sources).forEach { entry ->
@@ -428,7 +428,7 @@ class SourceDetailScreen(
             folderBytes = source?.phoneLibrary?.bytesUsed()
         }
 
-        ListScreen(onBack = { goBack() }, title = source?.name ?: "Source", headingRows = true) {
+        ListScreen(onBack = { goBack() }, title = source?.name ?: "Source", headingRows = true, settingsPage = true) {
             ScrollableList {
                 if (source == null) return@ScrollableList
                 // How this kind of source is reached is its own to say — see

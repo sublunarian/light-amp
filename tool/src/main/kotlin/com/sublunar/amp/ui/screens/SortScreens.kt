@@ -17,7 +17,6 @@ import com.sublunar.amp.ui.components.AppIcons
 import com.sublunar.amp.ui.components.ListScreen
 import com.sublunar.amp.ui.components.ScrollAnchors
 import com.sublunar.amp.ui.components.ScrollableList
-import com.sublunar.amp.ui.components.SectionLabel
 import com.sublunar.amp.ui.components.TextRow
 import com.sublunar.amp.ui.px
 import com.thelightphone.sdk.SealedLightActivity
@@ -139,7 +138,6 @@ class SortScreen(
             headingRows = true,
         ) {
             ScrollableList {
-                item { SectionLabel("Tap the current sort again to reverse it") }
                 items(shown) { option ->
                     val selected = option == current
                     TextRow(

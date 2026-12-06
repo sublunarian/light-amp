@@ -111,7 +111,7 @@ class OfflineModeScreen(
         val current = source?.offlineMode ?: OfflineMode.MANUAL
         // Which of its libraries it takes, where there is a choice and it takes any.
         val libraries = source?.visibleLibraries.orEmpty().takeIf { it.size > 1 && current != OfflineMode.MANUAL }.orEmpty()
-        ListScreen(onBack = { goBack() }, title = "Auto-Download", headingRows = true) {
+        ListScreen(onBack = { goBack() }, title = "Auto-Download", headingRows = true, settingsPage = true) {
             ScrollableList {
                 items(OfflineMode.entries.toList()) { mode ->
                     TextRow(
@@ -158,7 +158,7 @@ class CellularScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
         val cellularQualities = ServerSetting.CELLULAR.servers(sources)
         // For a network that can't keep up with the original: only servers that can convert.
         val wifiQualities = ServerSetting.WIFI.servers(sources)
-        ListScreen(onBack = { goBack() }, title = "Data", headingRows = true) {
+        ListScreen(onBack = { goBack() }, title = "Data", headingRows = true, settingsPage = true) {
             ScrollableList {
                 item {
                     // The phone's own music asks the internet too: lrclib.net for its lyrics.
@@ -213,7 +213,7 @@ class SizeLimitScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
             listOf(1L, 2L, 5L, 10L, 20L, 32L, 48L).map { it * gb }.filter { it < max } + listOf(max)
         }
 
-        ListScreen(onBack = { goBack() }, title = "Storage Limit", headingRows = true) {
+        ListScreen(onBack = { goBack() }, title = "Storage Limit", headingRows = true, settingsPage = true) {
             ScrollableList {
                 // What the limit holds and what's left, because a limit is chosen against both.
                 item {

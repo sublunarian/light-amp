@@ -422,7 +422,6 @@ class ShelfSortScreen(sealed: SealedLightActivity, private val queued: Boolean) 
             headingRows = true,
         ) {
             ScrollableList {
-                item { SectionLabel("Tap the current sort again to reverse it") }
                 items(options) { option ->
                     val selected = option == sort
                     TextRow(

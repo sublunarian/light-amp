@@ -33,7 +33,6 @@ import androidx.compose.foundation.lazy.items
 import com.sublunar.amp.ui.components.ListScreen
 import com.sublunar.amp.ui.components.TextRow
 import com.sublunar.amp.ui.components.AppIcon
-import com.sublunar.amp.ui.components.SectionLabel
 import com.sublunar.amp.data.Track
 import com.sublunar.amp.data.shuffled
 import com.sublunar.amp.ui.components.AppHeader
@@ -544,7 +543,6 @@ class PlaylistTrackSortScreen(
         val (sort, reversed) = playlistSortOf(sortKey)
         ListScreen(onBack = { goBack() }, title = "Sort by", subtitle = "Songs", headingRows = true) {
             ScrollableList {
-                item { SectionLabel("Tap the current sort again to reverse it") }
                 items(PlaylistTrackSort.entries) { option ->
                     val selected = option == sort
                     TextRow(

@@ -718,7 +718,6 @@ class ArtistAlbumOrderScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(seal
         val reversed by App.settings.artistAlbumOrderReversed.state.collectAsState()
         ListScreen(onBack = { goBack() }, title = "Sort by", subtitle = "Records", headingRows = true) {
             ScrollableList {
-                item { SectionLabel("Tap the current sort again to reverse it") }
                 items(ArtistAlbumOrder.entries) { option ->
                     val selected = option == order
                     TextRow(

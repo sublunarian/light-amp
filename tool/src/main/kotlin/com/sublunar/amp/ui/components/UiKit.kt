@@ -284,7 +284,7 @@ fun TextRow(
     val pitch = when {
         !oneLine -> null
         list != null -> list.oneLinePx
-        heading -> HEADING_ROW_PX
+        heading -> LocalHeadingRowPx.current
         else -> null
     }
     Row(
@@ -393,6 +393,12 @@ private const val MENU_PAD_PX = 32
 
 /** Seven to the 1080px under the header, rather than the 160 the padding would give. */
 internal const val HEADING_ROW_PX = 154
+
+/** Six to the 1080px under the header: the pages under Settings, roomier than the menus. */
+internal const val SETTINGS_ROW_PX = 180
+
+/** The pitch of a one-line row at Heading size on this page: [HEADING_ROW_PX] or [SETTINGS_ROW_PX]. */
+val LocalHeadingRowPx = compositionLocalOf { HEADING_ROW_PX }
 
 /** Between a leading glyph and the text: one unit. */
 private const val MENU_GAP_PX = 40

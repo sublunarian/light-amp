@@ -63,7 +63,7 @@ class SettingsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
         // stays for everyone: the phone's own music still looks up lyrics.
         val hasServers = sources.any { it.hasServer }
 
-        ListScreen(onBack = { goBack() }, title = "Settings", headingRows = true) {
+        ListScreen(onBack = { goBack() }, title = "Settings", headingRows = true, settingsPage = true) {
             ScrollableList {
                 item { TextRow(title = "Sources") { go { SourceListScreen(it) } } }
                 item { TextRow(title = "Library") { go { LibrarySettingsScreen(it) } } }
@@ -86,7 +86,7 @@ class LibrarySettingsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(seale
         val favoriteRating by App.settings.favoriteRating.state.collectAsState()
         val sources by App.settings.sources.state.collectAsState()
 
-        ListScreen(onBack = { goBack() }, title = "Library", headingRows = true) {
+        ListScreen(onBack = { goBack() }, title = "Library", headingRows = true, settingsPage = true) {
             ScrollableList {
                 // Only where there is something to mark: favorites, or music
                 // that can be downloaded rather than being on the phone already.
@@ -115,7 +115,7 @@ class RowMarkScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
     @Composable
     override fun Content() {
         val current by App.settings.rowMark.state.collectAsState()
-        ListScreen(onBack = { goBack() }, title = "Indicator Icon", headingRows = true) {
+        ListScreen(onBack = { goBack() }, title = "Indicator Icon", headingRows = true, settingsPage = true) {
             ScrollableList {
                 items(RowMark.entries.toList()) { mark ->
                     TextRow(title = mark.label, checked = mark == current) {
@@ -142,7 +142,7 @@ class FavoriteRatingScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed
         val current by App.settings.favoriteRating.state.collectAsState()
         val sources by App.settings.sources.state.collectAsState()
         val likes = favoriteLikes(sources)
-        ListScreen(onBack = { goBack() }, title = "Favorites", headingRows = true) {
+        ListScreen(onBack = { goBack() }, title = "Favorites", headingRows = true, settingsPage = true) {
             ScrollableList {
                 items(FavoriteRating.entries.toList()) { rating ->
                     TextRow(title = rating.label(likes), checked = rating == current) {
@@ -174,7 +174,7 @@ class ArtworkScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
         )
         val hideArtistImages by settings.hideArtistImages.state.collectAsState()
 
-        ListScreen(onBack = { goBack() }, title = "Artwork", headingRows = true) {
+        ListScreen(onBack = { goBack() }, title = "Artwork", headingRows = true, settingsPage = true) {
             ScrollableList {
                 item {
                     // Covers everywhere or none, which also stops the app
@@ -221,7 +221,7 @@ class DownloadSettingsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(seal
         var used by remember { mutableStateOf<Long?>(null) }
         LaunchedEffect(downloadedIds) { used = withContext(Dispatchers.IO) { App.downloads.usedBytesEverywhere() } }
 
-        ListScreen(onBack = { goBack() }, title = "Downloads", headingRows = true) {
+        ListScreen(onBack = { goBack() }, title = "Downloads", headingRows = true, settingsPage = true) {
             ScrollableList {
                 item {
                     TextRow(title = "Downloaded Music", trailing = { used?.let { RightValue(formatBytes(it)) } }) {
@@ -314,7 +314,7 @@ class ServerSettingScreen(
     @Composable
     override fun Content() {
         val sources by App.settings.sources.state.collectAsState()
-        ListScreen(onBack = { goBack() }, title = setting.title, headingRows = true) {
+        ListScreen(onBack = { goBack() }, title = setting.title, headingRows = true, settingsPage = true) {
             ScrollableList {
                 items(setting.servers(sources), key = { it.id }) { server ->
                     TextRow(title = server.name, value = setting.value(server)) {
@@ -367,7 +367,7 @@ class FormatPickerScreen(
         val sources by App.settings.sources.state.collectAsState()
         val source = sources.firstOrNull { it.id == sourceId }
         val current = source?.let(slot::current) ?: StreamFormat.DEFAULT
-        ListScreen(onBack = { goBack() }, title = slot.title, headingRows = true) {
+        ListScreen(onBack = { goBack() }, title = slot.title, headingRows = true, settingsPage = true) {
             ScrollableList {
                 items(source?.let(slot::choices) ?: StreamFormat.entries.toList()) { format ->
                     TextRow(
