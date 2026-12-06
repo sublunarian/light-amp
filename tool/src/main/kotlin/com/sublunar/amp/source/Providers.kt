@@ -18,8 +18,11 @@ object Providers {
 
     private val byKind = all.associateBy { it.kind }
 
-    /** Subsonic next to Bandcamp, which is a Subsonic server underneath. */
-    private val addOrder: List<SourceProvider> = listOf(LocalProvider, SubsonicProvider, PlexProvider, JellyfinProvider)
+    /**
+     * Subsonic last, so its line naming the servers it covers hangs into the
+     * space below the list; Bandcamp, which needs no server, still comes first.
+     */
+    private val addOrder: List<SourceProvider> = listOf(LocalProvider, PlexProvider, JellyfinProvider, SubsonicProvider)
 
     /** The provider for [kind]. Every kind has one — ProvidersTest fails the build otherwise. */
     fun of(kind: SourceKind): SourceProvider = byKind.getValue(kind)
