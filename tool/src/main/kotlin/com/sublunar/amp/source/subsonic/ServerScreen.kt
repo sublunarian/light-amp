@@ -10,6 +10,7 @@ import com.sublunar.amp.App
 import com.sublunar.amp.data.MusicSource
 import com.sublunar.amp.data.SentLogin
 import com.sublunar.amp.data.ToolManagerFolders
+import com.sublunar.amp.data.withoutSpaces
 import com.sublunar.amp.source.SignInOutcome
 import com.sublunar.amp.source.firstAnsweringSpelling
 import com.sublunar.amp.ui.screens.adoptServer
@@ -100,7 +101,7 @@ class ServerScreen(
             title = source?.name ?: if (bandcamp) "Add Bandcamp" else "Add Source",
         ) {
             ScrollableList {
-                item { SectionLabel(status ?: "Tap a field to change it") }
+                item { SectionLabel("Tap a field to change it") }
                 if (source == null) {
                     // Required, and first: with several sources the list is read
                     // by name, and "navidrome.example.com" twice tells you
@@ -181,8 +182,9 @@ class ServerScreen(
                 // Only how the server is reached, nothing about what it plays:
                 // quality lives on Data and Offline, and choosing a library is
                 // the Sources page under More — this form's job ends at the
-                // connection working.
-                item { SectionLabel("Connection") }
+                // connection working. What Save found is said here, by Save:
+                // at the top of the page it was scrolled out of sight.
+                item { SectionLabel(status ?: "Connection") }
                 item {
                     TextRow(
                         title = if (saving) "Checking…" else "Save",
@@ -199,7 +201,12 @@ class ServerScreen(
                                 return@TextRow
                             }
                             // Unchanged means keep whatever is stored.
-                            save(source, address.trim(), name.trim(), newPass ?: config?.password.orEmpty())
+                            val password = newPass ?: config?.password.orEmpty()
+                            if (forBandcamp) {
+                                save(source, address.trim(), name.withoutSpaces(), password.withoutSpaces())
+                            } else {
+                                save(source, address.trim(), name.trim(), password)
+                            }
                         },
                     )
                 }

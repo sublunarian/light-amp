@@ -71,12 +71,16 @@ object ToolManagerFolders {
         sentLogin.value = login
     }
 
-    /** The username and password in a form's answers, or null without both. */
+    /**
+     * The username and password in a form's answers, or null without both.
+     * Bandcamp's generated credentials never contain spaces, and copying them
+     * from its site picks up a leading one that is hard to see.
+     */
     internal fun readLogin(json: String): SentLogin? {
         val answers = FORM_JSON.decodeFromString(FormSubmission.serializer(), json)
             .responses.associate { it.item.id to it.response }
-        val username = answers[USERNAME]?.trim().orEmpty()
-        val password = answers[PASSWORD].orEmpty()
+        val username = answers[USERNAME].orEmpty().withoutSpaces()
+        val password = answers[PASSWORD].orEmpty().withoutSpaces()
         return if (username.isEmpty() || password.isEmpty()) null else SentLogin(username, password)
     }
 
@@ -146,3 +150,6 @@ object ToolManagerFolders {
         ),
     )
 }
+
+/** Without any spaces, tabs or line breaks, wherever they are. */
+internal fun String.withoutSpaces(): String = filterNot(Char::isWhitespace)
