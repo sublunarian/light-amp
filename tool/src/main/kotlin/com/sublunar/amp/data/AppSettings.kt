@@ -386,15 +386,6 @@ class AppSettings(
     val playlistSort: Pref<PlaylistSort> = enum("pref.playlistSort", PlaylistSort.NAME)
 
     // Inverts each tab's sort; re-tapping the selected option flips it.
-    /** TRIAL: an album's track numbers start just after the row's mark, each title right after its number. */
-    val trialNumbersAfterMark: Pref<Boolean> = bool("pref.trialNumbersAfterMark", false)
-
-    /** TRIAL: as [trialNumbersAfterMark], with the font's even-width digits. */
-    val trialEvenWidthNumbers: Pref<Boolean> = bool("pref.trialEvenWidthNumbers", false)
-
-    /** TRIAL: an album's track numbers centred in the column the widest one sets, rather than set to its right. */
-    val trialCentredNumbers: Pref<Boolean> = bool("pref.trialCentredNumbers", false)
-
     val albumSortReversed: Pref<Boolean> = bool("pref.albumSortReversed", false)
     val songSortReversed: Pref<Boolean> = bool("pref.songSortReversed", false)
     val artistSortReversed: Pref<Boolean> = bool("pref.artistSortReversed", false)

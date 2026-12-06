@@ -104,24 +104,6 @@ class LibrarySettingsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(seale
                 }
                 item { TextRow(title = "Artwork") { go { ArtworkScreen(it) } } }
                 item { TextRow(title = "Library Home") { go { HomeLayoutScreen(it) } } }
-                item {
-                    val afterMark by App.settings.trialNumbersAfterMark.state.collectAsState()
-                    ToggleRow("Trial: Numbers After Icon", afterMark) {
-                        App.scope.launch { App.settings.trialNumbersAfterMark.set(!afterMark) }
-                    }
-                }
-                item {
-                    val even by App.settings.trialEvenWidthNumbers.state.collectAsState()
-                    ToggleRow("Trial: Even-Width Numbers", even) {
-                        App.scope.launch { App.settings.trialEvenWidthNumbers.set(!even) }
-                    }
-                }
-                item {
-                    val centred by App.settings.trialCentredNumbers.state.collectAsState()
-                    ToggleRow("Trial: Centred Numbers", centred) {
-                        App.scope.launch { App.settings.trialCentredNumbers.set(!centred) }
-                    }
-                }
             }
         }
     }

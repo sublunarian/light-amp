@@ -600,18 +600,15 @@ private const val NUMBERED_SUB_LINE_PX = ROW_SUB_LINE_PX
 private const val NUMBERED_ROW_H_PX = ROW_H_PX
 private const val NUMBERED_ROW_TALL_PX = ROW_H_PX + ROW_SUB_LINE_PX - 21
 
-/** The playing track's waveform, in the number's place. */
-private const val WAVEFORM_PX = 41
-
 /** Air between a number's right edge and the title axis: a cover's gap less 8px, as a number is narrower than a cover. */
 private const val NUMBER_GAP_PX = ROW_GAP_PX - 8
 
 /**
  * The number gutter: the album's widest number, from the list's own edge, then
  * the gap; one width down the whole album, like a printed tracklist's margin,
- * the numbers set to its right and the titles' left edges lined up. Measured
+ * the titles' left edges lined up. Measured
  * once for the album, not per row: the font's digits differ in width, so each
- * number is measured.
+ * number is measured. Each number is centred in it.
  */
 @Composable
 fun rememberNumberColumn(numbers: List<Int>): Dp {
@@ -628,20 +625,6 @@ fun rememberNumberColumn(numbers: List<Int>): Dp {
     }
     val widest = with(LocalDensity.current) { widestPx.toDp() }
     return widest
-}
-
-/** TRIAL: this row's own number width (or the waveform's), rather than the album's widest. */
-@Composable
-private fun rememberOwnNumberWidth(number: Int, current: Boolean, evenDigits: Boolean): Dp {
-    val style = appTextStyle(
-        pxSp(NUMBERED_TITLE_PX),
-        lineHeight = pxSp(NUMBERED_TITLE_LINE_PX),
-        role = TextRole.Fine,
-        exact = true,
-    ).let { if (evenDigits) it.copy(fontFeatureSettings = "tnum") else it }
-    val measurer = rememberTextMeasurer()
-    val widthPx = remember(number, style) { measurer.measure(number.toString(), style, softWrap = false).size.width }
-    return if (current) px(WAVEFORM_PX) else with(LocalDensity.current) { widthPx.toDp() }
 }
 
 /** Track number (or the waveform while it plays), title, and the lines under it. */
@@ -677,13 +660,7 @@ fun NumberedRow(
     // first, the air above and below its lines as a one-line title's.
     val rowPx = if (subtitle.isNotBlank()) NUMBERED_ROW_TALL_PX else NUMBERED_ROW_H_PX
     val linesPx = NUMBERED_TITLE_LINE_PX + NUMBERED_SUB_LINE_PX * (if (subtitle.isNotBlank()) 2 else 1)
-    // TRIAL: the number set from the mark and the title right after it, so titles
-    // don't line up; optionally with even-width digits.
-    val evenDigits = App.settings.trialEvenWidthNumbers.state.collectAsState().value
-    val afterMark = evenDigits || App.settings.trialNumbersAfterMark.state.collectAsState().value
-    val ownColumn = if (afterMark) rememberOwnNumberWidth(number, current, evenDigits) else numberColumn
-    val centred = App.settings.trialCentredNumbers.state.collectAsState().value
-    val numberLead = ownColumn + px(NUMBER_GAP_PX) + if (markLead) px(LIST_LEAD_PX) else 0.dp
+    val numberLead = numberColumn + px(NUMBER_GAP_PX) + if (markLead) px(LIST_LEAD_PX) else 0.dp
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -728,13 +705,13 @@ fun NumberedRow(
                                 if (current) Modifier.align(Alignment.Top).height(px(NUMBERED_TITLE_LINE_PX))
                                 else Modifier.alignByBaseline(),
                             ),
-                        // To the right of the column, from the list's own edge (with the
-                        // mark, from the lists' title line): the widest number sets it,
-                        // and units line up as in a printed list.
-                        contentAlignment = if (centred) Alignment.Center else Alignment.CenterEnd,
+                        // Centred in the column, from the list's own edge (with the
+                        // mark, from the lists' title line), whose width the widest
+                        // number sets.
+                        contentAlignment = Alignment.Center,
                     ) {
                         if (current) {
-                            AppIcon(AppIcons.Waveform, size = px(WAVEFORM_PX))
+                            AppIcon(AppIcons.Waveform, size = px(41))
                         } else {
                             AppText(
                                 number.toString(),
@@ -744,8 +721,7 @@ fun NumberedRow(
                                 exact = true,
                                 dim = true,
                                 maxLines = 1,
-                                align = if (centred) TextAlign.Center else TextAlign.End,
-                                evenDigits = evenDigits,
+                                align = TextAlign.Center,
                             )
                         }
                     }

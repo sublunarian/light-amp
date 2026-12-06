@@ -269,13 +269,10 @@ fun AppText(
      * and a word or two left on the next. Not for titles and names, which fill each line.
      */
     balanced: Boolean = false,
-    /** Digits all one width (the font's `tnum`), so numbers line up however they are made. */
-    evenDigits: Boolean = false,
 ) {
     val style = appTextStyle(size, lineHeight, role, weight, align, exact)
         .let { if (lineHeightOverride != TextUnit.Unspecified) it.copy(lineHeight = lineHeightOverride) else it }
         .let { if (balanced) it.copy(lineBreak = LineBreak.Heading) else it }
-        .let { if (evenDigits) it.copy(fontFeatureSettings = "tnum") else it }
     val greyColour = dim && !disabled && LocalGreyText.current
     Text(
         text = text,
