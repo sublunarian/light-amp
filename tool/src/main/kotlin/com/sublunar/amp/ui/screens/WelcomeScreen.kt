@@ -26,6 +26,7 @@ import com.sublunar.amp.App
 import com.sublunar.amp.source.Providers
 import com.sublunar.amp.ui.components.ListScreen
 import com.sublunar.amp.ui.components.HEADING_ROW_PX
+import com.sublunar.amp.ui.components.MENU_INSET_PX
 import com.sublunar.amp.ui.components.TextRole
 import com.sublunar.amp.ui.components.rowClickable
 import com.thelightphone.sdk.SealedLightActivity
@@ -49,7 +50,7 @@ fun WelcomeContent(
 ) {
     val listOpening by App.settings.trialListOpening.state.collectAsState()
     if (listOpening) {
-        CentredSourceChoices("Where is your music?", entries, onChoose, onBack)
+        SourceChoices("Where is your music?", entries, onChoose, onBack, centred = true)
         return
     }
     PlayerTheme {
@@ -89,25 +90,34 @@ fun WelcomeContent(
 }
 
 /**
- * TRIAL: the first-run page and Add Source as a settings page, and the
- * choices at the settings' size and pitch, centred on the page.
+ * TRIAL: the first-run page and Add Source as a settings page, the choices
+ * at the settings' size and pitch: centred on the first-run page.
  */
 @Composable
-internal fun CentredSourceChoices(title: String, entries: List<AddEntry>, onChoose: (AddEntry) -> Unit, onBack: (() -> Unit)?) {
+internal fun SourceChoices(
+    title: String,
+    entries: List<AddEntry>,
+    onChoose: (AddEntry) -> Unit,
+    onBack: (() -> Unit)?,
+    /** In the page's middle, each choice centred; else from the top, at the menus' inset. */
+    centred: Boolean,
+) {
+    val align = if (centred) Alignment.Center else Alignment.CenterStart
     ListScreen(onBack = onBack, title = title) {
         Column(
             modifier = Modifier.fillMaxWidth().weight(1f),
-            verticalArrangement = Arrangement.Center,
+            verticalArrangement = if (centred) Arrangement.Center else Arrangement.Top,
         ) {
             entries.forEach { entry ->
-                // The label alone is centred in its slot, so every label keeps the
+                // The label alone is centred in its slot's height, so every label keeps the
                 // same pitch; a detail hangs under it, in the gap to the next.
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(px(HEADING_ROW_PX))
-                        .rowClickable({ onChoose(entry) }),
-                    contentAlignment = Alignment.Center,
+                        .rowClickable({ onChoose(entry) })
+                        .padding(start = px(if (centred) 0 else MENU_INSET_PX)),
+                    contentAlignment = align,
                 ) {
                     AppText(
                         entry.label,

@@ -359,7 +359,7 @@ class AddSourceScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
         val listOpening by App.settings.trialListOpening.state.collectAsState()
 
         if (listOpening) {
-            CentredSourceChoices("Add Source", Providers.addEntries(sources), { begin(it, thenBack = true) }, onBack = { goBack() })
+            SourceChoices("Add Source", Providers.addEntries(sources), { begin(it, thenBack = true) }, onBack = { goBack() }, centred = false)
             return
         }
         ListScreen(onBack = { goBack() }, title = "Add Source", headingRows = true) {
