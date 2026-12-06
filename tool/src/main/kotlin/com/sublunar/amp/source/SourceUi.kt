@@ -42,6 +42,9 @@ sealed interface AddAction {
     /** A page that asks for what this kind needs and saves the source itself. */
     class OpenScreen(val screen: (SealedLightActivity) -> SimpleLightScreen<Unit>) : AddAction
 
-    /** Nothing to ask: the source is saved and switched to at once. */
-    class AddAtOnce(val source: () -> MusicSource) : AddAction
+    /** Nothing to ask: the source is saved and switched to at once, then [after] opens if there is one. */
+    class AddAtOnce(
+        val source: () -> MusicSource,
+        val after: ((SealedLightActivity) -> SimpleLightScreen<Unit>)? = null,
+    ) : AddAction
 }

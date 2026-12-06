@@ -101,7 +101,6 @@ class ServerScreen(
             title = source?.name ?: if (bandcamp) "Add Bandcamp" else "Add Source",
         ) {
             ScrollableList {
-                item { SectionLabel("Tap a field to change it") }
                 if (source == null) {
                     // Required, and first: with several sources the list is read
                     // by name, and "navidrome.example.com" twice tells you
@@ -294,5 +293,5 @@ internal fun isBandcampAddress(address: String): Boolean =
 
 /** Where Bandcamp's Subsonic credentials come from, shown just above the username and password. */
 private const val BANDCAMP_HINT =
-    "The login below is different from your usual Bandcamp username and password. To get " +
-        "it, go to bandcamp.com, open Fan Settings, scroll down to Subsonic and generate one."
+    "Not your usual Bandcamp login info! In a browser, log in at bandcamp.com, open Settings, " +
+        "Fan, scroll to Subsonic and generate a login."

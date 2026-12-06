@@ -261,6 +261,12 @@ private fun SimpleLightScreen<*>.libraryNotices(empty: Boolean): List<@Composabl
     }
 }
 
+/** How music gets into Local Music: on its library while it is empty, and on the page shown once it is added. */
+internal const val ADD_MUSIC_HEADING = "Add music from a computer"
+internal const val ADD_MUSIC_STEPS =
+    "Open the phone's Settings, find Tool Manager and follow the instructions. " +
+        "Add music to Amp's Music folder from your computer."
+
 /**
  * Where music comes from, for the phone's own library while it has none: said
  * in the middle of the page, as an empty Downloaded Music page says its piece.
@@ -269,8 +275,7 @@ private fun SimpleLightScreen<*>.libraryNotices(empty: Boolean): List<@Composabl
 private fun phoneLibraryEmptyText(empty: Boolean): String? {
     val onPhone = App.source.collectAsState().value.phoneLibrary != null
     val syncing = App.librarySync.syncState.collectAsState().value.syncing
-    return if (onPhone && empty && !syncing) "Add music from a computer. Open the phone's Settings, find Tool Manager and follow the instructions. " +
-            "Add music to Amp's Music folder from your computer." else null
+    return if (onPhone && empty && !syncing) "$ADD_MUSIC_HEADING. $ADD_MUSIC_STEPS" else null
 }
 
 private val ALBUMS_PHASE = Regex("""Albums (\d+)/(\d+)""")

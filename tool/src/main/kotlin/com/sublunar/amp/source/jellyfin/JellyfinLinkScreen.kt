@@ -58,12 +58,8 @@ class JellyfinLinkScreen(
     override fun Content() {
         ListScreen(onBack = { goBack() }, title = again?.name ?: "Jellyfin") {
             ScrollableList {
-                item {
-                    SectionLabel(
-                        status ?: if (again != null) "Sign in again, keeping its library and downloads"
-                        else "Your server and an account on it",
-                    )
-                }
+                val label = status ?: if (again != null) "Sign in again, keeping its library and downloads" else null
+                if (label != null) item { SectionLabel(label) }
                 item {
                     TextRow(
                         title = "Address",

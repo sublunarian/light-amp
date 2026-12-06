@@ -64,7 +64,7 @@ private object LocalUi : SourceUi {
     override val addEntries = listOf(
         AddEntry(
             "Local Music",
-            AddAction.AddAtOnce(source = { LocalProvider.newSource() }),
+            AddAction.AddAtOnce(source = { LocalProvider.newSource() }, after = { LocalMusicIntroScreen(it) }),
             singleton = true,
             selfHosted = false,
         ),
