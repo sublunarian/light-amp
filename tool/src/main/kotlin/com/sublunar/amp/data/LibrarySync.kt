@@ -326,8 +326,6 @@ class LibrarySync(
             val cachedTrackCounts = dao.trackCountsByAlbum().associate { it.albumId to it.tracks }
             val suspects = serverAlbums.filter { it.id in suspectAlbums }
             val idsMoved = !refillForParser && songIdsMoved(dao, client, serverAlbums, cachedTrackCounts, suspects)
-            // Kept until the refill is done, so a run cut short refills again next time.
-            if (idsMoved && source != null) settings.setParserGeneration(source.id, 0)
             val refill = refillForParser || idsMoved
             val songCheck = source?.let { settings.songCheck(it.id) }
             val changes = songChanges(client, songCheck, musicFolderId, folderIds)
@@ -358,7 +356,7 @@ class LibrarySync(
             }
             if (starred != null) reconcileLikes(dao, starred, wrote)
             // Only now: a run that threw part-way refills again next time.
-            if (refill && source != null) {
+            if (refillForParser && source != null) {
                 settings.setParserGeneration(source.id, TRACK_PARSER_GENERATION)
             }
 
@@ -751,8 +749,10 @@ class LibrarySync(
      * Whether the server has given its songs new ids, which nothing else a sync
      * reads would show: Navidrome 0.64 re-encoded every id and kept albums and
      * their counts as they were. The albums of songs playback was told the
-     * server doesn't have ([suspects]) and the first few with songs here are read
+     * server doesn't have ([suspects]) and the last few with songs here are read
      * and matched to the cache — see [movedSongIds]. A couple of requests a sync.
+     * The last, as a refill reads in the server's order: one cut short leaves
+     * those unread, and the next sync finds them moved and refills again.
      */
     private suspend fun songIdsMoved(
         dao: LibraryDao,
@@ -761,7 +761,7 @@ class LibrarySync(
         cachedTrackCounts: Map<String, Int>,
         suspects: List<Album>,
     ): Boolean {
-        val probes = (suspects + serverAlbums.filter { (cachedTrackCounts[it.id] ?: 0) >= 2 }.sortedBy { it.id }.take(ID_PROBE_ALBUMS))
+        val probes = (suspects + serverAlbums.filter { (cachedTrackCounts[it.id] ?: 0) >= 2 }.takeLast(ID_PROBE_ALBUMS))
             .distinctBy { it.id }
         for (album in probes) {
             val fetched = try {
