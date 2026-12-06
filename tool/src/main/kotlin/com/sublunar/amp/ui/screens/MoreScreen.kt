@@ -417,9 +417,10 @@ class AboutScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
                         lineHeight = pxSp(LightType.DETAIL_LINE_PX),
                         align = TextAlign.Center,
                     )
-                    Spacer(Modifier.height(px(26)))
+                    // A blank line of the text above apart, each.
+                    Spacer(Modifier.height(px(26 + LightType.DETAIL_LINE_PX)))
                     AppText("github.com/sponsors/sublunarian", pxSp(LightType.PARAGRAPH_PX), dim = true)
-                    Spacer(Modifier.height(px(26)))
+                    Spacer(Modifier.height(px(26 + LightType.DETAIL_LINE_PX)))
                     AppText("buymeacoffee.com/sublunarian", pxSp(LightType.PARAGRAPH_PX), dim = true)
                 }
             }
