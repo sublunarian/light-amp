@@ -388,10 +388,10 @@ class AboutScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
                     verticalArrangement = Arrangement.spacedBy(px(26)),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    AppText("Amp", pxSp(LightType.HEADING_PX))
+                    AppText("AMP", pxSp(LightType.HEADING_PX))
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        AppText("by sublunarian", pxSp(BYLINE_PX), dim = true)
                         AppText("Version ${BuildConfig.VERSION_NAME}", pxSp(LightType.DETAIL_PX), dim = true)
-                        AppText("by sublunarian", pxSp(LightType.DETAIL_PX), dim = true)
                     }
                 }
                 // Only when the loopback stream proxy failed, and why: nothing
@@ -405,28 +405,35 @@ class AboutScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
                         align = TextAlign.Center,
                     )
                 }
-                // Plain text, not links: a tool can neither open a browser nor hand LightOS a link.
-                Column(
+                AppText(
+                    "Amp will always remain free and private for all Light users. " +
+                        "Please consider supporting by sponsoring me on GitHub, or buying me a vinyl!",
+                    pxSp(LightType.PARAGRAPH_PX),
+                    lineHeight = pxSp(LightType.PARAGRAPH_LINE_PX),
+                    align = TextAlign.Center,
                     modifier = Modifier.padding(top = px(54)),
+                )
+                // Plain text, not links: a tool can neither open a browser nor hand LightOS a link.
+                // Centred in what the page has left below the paragraph.
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    AppText(
-                        "Amp will always remain free and private for all Light users. " +
-                            "Please consider supporting by sponsoring me on GitHub, or buying me a vinyl!",
-                        pxSp(LightType.DETAIL_PX),
-                        lineHeight = pxSp(LightType.DETAIL_LINE_PX),
-                        align = TextAlign.Center,
-                    )
-                    // A blank line of the text above apart, each.
-                    Spacer(Modifier.height(px(26 + LightType.DETAIL_LINE_PX)))
                     AppText("github.com/sponsors/sublunarian", pxSp(LightType.PARAGRAPH_PX), dim = true)
-                    Spacer(Modifier.height(px(26 + LightType.DETAIL_LINE_PX)))
+                    Spacer(Modifier.height(px(LINK_GAP_PX)))
                     AppText("buymeacoffee.com/sublunarian", pxSp(LightType.PARAGRAPH_PX), dim = true)
                 }
             }
         }
     }
 }
+
+/** A step up from the version line under it. */
+private const val BYLINE_PX = 46
+
+/** Two blank lines between the support links. */
+private const val LINK_GAP_PX = 26 + LightType.DETAIL_LINE_PX
 
 /** The sort direction's arrow: about the picker pages' tick, and a multiple of 3 to stay sharp on the LP3. */
 internal const val SORT_ARROW_PX = 76
