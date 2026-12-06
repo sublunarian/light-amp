@@ -394,7 +394,10 @@ private const val MENU_PAD_PX = 32
 /** Six to the 1080px under the header. */
 internal const val HEADING_ROW_PX = 180
 
-/** Seven to the 1080px under the header: the long-press menus and Library Home, which hold more. */
+/**
+ * Seven to the 1080px under the header: everything but Settings and the More menus —
+ * the long-press and + menus, the selection menu, Library Home.
+ */
 internal const val SEVEN_ROW_PX = 154
 
 /** The pitch of a one-line row at Heading size on this page: [HEADING_ROW_PX] or [SEVEN_ROW_PX]. */

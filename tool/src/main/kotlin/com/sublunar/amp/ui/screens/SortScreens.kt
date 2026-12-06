@@ -43,7 +43,8 @@ class TagFilterScreen(
             onBack = { goBack() },
             title = "Genre",
             subtitle = tab.title,
-            headingRows = true,
+            // A list of things to listen to, set as the library's own lists are.
+            listRows = true,
         ) {
             ScrollableList {
                 item { TextRow(title = "All", checked = current.isEmpty()) { choose("") } }

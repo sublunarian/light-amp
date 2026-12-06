@@ -31,7 +31,7 @@ class SelectionActionsScreen(
         val count = tracks.size
         val noun = if (count == 1) "song" else "songs"
 
-        ListScreen(onBack = { goBack(false) }, title = "$count $noun", headingRows = true) {
+        ListScreen(onBack = { goBack(false) }, title = "$count $noun", headingRows = true, sevenRows = true) {
             ActionList {
                 AddToPlaylistRow(tracks.map { it.id }) { goBack(true) }
                 TextRow(title = "Play Next") {
