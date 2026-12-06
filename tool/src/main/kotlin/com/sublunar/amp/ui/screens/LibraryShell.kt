@@ -64,6 +64,7 @@ import com.sublunar.amp.ui.components.ListScrollBar
 import com.sublunar.amp.ui.components.PlayAllRow
 import com.sublunar.amp.ui.components.SCROLLBAR_LANE_PX
 import com.sublunar.amp.ui.components.ScrollableList
+import com.sublunar.amp.ui.components.EmptyState
 import com.sublunar.amp.ui.components.SectionLabel
 import com.sublunar.amp.ui.components.SelectionHeader
 import com.sublunar.amp.ui.components.ShuffleRow
@@ -241,7 +242,6 @@ internal fun downloadedTitle(title: String, downloaded: Boolean): (@Composable (
 /**
  * The rows a tab list shows above its content when something needs saying:
  *
- * - Where music comes from, for the phone's own library while it has none.
  * - Why the last sync gave up. A refused login leaves the cached rows in place,
  *   so this may sit above a library that looks fine and is no longer being
  *   updated. Tapping goes to Settings, the way to the source that needs fixing.
@@ -253,14 +253,23 @@ internal fun downloadedTitle(title: String, downloaded: Boolean): (@Composable (
  */
 @Composable
 private fun SimpleLightScreen<*>.libraryNotices(empty: Boolean): List<@Composable () -> Unit> {
-    val onPhone = App.source.collectAsState().value.phoneLibrary != null
     val sync = App.librarySync.syncState.collectAsState().value
     val error = sync.error
     return buildList<@Composable () -> Unit> {
-        if (onPhone && empty && !sync.syncing) add { SectionLabel("Add music from a computer, through LightOS's Tool Manager") }
         if (!error.isNullOrBlank()) add { PlayAllRow(AppIcons.CloudOff, error) { go { SettingsScreen(it) } } }
         if (empty && sync.syncing) add { SectionLabel(syncProgressText(sync.phase)) }
     }
+}
+
+/**
+ * Where music comes from, for the phone's own library while it has none: said
+ * in the middle of the page, as an empty Downloaded Music page says its piece.
+ */
+@Composable
+private fun phoneLibraryEmptyText(empty: Boolean): String? {
+    val onPhone = App.source.collectAsState().value.phoneLibrary != null
+    val syncing = App.librarySync.syncState.collectAsState().value.syncing
+    return if (onPhone && empty && !syncing) "Add music from a computer, through LightOS's Tool Manager." else null
 }
 
 private val ALBUMS_PHASE = Regex("""Albums (\d+)/(\d+)""")
@@ -285,6 +294,7 @@ private fun SimpleLightScreen<*>.AlbumsTab(header: Boolean = true) {
     val reversed by App.settings.albumSortReversed.state.collectAsState()
     val downloadedAlbums by App.library.downloadedAlbumIds.collectAsState()
     val notices = libraryNotices(sorted.isEmpty())
+    val emptyText = phoneLibraryEmptyText(sorted.isEmpty())
     // Nothing to pick from in an empty list.
     val actionRows = if (sorted.isEmpty()) 0 else 1
     val grid = App.albumGrid.collectAsState().value
@@ -307,6 +317,7 @@ private fun SimpleLightScreen<*>.AlbumsTab(header: Boolean = true) {
                     }
                     notices.forEach { notice -> item(span = { GridItemSpan(maxLineSpan) }) { notice() } }
                 }
+                emptyText?.let { EmptyState(it) }
             }
         } else {
             IndexedList(
@@ -318,6 +329,7 @@ private fun SimpleLightScreen<*>.AlbumsTab(header: Boolean = true) {
                 // search borrows the list, rows and all.
                 headerCount = actionRows + notices.size,
                 reversed = reversed,
+                emptyText = emptyText,
             ) {
                 if (actionRows > 0) item { RandomAlbumRow(rows, downloaded, tall = true) }
                 notices.forEach { notice -> item { notice() } }
@@ -377,6 +389,8 @@ internal fun ColumnScope.IndexedList(
     letters: List<Char>,
     headerCount: Int,
     reversed: Boolean = false,
+    /** Said in the middle of the page while the list is empty: see [EmptyState]. */
+    emptyText: String? = null,
     content: LazyListScope.() -> Unit,
 ) {
     val listState = rememberListAnchor(anchor, headerCount)
@@ -404,6 +418,7 @@ internal fun ColumnScope.IndexedList(
                 modifier = Modifier.align(Alignment.CenterEnd),
             )
         }
+        emptyText?.let { EmptyState(it) }
     }
 }
 
@@ -417,6 +432,7 @@ private fun SimpleLightScreen<*>.SongsTab(header: Boolean = true) {
     val downloadedIds by App.library.downloadedTrackIds.collectAsState()
     val selection = rememberSelection("songs")
     val notices = libraryNotices(sorted.isEmpty())
+    val emptyText = phoneLibraryEmptyText(sorted.isEmpty())
     // Nothing to shuffle in an empty list.
     val actionRows = if (sorted.isEmpty()) 0 else 1
 
@@ -433,6 +449,7 @@ private fun SimpleLightScreen<*>.SongsTab(header: Boolean = true) {
             letters = letters,
             headerCount = if (selection.active) 0 else actionRows + notices.size,
             reversed = reversed,
+            emptyText = emptyText,
         ) {
             if (!selection.active) {
                 if (actionRows > 0) item {
@@ -487,6 +504,7 @@ private fun SimpleLightScreen<*>.ArtistsTab(header: Boolean = true) {
     val artistImages = !App.hideArtistImages.collectAsState().value
     LaunchedEffect(artistImages) { if (artistImages) App.library.primeArtistImages() }
     val notices = libraryNotices(sorted.isEmpty())
+    val emptyText = phoneLibraryEmptyText(sorted.isEmpty())
     Column(Modifier.fillMaxSize()) {
         if (header) TabHeader(LibraryTab.ARTISTS)
         IndexedList(
@@ -494,6 +512,7 @@ private fun SimpleLightScreen<*>.ArtistsTab(header: Boolean = true) {
             letters = letters,
             headerCount = notices.size,
             reversed = reversed,
+            emptyText = emptyText,
         ) {
             notices.forEach { notice -> item { notice() } }
             items(sorted.size, key = { rows[it]?.name ?: it }) { i ->
