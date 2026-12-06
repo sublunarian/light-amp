@@ -1,5 +1,7 @@
 package com.sublunar.amp.ui.components
 
+import androidx.compose.runtime.collectAsState
+import com.sublunar.amp.App
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -35,11 +37,12 @@ fun ListScreen(
     rightAction: HeaderAction? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val roomyMenus = headingRows && App.settings.trialRoomyMenus.state.collectAsState().value
     PlayerTheme {
         CompositionLocalProvider(
             LocalMenuHeading provides headingRows,
             LocalMenuListType provides if (listRows) ROW_TYPE else null,
-            LocalHeadingRowPx provides if (settingsPage) SETTINGS_ROW_PX else HEADING_ROW_PX,
+            LocalHeadingRowPx provides if (settingsPage || roomyMenus) SETTINGS_ROW_PX else HEADING_ROW_PX,
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 AppHeader(

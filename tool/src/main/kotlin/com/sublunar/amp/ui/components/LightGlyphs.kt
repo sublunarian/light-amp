@@ -53,7 +53,7 @@ fun StarRatingRow(stars: Int, onRate: (Int) -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(px(HEADING_ROW_PX))
+            .height(px(LocalHeadingRowPx.current))
             .onGloballyPositioned { rowLeft = it.positionInWindow().x }
             .pointerInput(first, star, gap) {
                 detectTapGestures { at ->

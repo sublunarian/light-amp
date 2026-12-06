@@ -104,6 +104,10 @@ class LibrarySettingsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(seale
                 }
                 item { TextRow(title = "Artwork") { go { ArtworkScreen(it) } } }
                 item { TextRow(title = "Library Home") { go { HomeLayoutScreen(it) } } }
+                item {
+                    val roomy by App.settings.trialRoomyMenus.state.collectAsState()
+                    ToggleRow("Trial: Six-Row Menus", roomy) { App.scope.launch { App.settings.trialRoomyMenus.set(!roomy) } }
+                }
             }
         }
     }

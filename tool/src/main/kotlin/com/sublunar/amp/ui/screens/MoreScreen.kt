@@ -419,9 +419,9 @@ class AboutScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
                 )
                 // A tool can neither open a browser nor hand LightOS a link, so
                 // each opens as a QR code for another phone's camera. Centred in
-                // what the page has left below the paragraph, a line nearer it.
+                // what the page has left below the paragraph, two lines nearer it.
                 Column(
-                    modifier = Modifier.weight(1f).offset(y = -px(LightType.DETAIL_LINE_PX)),
+                    modifier = Modifier.weight(1f).offset(y = -px(2 * LightType.DETAIL_LINE_PX)),
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
