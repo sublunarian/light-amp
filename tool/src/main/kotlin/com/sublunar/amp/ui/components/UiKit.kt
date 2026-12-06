@@ -294,7 +294,8 @@ fun TextRow(
             .let { if (pitch == null) it else it.height(px(pitch)) }
             // Inset at the start only: the list already ends at its scroll bar's lane.
             .padding(
-                start = px(MENU_ROW_INSET_PX),
+                // A library-list page lines its text up with the library's own lists.
+                start = px(if (list != null) LIST_LEAD_PX else MENU_ROW_INSET_PX),
                 top = px(if (pitch == null) MENU_PAD_PX else 0),
                 bottom = px(if (pitch == null) MENU_PAD_PX else 0),
             ),
