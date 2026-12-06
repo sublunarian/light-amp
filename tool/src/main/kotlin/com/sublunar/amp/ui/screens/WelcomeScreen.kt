@@ -49,7 +49,7 @@ fun WelcomeContent(
 ) {
     val listOpening by App.settings.trialListOpening.state.collectAsState()
     if (listOpening) {
-        ListOpening(entries, onChoose, onBack)
+        CentredSourceChoices("Where is your music?", entries, onChoose, onBack)
         return
     }
     PlayerTheme {
@@ -89,12 +89,12 @@ fun WelcomeContent(
 }
 
 /**
- * TRIAL: the first-run page as a settings page, the question its title, and
- * the choices at the settings' size and pitch, centred on the page.
+ * TRIAL: the first-run page and Add Source as a settings page, and the
+ * choices at the settings' size and pitch, centred on the page.
  */
 @Composable
-private fun ListOpening(entries: List<AddEntry>, onChoose: (AddEntry) -> Unit, onBack: (() -> Unit)?) {
-    ListScreen(onBack = onBack, title = "Where is your music?") {
+internal fun CentredSourceChoices(title: String, entries: List<AddEntry>, onChoose: (AddEntry) -> Unit, onBack: (() -> Unit)?) {
+    ListScreen(onBack = onBack, title = title) {
         Column(
             modifier = Modifier.fillMaxWidth().weight(1f),
             verticalArrangement = Arrangement.Center,
