@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.2
+
+### Changed
+
+- When Local Music is the only source enabled, hides remaining settings that are
+  used only by servers.
+
 ## 1.0.1
 
 ### Changed
