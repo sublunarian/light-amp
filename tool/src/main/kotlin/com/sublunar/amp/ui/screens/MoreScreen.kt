@@ -1,5 +1,7 @@
 package com.sublunar.amp.ui.screens
 
+import com.sublunar.amp.ui.components.appClickable
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -411,22 +413,35 @@ class AboutScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
                     pxSp(LightType.PARAGRAPH_PX),
                     lineHeight = pxSp(LightType.PARAGRAPH_LINE_PX),
                     align = TextAlign.Center,
+                    balanced = true,
                     modifier = Modifier.padding(top = px(54)),
                 )
-                // Plain text, not links: a tool can neither open a browser nor hand LightOS a link.
-                // Centred in what the page has left below the paragraph.
+                // A tool can neither open a browser nor hand LightOS a link, so
+                // each opens as a QR code for another phone's camera. Centred in
+                // what the page has left below the paragraph, a line nearer it.
                 Column(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).offset(y = -px(LightType.PARAGRAPH_LINE_PX)),
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    AppText("github.com/sponsors/sublunarian", pxSp(LightType.PARAGRAPH_PX), dim = true)
+                    SupportLink("GitHub Sponsors", "github.com/sponsors/sublunarian")
                     Spacer(Modifier.height(px(LINK_GAP_PX)))
-                    AppText("buymeacoffee.com/sublunarian", pxSp(LightType.PARAGRAPH_PX), dim = true)
+                    SupportLink("Buy Me a Coffee", "buymeacoffee.com/sublunarian")
                 }
             }
         }
     }
+}
+
+/** [address] as written, opening as a QR code under [title]. */
+@Composable
+private fun SimpleLightScreen<*>.SupportLink(title: String, address: String) {
+    AppText(
+        address,
+        pxSp(LightType.PARAGRAPH_PX),
+        dim = true,
+        modifier = Modifier.appClickable { go { QrScreen(it, title, "https://$address") } },
+    )
 }
 
 /** A step up from the version line under it. */
