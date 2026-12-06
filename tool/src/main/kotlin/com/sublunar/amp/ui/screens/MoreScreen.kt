@@ -405,18 +405,20 @@ class AboutScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
                         align = TextAlign.Center,
                     )
                 }
-                // Plain text, not a link: LightOS has no browser to open it in.
+                // Plain text, not links: a tool can neither open a browser nor hand LightOS a link.
                 Column(
                     modifier = Modifier.padding(top = px(54)),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     AppText(
                         "Amp will always remain free and private for all Light users. " +
-                            "Please consider supporting me by buying me a vinyl!",
+                            "Please consider supporting by sponsoring me on GitHub, or buying me a vinyl!",
                         pxSp(LightType.DETAIL_PX),
                         lineHeight = pxSp(LightType.DETAIL_LINE_PX),
                         align = TextAlign.Center,
                     )
+                    Spacer(Modifier.height(px(26)))
+                    AppText("github.com/sponsors/sublunarian", pxSp(LightType.PARAGRAPH_PX), dim = true)
                     Spacer(Modifier.height(px(26)))
                     AppText("buymeacoffee.com/sublunarian", pxSp(LightType.PARAGRAPH_PX), dim = true)
                 }
