@@ -69,6 +69,13 @@ class HomeLayoutTest {
     }
 
     @Test
+    fun `a move on a page without Downloaded leaves Downloaded where it was`() {
+        val moved = HomeLayout.DEFAULT.moved(PLAYLISTS, 4, hidden = setOf(DOWNLOADED))
+        assertEquals(listOf(ARTISTS, ALBUMS, SONGS, FAVORITES, PLAYLISTS, DOWNLOADED, GENRES), moved.order)
+        assertEquals(HomeLayout.DEFAULT.shown, moved.shown)
+    }
+
+    @Test
     fun `an unknown name is skipped, a repeat counts once, and a missing category joins at the end`() {
         val layout = HomeLayout.decode("SONGS,-PLAYLISTS,COMPOSERS,SONGS, GENRES ,-ALBUMS")
         assertEquals(

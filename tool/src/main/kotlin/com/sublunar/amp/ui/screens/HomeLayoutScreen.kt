@@ -47,9 +47,13 @@ class HomeLayoutScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
     @Composable
     override fun Content() {
         val layout by App.settings.homeLayout.state.collectAsState()
-        val order = layout.order
+        val sources by App.settings.sources.state.collectAsState()
+        // Nothing can be downloaded (the phone's own music alone): Downloaded never
+        // shows on the home, so it isn't offered. Its switch is kept for a server.
+        val hidden = if (sources.any { it.supportsDownloads }) emptySet() else setOf(HomeCategory.DOWNLOADED)
+        val order = layout.order - hidden
         // Only those on are dragged, and only among themselves: the ones off sit below, untouched.
-        val listed = layout.listed
+        val listed = layout.listed - hidden
         val drag = rememberDragReorderState<HomeCategory>()
         val rowPx = with(LocalDensity.current) { px(SEVEN_ROW_PX).toPx() }
         val listState = rememberLazyListState()
@@ -70,7 +74,7 @@ class HomeLayoutScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
                         onDrop = { moving, insertAt ->
                             val category = listed[moving.first()]
                             // At once: the stored write lands a frame late, and the row would jump back first.
-                            App.settings.homeLayout.setNow(layout.moved(category, insertAt))
+                            App.settings.homeLayout.setNow(layout.moved(category, insertAt, hidden))
                         },
                     ),
             ) {

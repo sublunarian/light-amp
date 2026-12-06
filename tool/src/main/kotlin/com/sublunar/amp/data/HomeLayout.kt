@@ -38,6 +38,17 @@ data class HomeLayout(val order: List<HomeCategory>, val shown: Set<HomeCategory
         return copy(order = placed.shownFirst(shown))
     }
 
+    /**
+     * As [moved], with [hidden] out of sight on the page doing the moving: [index]
+     * counts only the rest, and each hidden one keeps its place in the order.
+     */
+    fun moved(category: HomeCategory, index: Int, hidden: Set<HomeCategory>): HomeLayout {
+        if (hidden.isEmpty()) return moved(category, index)
+        val placed = HomeLayout(order - hidden, shown - hidden).moved(category, index).order.toMutableList()
+        order.forEachIndexed { i, c -> if (c in hidden) placed.add(i.coerceAtMost(placed.size), c) }
+        return copy(order = placed.shownFirst(shown))
+    }
+
     /** Every category in order, a switched-off one marked with a leading `-`: `PLAYLISTS,-GENRES,…`. */
     fun encode(): String = order.joinToString(",") { if (it in shown) it.name else "-${it.name}" }
 
