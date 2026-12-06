@@ -392,6 +392,7 @@ internal fun SimpleLightScreen<*>.begin(entry: AddEntry, thenBack: Boolean) {
                 App.settings.setActiveSource(source.id)
             }
             if (thenBack) goBack()
+            action.after?.let { go(it) }
         }
     }
 }

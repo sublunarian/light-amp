@@ -66,7 +66,7 @@ private object LocalUi : SourceUi {
         AddEntry(
             "Music on Phone",
             AddIcon.PHONE,
-            AddAction.AddAtOnce { LocalProvider.newSource() },
+            AddAction.AddAtOnce(source = { LocalProvider.newSource() }, after = { LocalMusicIntroScreen(it) }),
             singleton = true,
             selfHosted = false,
         ),
