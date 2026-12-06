@@ -109,7 +109,7 @@ internal fun SourceChoices(
             modifier = Modifier.fillMaxWidth().weight(1f),
             verticalArrangement = if (centred) Arrangement.Center else Arrangement.Top,
         ) {
-            entries.forEach { entry ->
+            (if (centred) entries else entries.subsonicFirstOfServers()).forEach { entry ->
                 // The label alone is centred in its slot's height, so every label keeps the
                 // same pitch; a detail hangs under it, in the gap to the next.
                 Box(
@@ -143,6 +143,13 @@ internal fun SourceChoices(
         }
     }
 }
+
+/**
+ * Subsonic back ahead of Plex and Jellyfin: only the centred page puts it
+ * last, where its detail line has the page's foot to hang into.
+ */
+private fun List<AddEntry>.subsonicFirstOfServers(): List<AddEntry> =
+    sortedBy { if (!it.selfHosted) 0 else if (it.label == "Subsonic Server") 1 else 2 }
 
 /**
  * TRIAL: the first-run page from Settings, which is otherwise never seen once

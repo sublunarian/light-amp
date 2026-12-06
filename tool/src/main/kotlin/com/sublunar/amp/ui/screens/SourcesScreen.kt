@@ -357,8 +357,9 @@ class AddSourceScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
     override fun Content() {
         val sources by App.settings.sources.state.collectAsState()
         val listOpening by App.settings.trialListOpening.state.collectAsState()
+        val leftOpening by App.settings.trialLeftOpening.state.collectAsState()
 
-        if (listOpening) {
+        if (listOpening || leftOpening) {
             SourceChoices("Add Source", Providers.addEntries(sources), { begin(it, thenBack = true) }, onBack = { goBack() }, centred = false)
             return
         }
