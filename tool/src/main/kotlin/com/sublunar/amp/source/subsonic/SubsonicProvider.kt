@@ -100,7 +100,12 @@ private object SubsonicUi : SourceUi {
             AddAction.OpenScreen { ServerScreen(it, sourceId = null, bandcamp = true) },
             selfHosted = false,
         ),
-        AddEntry("Subsonic Server", AddIcon.SERVER, AddAction.OpenScreen { ServerScreen(it, sourceId = null) }),
+        AddEntry(
+            "Subsonic Server",
+            AddIcon.SERVER,
+            AddAction.OpenScreen { ServerScreen(it, sourceId = null) },
+            detail = "Navidrome, Gonic and others",
+        ),
     )
 
     // Named because "Subsonic" is the protocol, not the thing most people

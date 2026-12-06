@@ -18,6 +18,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import com.sublunar.amp.ui.PlayerTheme
 import com.sublunar.amp.source.AddEntry
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import com.sublunar.amp.App
+import com.sublunar.amp.source.Providers
+import com.sublunar.amp.ui.components.ListScreen
+import com.sublunar.amp.ui.components.ScrollableList
+import com.sublunar.amp.ui.components.TextRow
+import com.thelightphone.sdk.SealedLightActivity
 
 /**
  * First run: pick where the music comes from.
@@ -33,7 +41,14 @@ fun WelcomeContent(
     /** What the kinds cover, under the choices. */
     notes: List<String>,
     onChoose: (AddEntry) -> Unit,
+    /** Only for the preview from Settings: the real first-run page has nowhere to go back to. */
+    onBack: (() -> Unit)? = null,
 ) {
+    val listOpening by App.settings.trialListOpening.state.collectAsState()
+    if (listOpening) {
+        ListOpening(entries, onChoose, onBack)
+        return
+    }
     PlayerTheme {
         Column(
             modifier = Modifier
@@ -67,5 +82,37 @@ fun WelcomeContent(
                 )
             }
         }
+    }
+}
+
+/** TRIAL: the first-run page as a settings page, the choices its rows. */
+@Composable
+private fun ListOpening(entries: List<AddEntry>, onChoose: (AddEntry) -> Unit, onBack: (() -> Unit)?) {
+    ListScreen(onBack = onBack, title = "Where is your music?", headingRows = true) {
+        ScrollableList {
+            entries.forEach { entry ->
+                item { TextRow(title = entry.label, subtitle = entry.detail, onClick = { onChoose(entry) }) }
+            }
+        }
+    }
+}
+
+/**
+ * TRIAL: the first-run page from Settings, which is otherwise never seen once
+ * there is a source. A choice adds a source as Add Source would, so one that
+ * can only be added once does nothing when it is already there.
+ */
+class WelcomePreviewScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
+
+    @Composable
+    override fun Content() {
+        val sources by App.settings.sources.state.collectAsState()
+        val addable = Providers.addEntries(sources)
+        WelcomeContent(
+            entries = Providers.addEntries(emptyList()),
+            notes = Providers.addNotes,
+            onChoose = { entry -> if (addable.any { it.label == entry.label }) begin(entry, thenBack = true) },
+            onBack = { goBack() },
+        )
     }
 }

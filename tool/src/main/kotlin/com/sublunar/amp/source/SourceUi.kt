@@ -38,6 +38,8 @@ class AddEntry(
     val singleton: Boolean = false,
     /** Needs a server of your own. The ones that don't are offered first. */
     val selfHosted: Boolean = true,
+    /** TRIAL (list opening page): a line under the label, for a name that needs one. */
+    val detail: String? = null,
 )
 
 /** Which icon an add row carries, named here and drawn by the screens. */

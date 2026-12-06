@@ -19,7 +19,8 @@ import com.sublunar.amp.ui.px
  */
 @Composable
 fun ListScreen(
-    onBack: () -> Unit,
+    /** Null for a page with nowhere to go back to: the first-run page. */
+    onBack: (() -> Unit)?,
     title: String,
     subtitle: String? = null,
     /**

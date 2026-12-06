@@ -356,14 +356,16 @@ class AddSourceScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
     @Composable
     override fun Content() {
         val sources by App.settings.sources.state.collectAsState()
+        val listOpening by App.settings.trialListOpening.state.collectAsState()
 
         ListScreen(onBack = { goBack() }, title = "Add Source", headingRows = true) {
             ScrollableList {
-                Providers.addNotes.forEach { note -> item { SectionLabel(note) } }
+                if (!listOpening) Providers.addNotes.forEach { note -> item { SectionLabel(note) } }
                 Providers.addEntries(sources).forEach { entry ->
                     item {
                         TextRow(
                             title = entry.label,
+                            subtitle = if (listOpening) entry.detail else null,
                             leading = { AppIcon(entry.icon.vector, size = px(56)) },
                             onClick = { begin(entry, thenBack = true) },
                         )
