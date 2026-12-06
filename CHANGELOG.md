@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Built on Light's SDK 0.4.2.
+- Instructions for adding Local Music through the Tool Manager.
+- Interface refinements throughout.
+
+### Fixed
+
+- Bandcamp logins pasted with stray spaces now work.
+- Songs your server re-imported play again after the next sync.
+
 ## 1.0.0
 
 ### Changed
