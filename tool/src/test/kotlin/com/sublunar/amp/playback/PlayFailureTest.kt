@@ -11,7 +11,15 @@ class PlayFailureTest {
         badHttpStatus: Boolean = false,
         status: Int? = null,
         doorRefused: Boolean = false,
-    ) = playFailure(fromFile, networkError, badHttpStatus, status, doorRefused)
+        serverError: Int? = null,
+    ) = playFailure(fromFile, networkError, badHttpStatus, status, doorRefused, serverError)
+
+    @Test
+    fun `an error message where the audio should be is the server's word, not the format`() {
+        assertEquals(PlayFailure.NOT_FOUND, failure(networkError = false, status = 200, serverError = 70))
+        assertEquals(PlayFailure.REFUSED, failure(networkError = false, status = 200, serverError = 0))
+        assertEquals(PlayFailure.REFUSED, failure(networkError = false, status = 200, serverError = 10))
+    }
 
     @Test
     fun `a file on the phone is the file's fault, whatever else is said`() {

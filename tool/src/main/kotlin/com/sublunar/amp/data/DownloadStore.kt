@@ -179,6 +179,19 @@ class DownloadStore(private val filesDir: File) {
         File(rootFor(sourceId), fileName).delete().also { deletionCount.incrementAndGet() }
     }
 
+    /**
+     * A download of a song the server gave a new id, renamed to that id: the
+     * name is what [onDisk] rebuilds the index from. Its new name, or the old
+     * one when it couldn't be renamed (the file still plays by the old name).
+     */
+    suspend fun renameForMove(sourceId: String, fileName: String, from: String, to: String): String =
+        withContext(Dispatchers.IO) {
+            if (!fileName.startsWith("$from.")) return@withContext fileName
+            val renamed = to + fileName.removePrefix(from)
+            val target = File(rootFor(sourceId), renamed)
+            if (!target.exists() && File(rootFor(sourceId), fileName).renameTo(target)) renamed else fileName
+        }
+
     /** Throw away one source's audio entirely — see App.forgetSource. */
     fun deleteSource(id: String) {
         File(downloadsDir, id).deleteRecursively()

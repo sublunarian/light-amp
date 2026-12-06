@@ -419,7 +419,9 @@ class PlaybackController(
 
     /** Parked because of the track, not the link: the link changing is no reason to try it again. */
     private val parkedOnTheTrackItself: Boolean
-        get() = _waitingFor.value.let { it == CANT_PLAY_FILE || it == CANT_PLAY_FORMAT || it == CANT_PLAY_THIS }
+        get() = _waitingFor.value.let {
+            it == CANT_PLAY_FILE || it == CANT_PLAY_FORMAT || it == CANT_PLAY_THIS || it == NOT_ON_SERVER
+        }
 
     /**
      * The player, when it holds the queue. Not while it plays the stand-in,
@@ -1162,6 +1164,26 @@ class PlaybackController(
         }
     }
 
+    /**
+     * The server gave songs new ids, old to new — see LibrarySync.songIdsMoved.
+     * The queue takes them, so its streams ask for songs the server has, and
+     * is saved that way. The playing item plays on as the player holds it; one
+     * parked because the server had no such song is cued again, paused.
+     */
+    fun songIdsMoved(moves: Map<String, String>) {
+        scope.launch(Dispatchers.Main.immediate) {
+            val tracks = _queue.value
+            val count = tracks.count { it.id in moves }
+            if (count == 0) return@launch
+            val follow = { t: Track -> moves[t.id]?.let { t.copy(id = it) } ?: t }
+            _queue.value = tracks.map(follow)
+            preShuffleOrder = preShuffleOrder?.map(follow)
+            Log.i("AmpNet", "queue: $count songs follow their new ids")
+            if (_waitingFor.value == NOT_ON_SERVER) resumeAfterWait(play = false) else reresolveQueue()
+            persistState()
+        }
+    }
+
     // --- Controls ------------------------------------------------------------
 
     /**
@@ -1722,9 +1744,11 @@ class PlaybackController(
         val fromFile = source is LightAudioSource.FileSource
         val outcome = _queue.value.getOrNull(_index.value)?.let { App.streamProxy.lastOutcome(it.id) }
         val status = (outcome as? StreamProxy.Outcome.Answered)?.status
+        val serverError = (outcome as? StreamProxy.Outcome.Answered)?.serverError
         Log.i(
             "AmpNet",
-            "player error ${error.diagnostic}${status?.let { " (HTTP $it)" }.orEmpty()} " +
+            "player error ${error.diagnostic}${status?.let { " (HTTP $it)" }.orEmpty()}" +
+                "${serverError?.let { ", server error $it" }.orEmpty()} " +
                 "at idx=${_index.value} (${startedFrom()})",
         )
         val failure = playFailure(
@@ -1735,6 +1759,7 @@ class PlaybackController(
             doorRefused = outcome == StreamProxy.Outcome.Refused ||
                 !App.streamProxy.isOn ||
                 (source as? LightAudioSource.UrlSource)?.url == StreamProxy.UNAVAILABLE_URL,
+            serverError = serverError,
         )
         when (failure) {
             // Neither retried nor blamed on the link or the server. It says what
@@ -1748,6 +1773,13 @@ class PlaybackController(
                 else -> blockedAtCurrent(because = CANT_PLAY_FILE)
             }
             PlayFailure.FORMAT -> blockedAtCurrent(because = if (isAppleLossless(source)) CANT_PLAY_ALAC else CANT_PLAY_FORMAT)
+            // A sync reads the song's album again, and finds it under a new id
+            // if the server moved them — see songIdsMoved — or drops it.
+            PlayFailure.NOT_FOUND -> {
+                App.librarySync.songMissing(_queue.value.getOrNull(_index.value)?.albumId)
+                blockedAtCurrent(because = NOT_ON_SERVER)
+            }
+            PlayFailure.REFUSED -> blockedAtCurrent(because = CANT_PLAY_THIS)
             // The server isn't unreachable, it is unasked, so there is nothing
             // to fall back to or latch.
             PlayFailure.UNASKED -> blockedAtCurrent()
@@ -3409,6 +3441,9 @@ class PlaybackController(
 
         /** A stream that arrived and wouldn't decode. */
         private const val CANT_PLAY_FORMAT = "Can't play this format"
+
+        /** The server says it has no such song: deleted, or given a new id since the last sync. */
+        private const val NOT_ON_SERVER = "Song not found on server"
 
         /** Apple Lossless, which the phone's own decoders fail on — see [isAppleLossless]. */
         private const val CANT_PLAY_ALAC = "Can't play Apple Lossless"

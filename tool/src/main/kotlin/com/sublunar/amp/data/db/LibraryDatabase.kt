@@ -178,6 +178,12 @@ data class PlaylistTrackEntity(
     val trackId: String,
 )
 
+/**
+ * A song the server now names [to] instead of [from], and what its download's
+ * file is called after the move — see LibrarySync.fetchAndStoreSongs.
+ */
+data class SongMove(val from: String, val to: String, val fileName: String)
+
 /** An album, and the library it is in — see [LibraryDao.albumLibraries]. */
 data class AlbumLibraryRow(val id: String, val libraryId: String?)
 
@@ -287,13 +293,34 @@ interface LibraryDao {
      * Replace the tracks of several albums in one transaction. Album by album, a
      * sync would invalidate the tracks table twice per album, each a whole read of
      * the library again (see LibraryRepository.readTracks); batched, it is once
-     * per batch, and each swap is atomic.
+     * per batch, and each swap is atomic. What the phone holds for a song the
+     * server gave a new id ([moves]) goes with it, in the same swap.
      */
     @Transaction
-    suspend fun replaceAlbumTracks(albumIds: List<String>, tracks: List<Track>) {
+    suspend fun replaceAlbumTracks(albumIds: List<String>, tracks: List<Track>, moves: List<SongMove> = emptyList()) {
+        moves.forEach { move ->
+            moveDownload(move.from, move.to, move.fileName)
+            moveLyrics(move.from, move.to)
+            moveTopSong(move.from, move.to)
+            movePlaylistTrack(move.from, move.to)
+        }
         albumIds.forEach { deleteTracksForAlbum(it) }
         upsertTracks(tracks)
     }
+
+    // OR IGNORE: should the new id somehow have a row of its own already, that one stands.
+
+    @Query("UPDATE OR IGNORE downloads SET trackId = :to, fileName = :fileName WHERE trackId = :from")
+    suspend fun moveDownload(from: String, to: String, fileName: String)
+
+    @Query("UPDATE OR IGNORE lyrics SET trackId = :to WHERE trackId = :from")
+    suspend fun moveLyrics(from: String, to: String)
+
+    @Query("UPDATE OR IGNORE top_songs SET trackId = :to WHERE trackId = :from")
+    suspend fun moveTopSong(from: String, to: String)
+
+    @Query("UPDATE OR IGNORE playlist_tracks SET trackId = :to WHERE trackId = :from")
+    suspend fun movePlaylistTrack(from: String, to: String)
 
     @Upsert
     suspend fun upsertAlbums(albums: List<AlbumEntity>)

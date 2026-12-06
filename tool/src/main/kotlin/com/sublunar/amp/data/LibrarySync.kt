@@ -2,6 +2,7 @@ package com.sublunar.amp.data
 
 import com.sublunar.amp.data.db.AlbumEntity
 import com.sublunar.amp.data.db.LibraryDao
+import com.sublunar.amp.data.db.SongMove
 import com.sublunar.amp.data.db.toEntity
 import com.sublunar.amp.log.Log
 import com.sublunar.amp.log.logName
@@ -88,7 +89,32 @@ class LibrarySync(
      * their files can go — see [reportLostDownloads].
      */
     private val onDownloadsLeftLibrary: suspend (sourceId: String, trackIds: Set<String>) -> Unit,
+    /** Renames a download's file for a song's new id, answering its name after — see DownloadStore.renameForMove. */
+    private val renameDownload: suspend (sourceId: String, fileName: String, from: String, to: String) -> String,
+    /** Told the songs a finished sync found under new ids, old to new, so the queue can follow. */
+    private val onSongIdsMoved: (sourceId: String, moves: Map<String, String>) -> Unit,
 ) {
+    /**
+     * Albums a song of which the server said it doesn't have, for the next sync
+     * to read again and check for moved ids first — see [songMissing].
+     */
+    private val suspectAlbums: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val missingAskedAbout: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /**
+     * Playback asked the server for a song and was told there is none. Its
+     * album is read again by a sync right away, which finds the song under
+     * its new id if the server moved them all (see [songIdsMoved]), or drops
+     * it if it is gone. Once per album a run of the app, so a song really
+     * deleted can't keep a sync going.
+     */
+    fun songMissing(albumId: String?) {
+        if (albumId == null || !missingAskedAbout.add(albumId)) return
+        suspectAlbums.add(albumId)
+        Log.i("AmpSync", "the server has no song we asked for: reading its album again")
+        syncInBackground(force = true)
+    }
+
     /**
      * Moved once a sync has finished writing, so every list reads its table again
      * (see LibraryRepository.observing) rather than trusting Room to have noticed
@@ -298,6 +324,11 @@ class LibrarySync(
             pruneGone(dao, cached, serverAlbums, musicFolderId, hidden, wrote)
 
             val cachedTrackCounts = dao.trackCountsByAlbum().associate { it.albumId to it.tracks }
+            val suspects = serverAlbums.filter { it.id in suspectAlbums }
+            val idsMoved = !refillForParser && songIdsMoved(dao, client, serverAlbums, cachedTrackCounts, suspects)
+            // Kept until the refill is done, so a run cut short refills again next time.
+            if (idsMoved && source != null) settings.setParserGeneration(source.id, 0)
+            val refill = refillForParser || idsMoved
             val songCheck = source?.let { settings.songCheck(it.id) }
             val changes = songChanges(client, songCheck, musicFolderId, folderIds)
             val reread = songCheck?.let {
@@ -306,14 +337,20 @@ class LibrarySync(
                     library = musicFolderId, bulk = bulkAllowed(), nowMs = System.currentTimeMillis(),
                 )
             }
-            val fetch = albumsNeedingSongs(serverAlbums, cached, cachedTrackCounts, reread, refill = refillForParser)
-            logSongFetch(fetch, serverAlbums.size, refillForParser, changes)
+            val fetch = albumsNeedingSongs(serverAlbums, cached, cachedTrackCounts, reread, refill = refill)
+            logSongFetch(fetch, serverAlbums.size, refillWhy = if (idsMoved) "song ids moved" else if (refill) "parser" else null, changes)
+            val chosen = fetch.albums.mapTo(HashSet()) { it.id }
+            val toRead = fetch.albums + suspects.filter { it.id !in chosen }
 
             // Counted in albums, one request each: labelled as songs it would read
             // as a library being cut short. Only the news is counted — see albumsNeedingSongs.
             _syncState.update { it.copy(phase = albumsPhase(0, fetch.news.size)) }
             val likedSongs = starred?.songIds ?: dao.likedTrackIds().toHashSet()
-            val unread = fetchAndStoreSongs(dao, client, fetch.albums, fetch.news, likedSongs, libraryOf, wrote)
+            val moves = ConcurrentHashMap<String, String>()
+            val unread = fetchAndStoreSongs(
+                dao, client, source?.id, toRead, fetch.news, likedSongs, libraryOf, wrote, moves,
+            )
+            if (unread == 0) suspectAlbums.removeAll(suspects.mapTo(HashSet()) { it.id })
             // Settled only once every album it covers is read; otherwise the old
             // mark stays, to be asked again next time.
             if (source != null && reread != null && unread == 0 && reread.next != songCheck) {
@@ -321,12 +358,17 @@ class LibrarySync(
             }
             if (starred != null) reconcileLikes(dao, starred, wrote)
             // Only now: a run that threw part-way refills again next time.
-            if (refillForParser && source != null) {
+            if (refill && source != null) {
                 settings.setParserGeneration(source.id, TRACK_PARSER_GENERATION)
             }
 
             finishRun(dao, client, source, coversBefore, wrote)
-            reportLostDownloads(dao, source?.id, downloadsBefore)
+            if (moves.isNotEmpty() && source != null) {
+                Log.i("AmpSync", "${moves.size} songs moved to new ids on the server; downloads and the queue follow")
+                onSongIdsMoved(source.id, moves.toMap())
+            }
+            // A download that moved with its song never left the library.
+            reportLostDownloads(dao, source?.id, downloadsBefore?.mapTo(HashSet()) { moves[it] ?: it })
             Log.i(
                 "AmpSync",
                 "sync done in ${monotonicMs() - startedMs} ms: ${serverAlbums.size} albums, " +
@@ -475,11 +517,11 @@ class LibrarySync(
     /** Blank, which reads "Syncing", when there is nothing new to count. */
     private fun albumsPhase(done: Int, total: Int): String = if (total == 0) "" else "Albums $done/$total"
 
-    private fun logSongFetch(fetch: SongFetch, albumCount: Int, refill: Boolean, changes: SongChanges?) {
+    private fun logSongFetch(fetch: SongFetch, albumCount: Int, refillWhy: String?, changes: SongChanges?) {
         Log.i(
             "AmpSync",
-            if (refill) {
-                "parser refill: fetching songs for all $albumCount albums"
+            if (refillWhy != null) {
+                "refill ($refillWhy): fetching songs for all $albumCount albums"
             } else {
                 "fetching songs for ${fetch.albums.size} of $albumCount albums ${fetch.reasons}" +
                     (if (fetch.untouched > 0) "; ${fetch.untouched} uncounted and untouched, cache kept" else "") +
@@ -691,10 +733,60 @@ class LibrarySync(
             .onFailure { if (it is CancellationException) throw it }
     }
 
+    /**
+     * [moved] as the database writes it: each download's file renamed for its
+     * song's new id first, so the row and the file agree.
+     */
+    private suspend fun songMoves(dao: LibraryDao, sourceId: String?, moved: List<Pair<String, String>>): List<SongMove> {
+        if (moved.isEmpty()) return emptyList()
+        val files = dao.downloadFilesAmong(moved.map { it.first }).associate { it.trackId to it.fileName }
+        return moved.map { (from, to) ->
+            val file = files[from]
+            val name = if (file != null && sourceId != null) renameDownload(sourceId, file, from, to) else file.orEmpty()
+            SongMove(from, to, name)
+        }
+    }
+
+    /**
+     * Whether the server has given its songs new ids, which nothing else a sync
+     * reads would show: Navidrome 0.64 re-encoded every id and kept albums and
+     * their counts as they were. The albums of songs playback was told the
+     * server doesn't have ([suspects]) and the first few with songs here are read
+     * and matched to the cache — see [movedSongIds]. A couple of requests a sync.
+     */
+    private suspend fun songIdsMoved(
+        dao: LibraryDao,
+        client: MusicServer,
+        serverAlbums: List<Album>,
+        cachedTrackCounts: Map<String, Int>,
+        suspects: List<Album>,
+    ): Boolean {
+        val probes = (suspects + serverAlbums.filter { (cachedTrackCounts[it.id] ?: 0) >= 2 }.sortedBy { it.id }.take(ID_PROBE_ALBUMS))
+            .distinctBy { it.id }
+        for (album in probes) {
+            val fetched = try {
+                client.getAlbumTracks(album.id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("AmpSync", "song id check: album unread: ${e.logName()}")
+                continue
+            }
+            val moved = movedSongIds(dao.tracksForAlbum(album.id), fetched).size
+            if (moved > 0) {
+                Log.i("AmpSync", "song id check: $moved of ${fetched.size} songs of an album have new ids on the server")
+                return true
+            }
+        }
+        return false
+    }
+
     private suspend fun fetchAndStoreSongs(
         /** The sync's own database — never the property, which follows the active source. */
         dao: LibraryDao,
         client: MusicServer,
+        /** The source the run is pinned to, whose downloads move with their songs. */
+        sourceId: String?,
         albums: List<Album>,
         /** The albums the progress counts. */
         news: Set<String>,
@@ -702,6 +794,8 @@ class LibrarySync(
         /** Which library each album came from — see the count write-back below. */
         libraryOf: Map<String, String?>,
         wrote: SyncWrites,
+        /** Filled with the songs found under new ids, old to new — see [movedSongIds]. */
+        moves: MutableMap<String, String>,
     ): Int = coroutineScope {
         val gate = Semaphore(SYNC_CONCURRENCY)
         val newsDone = AtomicInteger(0)
@@ -747,7 +841,9 @@ class LibrarySync(
                 (batch[i].id to rows).takeIf { songsChanged(cachedRows[batch[i].id].orEmpty(), rows) }
             }
             if (changed.isNotEmpty()) {
-                dao.replaceAlbumTracks(changed.map { it.first }, changed.flatMap { it.second })
+                val moved = changed.flatMap { (albumId, rows) -> movedSongIds(cachedRows[albumId].orEmpty(), rows).toList() }
+                dao.replaceAlbumTracks(changed.map { it.first }, changed.flatMap { it.second }, songMoves(dao, sourceId, moved))
+                moved.forEach { (from, to) -> moves[from] = to }
                 wrote.tracks = true
             }
             // Write back the count we got for any album whose server sent none, so
@@ -979,3 +1075,6 @@ class LibrarySync(
 
 /** Album fetches in flight at once, in a sync and in priming playlists. */
 internal const val SYNC_CONCURRENCY = 6
+
+/** Albums a sync reads to check its songs' ids still hold, beyond any a failed stream named — see LibrarySync.songIdsMoved. */
+private const val ID_PROBE_ALBUMS = 2

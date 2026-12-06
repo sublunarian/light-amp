@@ -633,6 +633,8 @@ object App {
                 onDownloadsLeftLibrary = { sourceId, ids ->
                     settings.sources.first().firstOrNull { it.id == sourceId }?.let { downloader.removeFrom(it, ids) }
                 },
+                renameDownload = { sourceId, fileName, from, to -> downloads.renameForMove(sourceId, fileName, from, to) },
+                onSongIdsMoved = { sourceId, moves -> if (source.value.id == sourceId) playback.songIdsMoved(moves) },
             )
             library = LibraryRepository(
                 daos = _dao,

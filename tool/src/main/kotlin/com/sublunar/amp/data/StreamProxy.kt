@@ -123,8 +123,13 @@ class StreamProxy(
         /** The server could not be reached. */
         data object Unreachable : Outcome
 
-        /** The server answered [status], with a body whose length was known or not. */
-        data class Answered(val status: Int, val lengthKnown: Boolean) : Outcome
+        /**
+         * The server answered [status], with a body whose length was known or not.
+         * [serverError] is set when the body was the server's error message rather
+         * than audio — a Subsonic server says "no" with a 200 — and is its error
+         * code, or 0 when none could be read.
+         */
+        data class Answered(val status: Int, val lengthKnown: Boolean, val serverError: Int? = null) : Outcome
     }
 
     /** What the door last heard for [group]'s stream, or null if it has fetched none. */
@@ -313,7 +318,7 @@ class StreamProxy(
             return
         }
         val length = first.body.contentLength()
-        remember(group, headOnly, Outcome.Answered(first.code, lengthKnown = length >= 0))
+        remember(group, headOnly, Outcome.Answered(first.code, lengthKnown = length >= 0, serverError = serverErrorIn(first)))
         val head = proxiedHead(first, if (length >= 0) "Content-Length: $length\r\n" else "Transfer-Encoding: chunked\r\n")
         try {
             output.write(head)
@@ -363,6 +368,17 @@ class StreamProxy(
                     "$end after ${(monotonicMs() - askedAtMs) / 1000} s, pickups ${feeder.pickups}",
             )
         }
+    }
+
+    /**
+     * The error code of a Subsonic error sent in place of the audio, 0 for one
+     * whose code can't be read, or null for anything that isn't an error message.
+     * Peeked, so the body still goes to the player as it came.
+     */
+    private fun serverErrorIn(response: Response): Int? {
+        if (response.body.contentType()?.subtype !in SERVER_MESSAGE_TYPES) return null
+        val text = runCatching { response.peekBody(SERVER_MESSAGE_PEEK_BYTES).string() }.getOrNull() ?: return 0
+        return SUBSONIC_ERROR_CODE.find(text)?.groupValues?.get(1)?.toIntOrNull() ?: 0
     }
 
     /** The one feeder allowed per group — see [wrap]. */
@@ -759,6 +775,13 @@ class StreamProxy(
         private const val PREPARE_TIMEOUT_MS = 2_000L
         private val END = ByteArray(0)
         private val PASSED_ON = listOf("Content-Type", "Content-Range", "Accept-Ranges")
+
+        /** What a server's error message comes as, which audio never does — see [serverErrorIn]. */
+        private val SERVER_MESSAGE_TYPES = setOf("json", "xml")
+        private const val SERVER_MESSAGE_PEEK_BYTES = 4_096L
+
+        /** The code of a Subsonic error, in JSON (`"code":70`) or XML (`code="70"`). */
+        private val SUBSONIC_ERROR_CODE = Regex("""\bcode"?\s*[:=]\s*"?(\d+)""")
         private val CRLF = "\r\n".toByteArray(Charsets.ISO_8859_1)
         private val LAST_CHUNK = "0\r\n\r\n".toByteArray(Charsets.ISO_8859_1)
         private val END_OF_HEAD = "\r\n\r\n".toByteArray(Charsets.ISO_8859_1)
