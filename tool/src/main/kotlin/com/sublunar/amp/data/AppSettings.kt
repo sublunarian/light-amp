@@ -392,6 +392,9 @@ class AppSettings(
     /** TRIAL: as [trialNumbersAfterMark], with the font's even-width digits. */
     val trialEvenWidthNumbers: Pref<Boolean> = bool("pref.trialEvenWidthNumbers", false)
 
+    /** TRIAL: an album's track numbers centred in the column the widest one sets, rather than set to its right. */
+    val trialCentredNumbers: Pref<Boolean> = bool("pref.trialCentredNumbers", false)
+
     val albumSortReversed: Pref<Boolean> = bool("pref.albumSortReversed", false)
     val songSortReversed: Pref<Boolean> = bool("pref.songSortReversed", false)
     val artistSortReversed: Pref<Boolean> = bool("pref.artistSortReversed", false)

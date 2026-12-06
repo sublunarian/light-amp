@@ -682,6 +682,7 @@ fun NumberedRow(
     val evenDigits = App.settings.trialEvenWidthNumbers.state.collectAsState().value
     val afterMark = evenDigits || App.settings.trialNumbersAfterMark.state.collectAsState().value
     val ownColumn = if (afterMark) rememberOwnNumberWidth(number, current, evenDigits) else numberColumn
+    val centred = App.settings.trialCentredNumbers.state.collectAsState().value
     val numberLead = ownColumn + px(NUMBER_GAP_PX) + if (markLead) px(LIST_LEAD_PX) else 0.dp
     Row(
         modifier = Modifier
@@ -730,7 +731,7 @@ fun NumberedRow(
                         // To the right of the column, from the list's own edge (with the
                         // mark, from the lists' title line): the widest number sets it,
                         // and units line up as in a printed list.
-                        contentAlignment = Alignment.CenterEnd,
+                        contentAlignment = if (centred) Alignment.Center else Alignment.CenterEnd,
                     ) {
                         if (current) {
                             AppIcon(AppIcons.Waveform, size = px(WAVEFORM_PX))
@@ -743,7 +744,7 @@ fun NumberedRow(
                                 exact = true,
                                 dim = true,
                                 maxLines = 1,
-                                align = TextAlign.End,
+                                align = if (centred) TextAlign.Center else TextAlign.End,
                                 evenDigits = evenDigits,
                             )
                         }

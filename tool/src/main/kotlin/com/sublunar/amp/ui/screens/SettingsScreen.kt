@@ -116,6 +116,12 @@ class LibrarySettingsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(seale
                         App.scope.launch { App.settings.trialEvenWidthNumbers.set(!even) }
                     }
                 }
+                item {
+                    val centred by App.settings.trialCentredNumbers.state.collectAsState()
+                    ToggleRow("Trial: Centred Numbers", centred) {
+                        App.scope.launch { App.settings.trialCentredNumbers.set(!centred) }
+                    }
+                }
             }
         }
     }
