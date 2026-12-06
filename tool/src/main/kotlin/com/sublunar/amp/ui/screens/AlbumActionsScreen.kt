@@ -43,7 +43,8 @@ class AlbumActionsScreen(
             onBack = { goBack() },
             title = album?.title ?: "Album",
             headingRows = true,
-            sevenRows = true,
+            // Held in a list, it holds more; from the album page's header, it is a More menu.
+            sevenRows = !fromAlbumPage,
         ) {
             // Nothing until the songs are known, as on a playlist's menu: rows
             // that need them would arrive late and push the rest down.
@@ -94,7 +95,7 @@ class AlbumAddScreen(
         val albums by App.library.albums.collectAsState()
         val album = remember(albums, albumId) { albums.firstOrNull { it.id == albumId } }
 
-        ListScreen(onBack = { goBack() }, title = album?.title ?: "Album", headingRows = true, sevenRows = true) {
+        ListScreen(onBack = { goBack() }, title = album?.title ?: "Album", headingRows = true) {
             ActionList {
                 if (album != null && source.supportsRatings) {
                     RatingRow(album.id, album.rating, isAlbum = true)

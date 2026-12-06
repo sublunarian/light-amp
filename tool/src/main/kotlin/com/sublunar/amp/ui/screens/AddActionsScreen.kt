@@ -37,7 +37,6 @@ class AddActionsScreen(
             title = track?.title ?: "Track",
             subtitle = track?.artist,
             headingRows = true,
-            sevenRows = true,
         ) {
             if (track == null) {
                 EmptyState("Track not found")

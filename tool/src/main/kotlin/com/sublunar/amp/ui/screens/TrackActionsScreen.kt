@@ -96,7 +96,8 @@ class TrackActionsScreen(
             title = track?.title ?: "Track",
             subtitle = track?.artist,
             headingRows = true,
-            sevenRows = true,
+            // Held in a list, it holds more; from the player's ⋮, it is a More menu.
+            sevenRows = !fromPlayer,
         ) {
             if (track == null) {
                 EmptyState("Track not found")

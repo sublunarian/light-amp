@@ -472,7 +472,7 @@ class ArtistAddScreen(
         val liked = name in App.library.likedArtistNames.collectAsState().value
         val source by App.source.collectAsState()
 
-        ListScreen(onBack = { goBack() }, title = name, headingRows = true, sevenRows = true) {
+        ListScreen(onBack = { goBack() }, title = name, headingRows = true) {
             ActionList {
                 if (source.supportsArtistRatings) ArtistRatingRow(name)
                 if (source.supportsLikes) {
@@ -688,7 +688,7 @@ class GroupPlayScreen(
                 .among(onPhone)
                 .sortedWith(compareBy({ place[it.albumId] }, { it.discNumber ?: 0 }, { it.trackNumber ?: 0 }))
         }
-        ListScreen(onBack = { goBack() }, title = heading, subtitle = artist, headingRows = true, sevenRows = true) {
+        ListScreen(onBack = { goBack() }, title = heading, subtitle = artist, headingRows = true) {
             ActionList { PlayRows(songs, queueName = "$artist · $heading") }
         }
     }
