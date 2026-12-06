@@ -6,7 +6,9 @@ import com.sublunar.amp.ui.components.AppText
 import com.sublunar.amp.ui.components.ChoiceButton
 import com.sublunar.amp.ui.px
 import com.sublunar.amp.ui.pxSp
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -98,13 +100,14 @@ private fun ListOpening(entries: List<AddEntry>, onChoose: (AddEntry) -> Unit, o
             verticalArrangement = Arrangement.Center,
         ) {
             entries.forEach { entry ->
-                Column(
+                // The label alone is centred in its slot, so every label keeps the
+                // same pitch; a detail hangs under it, in the gap to the next.
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(px(HEADING_ROW_PX))
                         .rowClickable({ onChoose(entry) }),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                    contentAlignment = Alignment.Center,
                 ) {
                     AppText(
                         entry.label,
@@ -114,7 +117,15 @@ private fun ListOpening(entries: List<AddEntry>, onChoose: (AddEntry) -> Unit, o
                         maxLines = 1,
                     )
                     entry.detail?.let {
-                        AppText(it, pxSp(LightType.DETAIL_PX), role = TextRole.Detail, dim = true, maxLines = 1)
+                        AppText(
+                            it,
+                            pxSp(LightType.DETAIL_PX),
+                            lineHeight = pxSp(LightType.DETAIL_LINE_PX),
+                            role = TextRole.Detail,
+                            dim = true,
+                            maxLines = 1,
+                            modifier = Modifier.offset(y = px((LightType.HEADING_LINE_PX + LightType.DETAIL_LINE_PX) / 2)),
+                        )
                     }
                 }
             }
