@@ -22,7 +22,7 @@ import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
 
 /**
- * Shown once Music on Phone is added: the library starts empty, and the only
+ * Shown once Local Music is added: the library starts empty, and the only
  * way music gets in is from a computer, so that is said straight away rather
  * than left for an empty list to explain.
  */
@@ -30,7 +30,7 @@ class LocalMusicIntroScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(seale
 
     @Composable
     override fun Content() {
-        ListScreen(onBack = { goBack() }, title = "Music on Phone") {
+        ListScreen(onBack = { goBack() }, title = "Local Music") {
             // Laid out as the welcome screen is: centred, Light's type, nothing else on the page.
             Column(
                 modifier = Modifier

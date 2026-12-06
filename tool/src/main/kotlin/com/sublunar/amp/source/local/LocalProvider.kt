@@ -64,7 +64,7 @@ private object LocalUi : SourceUi {
     // Only ever one: it is the phone, and there is only one phone.
     override val addEntries = listOf(
         AddEntry(
-            "Music on Phone",
+            "Local Music",
             AddIcon.PHONE,
             AddAction.AddAtOnce(source = { LocalProvider.newSource() }, after = { LocalMusicIntroScreen(it) }),
             singleton = true,

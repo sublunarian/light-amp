@@ -12,7 +12,7 @@ import kotlin.test.assertIs
  */
 class AddEntriesTest {
 
-    private val labels = listOf("Music on Phone", "Bandcamp", "Plex Server", "Jellyfin Server", "Subsonic Server")
+    private val labels = listOf("Local Music", "Bandcamp", "Plex Server", "Jellyfin Server", "Subsonic Server")
 
     @Test
     fun `with no sources, every way to add one, in order`() {
