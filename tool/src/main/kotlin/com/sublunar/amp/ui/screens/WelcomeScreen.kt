@@ -88,40 +88,44 @@ fun WelcomeContent(
 
 /**
  * TRIAL: the first-run page as a settings page under an AMP header: the
- * question on the first line, the choices centred below it at the settings'
- * size and pitch, so the question and five choices fill the page's six lines.
+ * question on the page's first line, and the choices at the settings' size
+ * and pitch, centred in the space below it.
  */
 @Composable
 private fun ListOpening(entries: List<AddEntry>, onChoose: (AddEntry) -> Unit, onBack: (() -> Unit)?) {
     ListScreen(onBack = onBack, title = "AMP") {
-        Column(modifier = Modifier.fillMaxWidth().height(px(HEADING_ROW_PX)), verticalArrangement = Arrangement.Center) {
-            AppText(
-                "Where is your music?",
-                pxSp(LightType.DETAIL_PX),
-                role = TextRole.Detail,
-                dim = true,
-                align = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        entries.forEach { entry ->
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(px(HEADING_ROW_PX))
-                    .rowClickable({ onChoose(entry) }),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                AppText(
-                    entry.label,
-                    pxSp(LightType.HEADING_PX),
-                    lineHeight = pxSp(LightType.HEADING_LINE_PX),
-                    role = TextRole.Heading,
-                    maxLines = 1,
-                )
-                entry.detail?.let {
-                    AppText(it, pxSp(LightType.DETAIL_PX), role = TextRole.Detail, dim = true, maxLines = 1)
+        AppText(
+            "Where is your music?",
+            pxSp(LightType.DETAIL_PX),
+            lineHeight = pxSp(LightType.DETAIL_LINE_PX),
+            role = TextRole.Detail,
+            dim = true,
+            align = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Column(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            entries.forEach { entry ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(px(HEADING_ROW_PX))
+                        .rowClickable({ onChoose(entry) }),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    AppText(
+                        entry.label,
+                        pxSp(LightType.HEADING_PX),
+                        lineHeight = pxSp(LightType.HEADING_LINE_PX),
+                        role = TextRole.Heading,
+                        maxLines = 1,
+                    )
+                    entry.detail?.let {
+                        AppText(it, pxSp(LightType.DETAIL_PX), role = TextRole.Detail, dim = true, maxLines = 1)
+                    }
                 }
             }
         }
