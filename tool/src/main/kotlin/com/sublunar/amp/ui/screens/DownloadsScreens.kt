@@ -178,7 +178,8 @@ class CellularScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
                     }
                 }
                 if (on) {
-                    item {
+                    // Only a server has anything to download: the phone's own music is here already.
+                    if (sources.any { it.hasServer }) item {
                         val downloads = mode == DataMode.MAKE_IT_HURT
                         ToggleRow("Cellular Downloads", downloads) {
                             App.scope.launch { App.settings.setCellularDownloads(!downloads) }
