@@ -88,6 +88,7 @@ class LibrarySettingsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(seale
 
         ListScreen(onBack = { goBack() }, title = "Library", headingRows = true) {
             ScrollableList {
+                item { TextRow(title = "Library Home") { go { HomeLayoutScreen(it) } } }
                 // Only where there is something to mark: favorites, or music
                 // that can be downloaded rather than being on the phone already.
                 if (sources.any { it.supportsLikes || it.supportsRatings || it.supportsDownloads }) {
@@ -103,7 +104,6 @@ class LibrarySettingsScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(seale
                     }
                 }
                 item { TextRow(title = "Artwork") { go { ArtworkScreen(it) } } }
-                item { TextRow(title = "Library Home") { go { HomeLayoutScreen(it) } } }
             }
         }
     }
