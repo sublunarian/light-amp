@@ -45,6 +45,11 @@ class LocalMusicIntroScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(seale
                 AppText(ADD_MUSIC_HEADING, pxSp(LightType.COPY_PX), role = TextRole.Copy, align = TextAlign.Center)
                 Spacer(Modifier.height(px(26)))
                 Paragraph(ADD_MUSIC_STEPS)
+                Spacer(Modifier.height(px(60)))
+                Paragraph(
+                    "Music added on the Light Dashboard goes to Light's own Music tool, " +
+                        "where Amp can't see it.",
+                )
             }
             LightBottomBar(items = listOf(LightBarButton.Text(text = "DONE", onClick = { goBack() })))
         }
