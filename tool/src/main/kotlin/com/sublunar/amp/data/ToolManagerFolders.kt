@@ -141,8 +141,8 @@ object ToolManagerFolders {
                         FormItem(id = USERNAME, label = "Username", hint = "", hidden = false, required = true),
                         FormItem(id = PASSWORD, label = "Password", hint = "", hidden = true, required = true),
                     ),
-                    headerText = "The Subsonic login Bandcamp made for you: on bandcamp.com, open Fan Settings " +
-                        "and scroll down to Subsonic. Amp fills it into Add Bandcamp.",
+                    headerText = "Not your usual Bandcamp login info! Log in at bandcamp.com, open Settings, Fan, " +
+                        "scroll to Subsonic and generate a login. Amp fills it into Add Bandcamp.",
                     buttonText = "Send to Amp",
                 ),
                 canBeBackedUp = false,
