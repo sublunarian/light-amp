@@ -377,7 +377,11 @@ private fun SimpleLightScreen<*>.openPlace(place: String, parent: Parent, downlo
         open()
         return
     }
-    if (this is LinkingMenu) goBack()
+    // From the player (its queue is the same page) the link takes the player's
+    // place, with anything over it: back from a library page never returns to the
+    // player, so a walk between them doesn't build up. Otherwise only a menu closes.
+    val overPlayer = BackTrail.fromFirst { it is NowPlayingScreen }
+    if (overPlayer > 0) repeat(overPlayer) { goBack() } else if (this is LinkingMenu) goBack()
     when (BackTrail.stepTo(place)) {
         Trail.Step.STAY -> Unit
         Trail.Step.BACK -> goBack()

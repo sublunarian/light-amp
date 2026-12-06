@@ -34,6 +34,14 @@ class BackTrailTest {
     }
 
     @Test
+    fun `the player and everything over it count from its lowest copy, and nothing without one`() {
+        val player = Page()
+        show(Page("album:x"), player, Page())
+        assertEquals(2, trail.fromFirst { it === player })
+        assertEquals(0, trail.fromFirst { it.place == "artist:b" })
+    }
+
+    @Test
     fun `a page under Downloaded is not the same place as the whole one`() {
         show(Page(artistPlace("b", downloaded = true)), Page(albumPlace("x", downloaded = true)))
         assertEquals(Step.BACK, trail.stepTo(artistPlace("b", downloaded = true)))

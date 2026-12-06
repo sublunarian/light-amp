@@ -32,6 +32,12 @@ internal class Trail<T : Any>(private val placeOf: (T) -> String?) {
         if (at < 0) pages += page else pages.subList(at + 1, pages.size).clear()
     }
 
+    /** How many pages are [matching]'s lowest and everything over it: none without one. */
+    fun fromFirst(matching: (T) -> Boolean): Int {
+        val at = pages.indexOfFirst(matching)
+        return if (at < 0) 0 else pages.size - at
+    }
+
     /** The root shows: nothing is open over it. */
     fun clear() = pages.clear()
 
