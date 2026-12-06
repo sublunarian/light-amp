@@ -23,7 +23,7 @@ import com.sublunar.amp.data.HomeCategory
 import com.sublunar.amp.data.HomeLayout
 import com.sublunar.amp.ui.components.AutoScroll
 import com.sublunar.amp.ui.components.DragHandle
-import com.sublunar.amp.ui.components.HEADING_ROW_PX
+import com.sublunar.amp.ui.components.SEVEN_ROW_PX
 import com.sublunar.amp.ui.components.LIST_EDGE_PX
 import com.sublunar.amp.ui.components.ListScreen
 import com.sublunar.amp.ui.components.SCROLLBAR_LANE_PX
@@ -51,7 +51,7 @@ class HomeLayoutScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
         // Only those on are dragged, and only among themselves: the ones off sit below, untouched.
         val listed = layout.listed
         val drag = rememberDragReorderState<HomeCategory>()
-        val rowPx = with(LocalDensity.current) { px(HEADING_ROW_PX).toPx() }
+        val rowPx = with(LocalDensity.current) { px(SEVEN_ROW_PX).toPx() }
         val listState = rememberLazyListState()
         drag.AutoScroll(listState, rowPx)
 

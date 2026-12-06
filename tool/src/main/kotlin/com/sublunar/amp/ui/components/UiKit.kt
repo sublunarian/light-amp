@@ -279,7 +279,7 @@ fun TextRow(
 ) {
     val list = LocalMenuListType.current
     // A one-line row takes a fixed pitch: the list's own on a list page, else
-    // the Heading one, which fits seven under the header.
+    // the Heading one, six under the header (seven on a page that asks).
     val oneLine = value == null && subtitle.isNullOrBlank()
     val pitch = when {
         !oneLine -> null
@@ -391,13 +391,13 @@ const val MENU_ROW_INSET_PX = MENU_INSET_PX - LIST_EDGE_PX
 /** Above and below a row's text: with Copy's line, a 136px pitch. */
 private const val MENU_PAD_PX = 32
 
-/** Seven to the 1080px under the header, rather than the 160 the padding would give. */
-internal const val HEADING_ROW_PX = 154
+/** Six to the 1080px under the header. */
+internal const val HEADING_ROW_PX = 180
 
-/** Six to the 1080px under the header: the pages under Settings, roomier than the menus. */
-internal const val SETTINGS_ROW_PX = 180
+/** Seven to the 1080px under the header: the long-press menus and Library Home, which hold more. */
+internal const val SEVEN_ROW_PX = 154
 
-/** The pitch of a one-line row at Heading size on this page: [HEADING_ROW_PX] or [SETTINGS_ROW_PX]. */
+/** The pitch of a one-line row at Heading size on this page: [HEADING_ROW_PX] or [SEVEN_ROW_PX]. */
 val LocalHeadingRowPx = compositionLocalOf { HEADING_ROW_PX }
 
 /** Between a leading glyph and the text: one unit. */

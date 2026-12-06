@@ -1,7 +1,5 @@
 package com.sublunar.amp.ui.components
 
-import androidx.compose.runtime.collectAsState
-import com.sublunar.amp.App
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -32,19 +30,16 @@ fun ListScreen(
     headingRows: Boolean = false,
     /** Rows at an artless library list's type and pitch, for a page of things to listen to — see [LocalMenuListType]. */
     listRows: Boolean = false,
-    /** A page under Settings: its one-line rows six to the screen, not seven — see [SETTINGS_ROW_PX]. */
-    settingsPage: Boolean = false,
-    /** Seven to the screen even with the Six-Row Menus trial on: the long-press menus, the genre list, Library Home. */
+    /** One-line rows seven to the screen rather than six — see [SEVEN_ROW_PX]. */
     sevenRows: Boolean = false,
     rightAction: HeaderAction? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val roomyMenus = headingRows && !sevenRows && App.settings.trialRoomyMenus.state.collectAsState().value
     PlayerTheme {
         CompositionLocalProvider(
             LocalMenuHeading provides headingRows,
             LocalMenuListType provides if (listRows) ROW_TYPE else null,
-            LocalHeadingRowPx provides if (settingsPage || roomyMenus) SETTINGS_ROW_PX else HEADING_ROW_PX,
+            LocalHeadingRowPx provides if (sevenRows) SEVEN_ROW_PX else HEADING_ROW_PX,
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 AppHeader(
