@@ -104,7 +104,7 @@ private object SubsonicUi : SourceUi {
             "Subsonic Server",
             AddIcon.SERVER,
             AddAction.OpenScreen { ServerScreen(it, sourceId = null) },
-            detail = "Navidrome, Gonic and others",
+            detail = "Navidrome, gonic and others",
         ),
     )
 
