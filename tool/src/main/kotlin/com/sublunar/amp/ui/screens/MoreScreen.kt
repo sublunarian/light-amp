@@ -425,7 +425,7 @@ class AboutScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
                 ) {
                     SupportLink("GitHub Sponsors", "github.com/sponsors/sublunarian")
                     Spacer(Modifier.height(px(LINK_GAP_PX)))
-                    SupportLink("Buy Me a Coffee", "buymeacoffee.com/sublunarian")
+                    SupportLink("Buy Me a Vinyl", "buymeacoffee.com/sublunarian")
                 }
             }
         }
