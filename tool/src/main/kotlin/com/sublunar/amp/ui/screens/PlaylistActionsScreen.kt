@@ -40,6 +40,7 @@ class PlaylistActionsScreen(
             title = name,
             subtitle = kind,
             headingRows = true,
+            sevenRows = true,
         ) {
             // Nothing until the songs are known: the rows that need them would
             // otherwise arrive late and push the rest down under a finger

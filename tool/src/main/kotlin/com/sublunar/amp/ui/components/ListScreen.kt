@@ -34,10 +34,12 @@ fun ListScreen(
     listRows: Boolean = false,
     /** A page under Settings: its one-line rows six to the screen, not seven — see [SETTINGS_ROW_PX]. */
     settingsPage: Boolean = false,
+    /** Seven to the screen even with the Six-Row Menus trial on: the long-press menus, the genre list, Library Home. */
+    sevenRows: Boolean = false,
     rightAction: HeaderAction? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val roomyMenus = headingRows && App.settings.trialRoomyMenus.state.collectAsState().value
+    val roomyMenus = headingRows && !sevenRows && App.settings.trialRoomyMenus.state.collectAsState().value
     PlayerTheme {
         CompositionLocalProvider(
             LocalMenuHeading provides headingRows,

@@ -24,7 +24,6 @@ import com.sublunar.amp.data.HomeLayout
 import com.sublunar.amp.ui.components.AutoScroll
 import com.sublunar.amp.ui.components.DragHandle
 import com.sublunar.amp.ui.components.HEADING_ROW_PX
-import com.sublunar.amp.ui.components.LocalHeadingRowPx
 import com.sublunar.amp.ui.components.LIST_EDGE_PX
 import com.sublunar.amp.ui.components.ListScreen
 import com.sublunar.amp.ui.components.SCROLLBAR_LANE_PX
@@ -56,7 +55,7 @@ class HomeLayoutScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
         val listState = rememberLazyListState()
         drag.AutoScroll(listState, rowPx)
 
-        ListScreen(onBack = { goBack() }, title = "Library Home", headingRows = true) {
+        ListScreen(onBack = { goBack() }, title = "Library Home", headingRows = true, sevenRows = true) {
             Box(
                 Modifier
                     .fillMaxSize()
@@ -75,30 +74,27 @@ class HomeLayoutScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
                         },
                     ),
             ) {
-                // Seven to the screen whatever the menus are set to: the rows are dragged at this pitch.
-                CompositionLocalProvider(LocalHeadingRowPx provides HEADING_ROW_PX) {
-                    ScrollableList(state = listState) {
-                        itemsIndexed(order, key = { _, c -> c }) { index, category ->
-                            DisposableEffect(category) { onDispose { drag.clear(category) } }
-                            // Past the last one on, a row is never in the dragged one's way.
-                            val gap = drag.gapShift(index, listed.size, rowPx)
-                            Box(Modifier.fillMaxWidth().graphicsLayer { translationY = gap }) {
-                                CategoryRow(
-                                    category,
-                                    layout,
-                                    modifier = Modifier
-                                        .onGloballyPositioned { drag.rowCoords[category] = it }
-                                        // The floating copy below stands in for it while it moves.
-                                        .alpha(if (category in drag.draggingKeys) 0f else 1f),
-                                    onHandle = { drag.iconCoords[category] = it },
-                                )
-                            }
+                ScrollableList(state = listState) {
+                    itemsIndexed(order, key = { _, c -> c }) { index, category ->
+                        DisposableEffect(category) { onDispose { drag.clear(category) } }
+                        // Past the last one on, a row is never in the dragged one's way.
+                        val gap = drag.gapShift(index, listed.size, rowPx)
+                        Box(Modifier.fillMaxWidth().graphicsLayer { translationY = gap }) {
+                            CategoryRow(
+                                category,
+                                layout,
+                                modifier = Modifier
+                                    .onGloballyPositioned { drag.rowCoords[category] = it }
+                                    // The floating copy below stands in for it while it moves.
+                                    .alpha(if (category in drag.draggingKeys) 0f else 1f),
+                                onHandle = { drag.iconCoords[category] = it },
+                            )
                         }
                     }
-                    drag.anchorKey?.let { held ->
-                        val top = drag.dragStartTops[held]
-                        if (top != null) FloatingRow(held, layout, top + drag.fingerOffsetY)
-                    }
+                }
+                drag.anchorKey?.let { held ->
+                    val top = drag.dragStartTops[held]
+                    if (top != null) FloatingRow(held, layout, top + drag.fingerOffsetY)
                 }
             }
         }

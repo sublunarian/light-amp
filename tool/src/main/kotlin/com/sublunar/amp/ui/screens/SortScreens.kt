@@ -44,6 +44,7 @@ class TagFilterScreen(
             title = "Genre",
             subtitle = tab.title,
             headingRows = true,
+            sevenRows = true,
         ) {
             ScrollableList {
                 item { TextRow(title = "All", checked = current.isEmpty()) { choose("") } }

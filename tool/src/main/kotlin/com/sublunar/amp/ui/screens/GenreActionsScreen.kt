@@ -29,7 +29,7 @@ class GenreActionsScreen(
             tracks.filter { it.hasGenre(genre) && (!downloadedOnly || it.id in downloadedIds) }
                 .sortedWith(compareBy({ titleKey(it.album) }, { it.discNumber ?: 0 }, { it.trackNumber ?: 0 }))
         }
-        ListScreen(onBack = { goBack() }, title = genre, subtitle = "Genre", headingRows = true) {
+        ListScreen(onBack = { goBack() }, title = genre, subtitle = "Genre", headingRows = true, sevenRows = true) {
             ActionList {
                 PlayRows(songs, queueName = genre)
                 QueueRows(songs)

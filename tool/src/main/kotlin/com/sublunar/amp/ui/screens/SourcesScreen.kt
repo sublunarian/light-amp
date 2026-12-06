@@ -52,7 +52,7 @@ class SourcesScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
      * What is ticked, applied only when the page closes: each tap would
      * otherwise reload the library, and a source switch is the costly part.
      * Held on the screen, not in a remember: the SDK composes only the top of
-     * the back stack, so Manage Sources over this page would forget it.
+     * the back stack, so anything opened over this page would make it forget.
      */
     private var choice by mutableStateOf<Choice?>(null)
 
@@ -79,8 +79,6 @@ class SourcesScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
                         )
                     }
                 }
-                // Where the sources themselves are added, removed and set up.
-                item(key = "manage") { TextRow(title = "Manage Sources") { go { SourceListScreen(it) } } }
             }
         }
     }
