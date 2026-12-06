@@ -49,8 +49,9 @@ fun WelcomeContent(
     onBack: (() -> Unit)? = null,
 ) {
     val listOpening by App.settings.trialListOpening.state.collectAsState()
-    if (listOpening) {
-        SourceChoices("Where is your music?", entries, onChoose, onBack, centred = true)
+    val leftOpening by App.settings.trialLeftOpening.state.collectAsState()
+    if (listOpening || leftOpening) {
+        SourceChoices("Where is your music?", entries, onChoose, onBack, centred = !leftOpening)
         return
     }
     PlayerTheme {
