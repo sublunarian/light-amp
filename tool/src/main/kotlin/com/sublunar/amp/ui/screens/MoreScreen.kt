@@ -437,13 +437,13 @@ class AboutScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
 private fun SimpleLightScreen<*>.SupportLink(title: String, address: String) {
     AppText(
         address,
-        pxSp(LightType.PARAGRAPH_PX),
+        pxSp(BYLINE_PX),
         dim = true,
         modifier = Modifier.appClickable { go { QrScreen(it, title, "https://$address") } },
     )
 }
 
-/** A step up from the version line under it. */
+/** A step up from the version line under it; the support links share it. */
 private const val BYLINE_PX = 46
 
 /** Two blank lines between the support links. */
