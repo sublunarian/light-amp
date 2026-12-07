@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.3
+
+### Changed
+
+- Instructions for adding music now point to the Light Dashboard's Toolbox.
+
 ## 1.0.2
 
 ### Changed
