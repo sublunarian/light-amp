@@ -59,12 +59,15 @@ of the Library page.
 
 ## Music on the phone
 
-Add music from a computer through LightOS's Tool Manager: under Amp, upload
-albums into Music. Names come from the tags, so folder names don't matter, and
-new songs show up as they land. Artwork can be embedded in the files, or a
+Add music from a computer: connect the phone via USB, go to
+[dashboard.thelightphone.com](https://dashboard.thelightphone.com), open the
+Toolbox, and under Amp upload albums into Music. Music added to the Dashboard's
+own Music section goes to Light's Music tool instead, where Amp can't see it.
+Names come from the tags, so folder names don't matter, and new songs show up
+as they land. Artwork can be embedded in the files, or a
 `cover.jpg` next to them. APE, WavPack and DSD files are skipped.
 
-Playlists live in the Tool Manager's Playlists folder as `.m3u8`. Add your own
+Playlists live in Amp's Playlists folder in the Toolbox as `.m3u8`. Add your own
 there too, and Amp can edit them.
 
 Local likes are saved in Playlists as `_AmpFavorites.m3u8`. Download Music and
@@ -96,8 +99,8 @@ Also waiting on Light:
 - The back swipe doesn't work in Amp.
 - Bluetooth can't be picked in Amp. Connect it in LightOS's settings instead
   ([light-sdk#191](https://github.com/lightphone/light-sdk/issues/191)).
-- Paste doesn't work. For a Bandcamp login, send it from a computer with the
-  Tool Manager, under Amp > Bandcamp Login
+- Paste doesn't work. For a Bandcamp login, send it from a computer through the
+  Dashboard's Toolbox, under Amp > Bandcamp Login
   ([light-sdk#45](https://github.com/lightphone/light-sdk/issues/45)).
 - Downloads slow right down when you leave Amp, unless music is playing
   ([light-sdk#187](https://github.com/lightphone/light-sdk/issues/187)).

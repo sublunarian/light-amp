@@ -47,7 +47,7 @@ class LocalMusicIntroScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(seale
                 Paragraph(ADD_MUSIC_STEPS)
                 Spacer(Modifier.height(px(60)))
                 Paragraph(
-                    "Music added on the Light Dashboard goes to Light's own Music tool, " +
+                    "Music added to the Dashboard's own Music section goes to Light's Music tool, " +
                         "where Amp can't see it.",
                 )
             }

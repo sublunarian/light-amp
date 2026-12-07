@@ -265,8 +265,8 @@ private fun SimpleLightScreen<*>.libraryNotices(empty: Boolean): List<@Composabl
 /** How music gets into Local Music: on its library while it is empty, and on the page shown once it is added. */
 internal const val ADD_MUSIC_HEADING = "Add music from a computer"
 internal const val ADD_MUSIC_STEPS =
-    "Open the phone's Settings, find Tool Manager and follow the instructions. " +
-        "Add music to Amp's Music folder from your computer."
+    "Connect the phone to a computer via USB, go to dashboard.thelightphone.com, " +
+        "open the Toolbox, choose Amp, then Music, and upload your music."
 
 /**
  * Where music comes from, for the phone's own library while it has none: said

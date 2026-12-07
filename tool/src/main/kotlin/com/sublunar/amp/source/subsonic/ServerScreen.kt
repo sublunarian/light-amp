@@ -173,8 +173,8 @@ class ServerScreen(
                 if (forBandcamp) item {
                     TextRow(
                         title = "Send Login from a Computer",
-                        subtitle = "Connect a computer to LightOS's Tool Manager. " +
-                            "Under Amp, fill in Bandcamp Login, and it fills in here.",
+                        subtitle = "Connect the phone to a computer via USB, go to dashboard.thelightphone.com " +
+                            "and open the Toolbox. Under Amp, fill in Bandcamp Login, and it fills in here.",
                         subtitleLines = Int.MAX_VALUE,
                     )
                 }
