@@ -191,7 +191,7 @@ object LocalLibrary : PhoneLibrary {
             composer = tag(MediaMetadataRetriever.METADATA_KEY_COMPOSER),
             gainDb = CustomTags.gainDb(custom),
         )
-        Read(track, releaseType, albumArtistTagged = taggedAlbumArtist.isNotBlank() || compilation)
+        Read(track, releaseType, albumArtistTagged = taggedAlbumArtist.isNotBlank())
     }.getOrElse {
         unreadable.merge("${file.extension.lowercase()} (${it.logName()})", 1, Int::plus)
         null
@@ -244,8 +244,9 @@ object LocalLibrary : PhoneLibrary {
 
     /**
      * Songs whose files name no album artist, given one per album: the songs of
-     * one folder with one album title are one album, under the artist every one
-     * of them is credited to ("Josh Groban" over "Josh Groban Feat. Faith
+     * one folder with one album title are one album. Various Artists if any of
+     * them is marked a compilation (see [albumArtistOf]), else the artist every
+     * one of them is credited to ("Josh Groban" over "Josh Groban Feat. Faith
      * Hill"), else Various Artists. Read song by song, each credit was an album
      * of its own.
      */
@@ -255,7 +256,8 @@ object LocalLibrary : PhoneLibrary {
             .groupBy { PhoneFiles.pathOf(it.id)?.substringBeforeLast('/') to it.album.lowercase() }
             .values
             .forEach { album ->
-                val artist = sharedArtist(album.map { it.artist })
+                val compilation = album.any { it.albumArtist == VARIOUS_ARTISTS }
+                val artist = if (compilation) VARIOUS_ARTISTS else sharedArtist(album.map { it.artist })
                 album.forEach { settled[it.id] = it.copy(albumArtist = artist, albumId = albumId(artist, it.album)) }
             }
         return if (settled.isEmpty()) tracks else tracks.map { settled[it.id] ?: it }

@@ -444,7 +444,8 @@ class SourceDetailScreen(
                     val local = !source.hasServer
                     TextRow(
                         title = if (local) "Remove Source" else "Log Out",
-                        subtitle = "Forgets its library and its downloads",
+                        // The phone's own music has no downloads, and its files stay: the confirmation says so.
+                        subtitle = if (local) null else "Forgets its library and its downloads",
                         onClick = {
                             // Asked first: what goes with it can't be had back
                             // without the network.

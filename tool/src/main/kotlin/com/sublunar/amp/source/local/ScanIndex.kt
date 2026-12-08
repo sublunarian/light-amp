@@ -42,7 +42,7 @@ internal data class ScanIndex(
         val genre: String,
         val composer: String,
         val gainDb: Float?,
-        /** False when [albumArtist] is the song's own artist, standing in for a tag the file lacks — see LocalLibrary.withAlbumArtists. */
+        /** False when the file names no album artist, and [albumArtist] stands in for one — see LocalLibrary.withAlbumArtists. */
         val albumArtistTagged: Boolean = true,
     ) {
         /** The track and release type as read when this was saved, or null if this can't say. */

@@ -73,6 +73,17 @@ class LocalAlbumArtistTest {
     }
 
     @Test
+    fun `one song marked a compilation makes its whole album Various Artists`() {
+        val marked = song("Hits", "One", "Nina Simone", "Hits").let {
+            it.copy(albumArtist = LocalLibrary.VARIOUS_ARTISTS, albumId = LocalLibrary.albumId(LocalLibrary.VARIOUS_ARTISTS, "Hits"))
+        }
+        val unmarked = song("Hits", "Two", "Nina Simone", "Hits")
+        val settled = LocalLibrary.withAlbumArtists(listOf(marked, unmarked), setOf(marked.id, unmarked.id))
+        assertEquals(listOf("Various Artists", "Various Artists"), settled.map { it.albumArtist })
+        assertEquals(1, settled.map { it.albumId }.distinct().size)
+    }
+
+    @Test
     fun `a name is shared only whole`() {
         assertEquals("Various Artists", LocalLibrary.sharedArtist(listOf("Josh", "Joshua Redman")))
         assertEquals("Die Prinzen", LocalLibrary.sharedArtist(listOf("Die Prinzen", "die prinzen")))
