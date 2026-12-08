@@ -15,7 +15,6 @@ import androidx.room.RoomDatabase
 import androidx.room.Upsert
 import com.sublunar.amp.data.Album
 import com.sublunar.amp.data.ReleaseType
-import com.sublunar.amp.data.AppSettings
 import com.sublunar.amp.data.Track
 import com.sublunar.amp.data.forEachTrackPage
 import kotlinx.coroutines.flow.Flow
@@ -709,14 +708,8 @@ abstract class LibraryDatabase : RoomDatabase() {
     abstract fun libraryDao(): LibraryDao
 }
 
-private const val LIBRARY_DB_NAME = "amp-library.db"
-
-/**
- * The Room file a source's library lives in. The legacy source keeps the original
- * name, from before sources existed — a persisted name, pinned by tests.
- */
-internal fun libraryDatabaseName(sourceId: String): String =
-    if (sourceId == AppSettings.LEGACY_SOURCE_ID) LIBRARY_DB_NAME else "$LIBRARY_DB_NAME-$sourceId"
+/** The Room file a source's library lives in: a persisted name, pinned by tests. */
+internal fun libraryDatabaseName(sourceId: String): String = "amp-library.db-$sourceId"
 
 fun AlbumEntity.toAlbum(): Album = Album(
     id = id,

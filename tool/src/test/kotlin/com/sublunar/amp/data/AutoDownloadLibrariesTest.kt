@@ -19,7 +19,7 @@ class AutoDownloadLibrariesTest {
 
     @Test
     fun `a library switched off is skipped, and so is one hidden on the Sources page`() {
-        val source = three.copy(hiddenLibraryIds = listOf("5", null), autoSkippedLibraryIds = listOf("3"))
+        val source = three.copy(hiddenLibraryIds = listOf("5"), autoSkippedLibraryIds = listOf("3"))
         assertEquals(setOf("3", "5"), source.autoDownloadSkips)
     }
 

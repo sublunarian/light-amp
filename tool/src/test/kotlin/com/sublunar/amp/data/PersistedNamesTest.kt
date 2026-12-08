@@ -36,14 +36,12 @@ class PersistedNamesTest {
     }
 
     @Test
-    fun `each source has a database file of its own, the first server the original one`() {
-        assertEquals("amp-library.db", libraryDatabaseName("server"))
+    fun `each source has a database file of its own`() {
         assertEquals("amp-library.db-src-1", libraryDatabaseName("src-1"))
     }
 
     @Test
-    fun `the two ids that are not generated`() {
-        assertEquals("server", AppSettings.LEGACY_SOURCE_ID)
+    fun `the one source id that is not generated`() {
         assertEquals("local", LocalProvider.SOURCE_ID)
     }
 

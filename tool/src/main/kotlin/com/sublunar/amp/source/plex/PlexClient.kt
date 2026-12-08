@@ -1074,14 +1074,6 @@ class PlexClient(
             }
         }.trim().ifEmpty { "Amp" }
 
-        /**
-         * The client identifier every install of Amp used to send, and which
-         * links made before MusicSource.deviceId was kept still send: their
-         * tokens were issued to it, so it never changes. Each new link gets its
-         * own ([newClientIdentifier]), so each phone is a device of its own to Plex.
-         */
-        const val LEGACY_CLIENT_ID = "com.sublunar.amp"
-
         /** An identifier for one link, kept with its source for as long as the token is. */
         fun newClientIdentifier(): String = "amp-" + java.util.UUID.randomUUID().toString()
 

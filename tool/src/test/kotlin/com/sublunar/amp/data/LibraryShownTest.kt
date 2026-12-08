@@ -46,13 +46,6 @@ class LibraryShownTest {
     }
 
     @Test
-    fun `an old hidden All Libraries row is dropped`() {
-        val old = three.copy(hiddenLibraryIds = listOf(null, "5"))
-        assertTrue(old.showsAllLibraries)
-        assertEquals(listOf("5"), old.withLibraryShown("3", shown = true).hiddenLibraryIds)
-    }
-
-    @Test
     fun `showing a library again brings back All Libraries`() {
         val one = three.withLibraryShown("3", shown = false).withLibraryShown("5", shown = false)
         assertTrue(one.withLibraryShown("5", shown = true).showsAllLibraries)

@@ -58,7 +58,7 @@ object PlexProvider : SourceProvider {
                 source.token,
                 source.machineIdentifier,
                 source.playerName.ifBlank { null },
-                source.plexClientIdentifier,
+                source.deviceId,
             )
         }
 
@@ -76,17 +76,17 @@ object PlexProvider : SourceProvider {
     override suspend fun relocate(source: MusicSource): MusicSource? {
         if (source.connections.isEmpty()) return null
         val found = PlexAccount.firstReachable(
-            relocationOrder(source), source.plexClientIdentifier, source.machineIdentifier,
+            relocationOrder(source), source.deviceId, source.machineIdentifier,
         ) ?: return null
         return if (found == source.baseUrl) null else source.copy(baseUrl = found)
     }
 
     /** What plex.tv lists for this server now — see PlexAccount.advertised. */
     override suspend fun advertisedAddresses(source: MusicSource): List<String>? =
-        PlexAccount.advertised(source.machineIdentifier, source.token, source.plexClientIdentifier)
+        PlexAccount.advertised(source.machineIdentifier, source.token, source.deviceId)
 
     override suspend fun firstAnswering(uris: List<String>, source: MusicSource, quickOnly: Boolean): String? =
-        PlexAccount.firstReachable(uris, source.plexClientIdentifier, source.machineIdentifier, quickOnly = quickOnly)
+        PlexAccount.firstReachable(uris, source.deviceId, source.machineIdentifier, quickOnly = quickOnly)
 }
 
 /**
@@ -104,6 +104,3 @@ private object PlexUi : SourceUi {
     // place. The row still states where the music comes from.
     override fun connection(source: MusicSource) = ConnectionRow()
 }
-
-/** Who a Plex link says it is — see MusicSource.deviceId. */
-val MusicSource.plexClientIdentifier: String get() = deviceId.ifBlank { PlexClient.LEGACY_CLIENT_ID }

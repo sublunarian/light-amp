@@ -68,7 +68,7 @@ object JellyfinProvider : SourceProvider {
                 source.token,
                 source.userId,
                 source.playerName.ifBlank { null },
-                source.deviceId.ifBlank { JellyfinClient.LEGACY_DEVICE_ID },
+                source.deviceId,
             )
         }
 

@@ -181,7 +181,7 @@ class StoredSourcesTest {
         parserGeneration = 2,
         libraryId = "3",
         libraries = listOf(SourceLibrary("1", "Music"), SourceLibrary("3", "Kids"), SourceLibrary("5", "Live")),
-        hiddenLibraryIds = listOf("5", null),
+        hiddenLibraryIds = listOf("5"),
         features = ServerFeatures(checkedVersion = "1.16.1/navidrome/0.58.0", generation = 3),
     )
 
@@ -263,7 +263,7 @@ class StoredSourcesTest {
         // Each canonical record is exactly what today's encoder writes: keys in
         // constructor order, defaults left out.
         const val SUBSONIC_FULL =
-            """{"id":"server","kind":"SUBSONIC","name":"Navidrome","baseUrl":"https://music.example.com","username":"kim","password":"secret","streamFormatId":"flac","cellularFormatId":"mp3","downloadFormatId":"raw","offlineModeName":"FAVORITES","downloadLimitBytes":21474836480,"playerName":"Kitchen","parserGeneration":2,"libraryId":"3","libraries":[{"id":"1","name":"Music"},{"id":"3","name":"Kids"},{"id":"5","name":"Live"}],"hiddenLibraryIds":["5",null],"features":{"checkedVersion":"1.16.1/navidrome/0.58.0","generation":3}}"""
+            """{"id":"server","kind":"SUBSONIC","name":"Navidrome","baseUrl":"https://music.example.com","username":"kim","password":"secret","streamFormatId":"flac","cellularFormatId":"mp3","downloadFormatId":"raw","offlineModeName":"FAVORITES","downloadLimitBytes":21474836480,"playerName":"Kitchen","parserGeneration":2,"libraryId":"3","libraries":[{"id":"1","name":"Music"},{"id":"3","name":"Kids"},{"id":"5","name":"Live"}],"hiddenLibraryIds":["5"],"features":{"checkedVersion":"1.16.1/navidrome/0.58.0","generation":3}}"""
         const val BANDCAMP =
             """{"id":"src-b1","kind":"SUBSONIC","name":"Bandcamp","baseUrl":"https://bandcamp.com/api/subsonic","username":"fan123","password":"0123456789abcdef0123456789abcdef01234567","downloadFormatId":"mp3","features":{"checkedVersion":"1.16.1/BandcampServer/1.0","missing":["getScanStatus","setRating","getSimilarSongs","download"],"generation":3}}"""
         const val PLEX =

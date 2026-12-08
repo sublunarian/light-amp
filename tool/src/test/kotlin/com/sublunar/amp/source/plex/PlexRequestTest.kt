@@ -71,7 +71,7 @@ class PlexRequestTest {
 
     @Test
     fun `other servers have no other address for an original`() {
-        assertNull(JellyfinClient("https://jf.example", "tok", "u1").alternateOriginalUrl(track()))
+        assertNull(JellyfinClient("https://jf.example", "tok", "u1", deviceId = "amp-1").alternateOriginalUrl(track()))
     }
 
     @Test

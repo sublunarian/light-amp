@@ -103,10 +103,6 @@ class ClientFactoryTest {
 
     @Test
     fun `a Jellyfin source signs its streams with the device it signed in as`() {
-        clientOf(jellyfin) {
-            val stream = assertIs<JellyfinClient>(it).streamUrl(song, StreamFormat.OPUS)
-            assertTrue("DeviceId=com.sublunar.amp" in stream, stream)
-        }
         clientOf(jellyfin.copy(deviceId = "amp-1")) {
             val stream = assertIs<JellyfinClient>(it).streamUrl(song, StreamFormat.OPUS)
             assertTrue("DeviceId=amp-1" in stream, stream)

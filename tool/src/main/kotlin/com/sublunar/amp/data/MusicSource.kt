@@ -97,9 +97,7 @@ data class MusicSource(
      * One per sign-in, because Jellyfin keeps one sign-in per device and user
      * and ends the old one when the same device signs in again, and because
      * Plex ties a token to the device it was issued to and shows each device
-     * as one player. Blank on sources signed in before this existed, which go
-     * on as JellyfinClient.LEGACY_DEVICE_ID or PlexClient.LEGACY_CLIENT_ID —
-     * the id their tokens were issued to.
+     * as one player. Blank for every other kind of source.
      */
     val deviceId: String = "",
     /**
@@ -134,12 +132,8 @@ data class MusicSource(
      * Stored as what to *hide* rather than what to show, so a library the server
      * gains later turns up on its own instead of staying invisible until someone
      * thinks to go and tick it.
-     *
-     * Nullable only for what older builds stored: `null` was the All Libraries
-     * row, which could once be hidden too and is now never a choice — see
-     * [showsAllLibraries]. Anything reading this skips it.
      */
-    val hiddenLibraryIds: List<String?> = emptyList(),
+    val hiddenLibraryIds: List<String> = emptyList(),
     /**
      * Libraries browsed but left out of Auto-Download, by id. Stored as what to
      * skip, as [hiddenLibraryIds] is, so a library the server gains later
@@ -250,8 +244,7 @@ data class MusicSource(
             OfflineMode.entries.firstOrNull { it.name == name }
         } ?: OfflineMode.MANUAL
 
-    /** [hiddenLibraryIds] as every reader means it: without the null older builds stored. */
-    val hiddenLibraries: Set<String> get() = hiddenLibraryIds.filterNotNull().toSet()
+    val hiddenLibraries: Set<String> get() = hiddenLibraryIds.toSet()
 
     /** The libraries Auto-Download leaves alone: hidden on the Sources page, or switched off on its own page. */
     val autoDownloadSkips: Set<String> get() = hiddenLibraries + autoSkippedLibraryIds
@@ -275,11 +268,10 @@ data class MusicSource(
      * way to switch to it. Hiding the library being browsed moves the browsing
      * to All Libraries, rather than leaving it on a library that no longer
      * shows — and so does hiding down to one, where All Libraries *is* that one
-     * and the single row left under the source is the one to tick. A stored
-     * null (a hidden All Libraries row) goes on the next change.
+     * and the single row left under the source is the one to tick.
      */
     fun withLibraryShown(libraryId: String, shown: Boolean): MusicSource {
-        val hidden = hiddenLibraryIds.filterNotNull().toMutableList()
+        val hidden = hiddenLibraryIds
         if (shown) return copy(hiddenLibraryIds = hidden - libraryId)
         if (libraryId in hidden) return copy(hiddenLibraryIds = hidden)
         val visible = libraries.count { it.id !in hidden }

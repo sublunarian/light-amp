@@ -78,7 +78,7 @@ class JellyfinClient(
     /** Overrides the `Client` this reports itself as; null keeps the app's own. */
     private val product: String? = null,
     /** What this source calls the phone, which its token was issued to — see [MusicSource.deviceId]. */
-    private val deviceId: String = LEGACY_DEVICE_ID,
+    private val deviceId: String,
 ) : MusicServer {
 
     private val http = ServerHttp()
@@ -215,13 +215,8 @@ class JellyfinClient(
     /**
      * Ends this sign-in on the server, so the phone stops being listed there
      * and the token stops working — what Log Out means.
-     *
-     * Only for a source with a device of its own: on the [LEGACY_DEVICE_ID]
-     * every install once shared, Jellyfin also ends every *session* under that
-     * id, whoever's it is — another person's Amp mid-song on the same server.
      */
-    suspend fun signOut(): Boolean =
-        deviceId != LEGACY_DEVICE_ID && send(HttpMethod.Post, "/Sessions/Logout")
+    suspend fun signOut(): Boolean = send(HttpMethod.Post, "/Sessions/Logout")
 
     /**
      * The one thing about a Jellyfin server that depends on who is asking
@@ -786,18 +781,6 @@ class JellyfinClient(
 
         private const val COVER_QUALITY = 90
 
-        /**
-         * The device every install of Amp once signed in as, which sources
-         * signed in before [MusicSource.deviceId] existed still are: their
-         * tokens were issued to it.
-         *
-         * Jellyfin keeps one sign-in per device and user, so with one id for
-         * every phone a second sign-in (the same server added again, the same
-         * account on another phone) ended the first. Each sign-in now gets an
-         * id of its own: [newDeviceId].
-         */
-        const val LEGACY_DEVICE_ID = "com.sublunar.amp"
-
         /** An id for one sign-in, kept with its source for as long as the token is. */
         fun newDeviceId(): String = "amp-" + java.util.UUID.randomUUID().toString()
 
@@ -815,7 +798,7 @@ class JellyfinClient(
         fun authorization(
             product: String? = null,
             token: String? = null,
-            deviceId: String = LEGACY_DEVICE_ID,
+            deviceId: String,
         ): String = buildString {
             append("MediaBrowser ")
             append("Client=\"${field(product ?: "Amp")}\", ")

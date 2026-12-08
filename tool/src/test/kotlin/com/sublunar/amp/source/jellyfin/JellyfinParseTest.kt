@@ -144,14 +144,14 @@ class JellyfinParseTest {
 
     @Test
     fun `the authorization header names the client and carries the token`() {
-        val anonymous = JellyfinClient.authorization()
+        val anonymous = JellyfinClient.authorization(deviceId = "amp-1")
         assertTrue(anonymous.startsWith("MediaBrowser "))
         assertTrue(anonymous.contains("""Client="Amp""""))
         // Sign-in happens before there is a token, and a Token="" would be sent
         // as a credential the server then rejects.
         assertTrue(!anonymous.contains("Token="))
 
-        val named = JellyfinClient.authorization(product = "Kitchen", token = "abc123")
+        val named = JellyfinClient.authorization(product = "Kitchen", token = "abc123", deviceId = "amp-1")
         assertTrue(named.contains("""Client="Kitchen""""))
         assertTrue(named.contains("""Token="abc123""""))
         // The device stays the hardware — two sources are still one phone.

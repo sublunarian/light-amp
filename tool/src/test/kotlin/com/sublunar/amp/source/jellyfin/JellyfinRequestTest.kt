@@ -16,7 +16,7 @@ import org.junit.Test
  */
 class JellyfinRequestTest {
 
-    private val client = JellyfinClient("https://jf.example", "tok", "u1")
+    private val client = JellyfinClient("https://jf.example", "tok", "u1", deviceId = "amp-1")
     private val track = JellyfinItem(id = "t1", name = "Gone").toTrack()
 
     @Test
@@ -48,7 +48,6 @@ class JellyfinRequestTest {
     fun `a stream names the device its source signed in as`() {
         val own = JellyfinClient("https://jf.example", "tok", "u1", deviceId = "amp-1234")
         assertTrue("DeviceId=amp-1234" in own.streamUrl(track, StreamFormat.OPUS))
-        assertTrue("DeviceId=${JellyfinClient.LEGACY_DEVICE_ID}" in client.streamUrl(track, StreamFormat.OPUS))
     }
 
     @Test

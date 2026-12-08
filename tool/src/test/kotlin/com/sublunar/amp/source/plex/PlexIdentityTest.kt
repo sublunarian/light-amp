@@ -42,18 +42,9 @@ class PlexIdentityTest {
         assertTrue("X-Plex-Client-Identifier=amp-1234" in stream, stream)
     }
 
-    /** Links made before the identifier was kept go on as the device their tokens were issued to. */
-    @Test
-    fun `an older link keeps the identifier its token was issued to`() {
-        assertEquals("com.sublunar.amp", PlexClient.LEGACY_CLIENT_ID)
-        assertEquals(PlexClient.LEGACY_CLIENT_ID, plexSource(deviceId = "").plexClientIdentifier)
-        assertTrue("X-Plex-Client-Identifier=com.sublunar.amp" in streamOf(plexSource(deviceId = "")))
-    }
-
     @Test
     fun `a source keeps the identifier it was linked with`() {
         val source = plexSource(deviceId = "amp-abcd")
-        assertEquals("amp-abcd", source.plexClientIdentifier)
         val stream = streamOf(source)
         assertTrue("X-Plex-Client-Identifier=amp-abcd" in stream, stream)
         assertFalse("com.sublunar.amp" in stream, stream)
@@ -64,14 +55,13 @@ class PlexIdentityTest {
         val one = PlexClient.newClientIdentifier()
         val two = PlexClient.newClientIdentifier()
         assertNotEquals(one, two)
-        assertNotEquals(PlexClient.LEGACY_CLIENT_ID, one)
         assertTrue(one.startsWith("amp-"), one)
     }
 
     @Test
     fun `only Plex keeps one session for the whole listening`() {
         assertTrue(PlexClient("http://plex.example:32400", "tok", clientIdentifier = "amp-1234").oneSessionPerPlayer)
-        assertFalse(JellyfinClient("https://jf.example", "tok", "u1").oneSessionPerPlayer)
+        assertFalse(JellyfinClient("https://jf.example", "tok", "u1", deviceId = "amp-1").oneSessionPerPlayer)
     }
 
     /** The stream of every song carries the one session id it is handed — nothing per song is added. */
@@ -99,6 +89,6 @@ class PlexIdentityTest {
         assertFalse(plex.streamNeedsDecision(part, StreamFormat.RAW))
         // No part to name: the original comes through the transcoder too.
         assertTrue(plex.streamNeedsDecision(track(), StreamFormat.RAW))
-        assertFalse(JellyfinClient("https://jf.example", "tok", "u1").streamNeedsDecision(part, StreamFormat.MP3))
+        assertFalse(JellyfinClient("https://jf.example", "tok", "u1", deviceId = "amp-1").streamNeedsDecision(part, StreamFormat.MP3))
     }
 }

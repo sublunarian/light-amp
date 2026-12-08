@@ -833,17 +833,10 @@ class AppSettings(
         const val DEFAULT_DOWNLOAD_LIMIT = 2L * 1024 * 1024 * 1024
 
         /**
-         * The id the one server from before sources existed was given. Still
-         * in use: it names that source's database, amp-library.db — see
-         * libraryDatabaseName.
-         */
-        const val LEGACY_SOURCE_ID = "server"
-
-        /**
          * What stands in for a source while there is none to read: before
          * boot has read the saved one, and at boot when nothing is saved yet.
          */
-        fun placeholderSource(): MusicSource = MusicSource(LEGACY_SOURCE_ID, SourceKind.SUBSONIC, "Server")
+        fun placeholderSource(): MusicSource = MusicSource("server", SourceKind.SUBSONIC, "Server")
     }
 }
 
