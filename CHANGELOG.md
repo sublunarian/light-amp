@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.4
+
+### Fixed
+
+- Compilations without an album artist show under Various Artists.
+- Albums without an album artist no longer split up, and names like "Küssen"
+  read correctly.
+- Remove from Downloads also cancels songs still waiting to download.
+- Local Music now scans as soon as it's added.
+
+### Changed
+
+- Download Album no longer shows for songs already waiting to download.
+- Interface refinements throughout.
+
 ## 1.0.3
 
 ### Changed
