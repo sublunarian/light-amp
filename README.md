@@ -1,7 +1,7 @@
 # Amp
 
 A Light Phone III tool that plays music you own: files on the phone, your
-Bandcamp collection, or your own Plex, Jellyfin, Navidrome or other Subsonic
+Bandcamp collection, or your own Jellyfin, Plex, Navidrome or other Subsonic
 server.
 <p align="center"><sub>Without artwork (default):</sub></p>
 <p align="center">
@@ -17,8 +17,6 @@ server.
   <img src="docs/screenshots/lyrics.png" width="24%" alt="Synced lyrics">
   <img src="docs/screenshots/artist.png" width="24%" alt="An artist's albums as a grid of covers">
 </p>
-
-> Side-load only for now. Amp isn't in Light's Tool Library yet.
 
 ## Features
 
@@ -42,17 +40,10 @@ server.
 
 ## Installing
 
-USB debugging needs to be on, in Android's own settings rather than LightOS's:
-**Developer options → USB debugging**. Then take the APK from
-[Releases](../../releases) and either drop it on
-[Light Phone Manager](https://github.com/greghare/light-phone-manager), or:
+Add Amp from Light's Tool Library. Updates come through it too.
 
-```bash
-adb install -r amp-*.apk
-```
-
-To update, install the new APK the same way. Don't uninstall first: that
-deletes your downloads, sign-ins and settings.
+A copy side-loaded before Amp was in the Tool Library has to be uninstalled
+first, which deletes its downloads, sign-ins and settings.
 
 Hold a song, album or playlist for its options. Settings is the gear at the top
 of the Library page.
@@ -64,7 +55,8 @@ Add music from a computer: connect the phone via USB, go to
 Toolbox, and under Amp upload albums into Music. Music added to the Dashboard's
 own Music section goes to Light's Music tool instead, where Amp can't see it.
 Names come from the tags, so folder names don't matter, and new songs show up
-as they land. Artwork can be embedded in the files, or a
+as they land. Keep each album in a folder of its own: songs with no album
+artist tag are grouped by folder. Artwork can be embedded in the files, or a
 `cover.jpg` next to them. APE, WavPack and DSD files are skipped.
 
 Playlists live in Amp's Playlists folder in the Toolbox as `.m3u8`. Add your own
