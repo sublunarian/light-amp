@@ -49,8 +49,12 @@ object LocalLibrary : PhoneLibrary {
         "wav", "wma", "mp4", "mka", "aiff", "aif",
     )
 
-    /** How deep to walk. Deep enough for Artist/Album/Disc, shallow enough to end. */
-    private const val MAX_DEPTH = 6
+    /**
+     * How deep to walk: past any real layout (a classical Composer/Work/
+     * Performer/Album/Disc is five) and a wrapper folder or two from a copy,
+     * yet sure to end if a folder link loops back on itself.
+     */
+    private const val MAX_DEPTH = 12
 
     private fun roots(): List<File> = listOfNotNull(ToolManagerFolders.musicDir).filter { it.isDirectory }
 
