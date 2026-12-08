@@ -88,6 +88,8 @@ class ArtistDetailScreen(
 
     override val place = artistPlace(name, downloaded)
 
+    private val leaves = LeavesWhenGone()
+
     /**
      * Popular, a heading that opens them all; under it its first
      * [POPULAR_PREVIEW] songs to play from, each ranked on the list's 72px line
@@ -209,6 +211,7 @@ class ArtistDetailScreen(
         val albums by App.library.albums.collectAsState()
         // Apart from the narrowing, so a finished download isn't a pass over the library.
         val theirs = remember(tracks, name) { App.library.tracksForArtist(name, credit) }
+        leaves.Watch(present = theirs.isNotEmpty()) { goBack() }
         val onPhone = downloadedIdsIf(downloaded)
         val songs = remember(theirs, onPhone) { theirs.among(onPhone) }
         val artistAlbums = remember(songs, albums) { App.library.albumsOf(songs) }

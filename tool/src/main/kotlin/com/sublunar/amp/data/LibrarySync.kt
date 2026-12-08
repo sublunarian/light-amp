@@ -93,6 +93,8 @@ class LibrarySync(
     private val renameDownload: suspend (sourceId: String, fileName: String, from: String, to: String) -> String,
     /** Told the songs a finished sync found under new ids, old to new, so the queue can follow. */
     private val onSongIdsMoved: (sourceId: String, moves: Map<String, String>) -> Unit,
+    /** Told every song a finished scan of the phone found, so the queue can let go of deleted files. */
+    private val onPhoneScanned: (sourceId: String, trackIds: Set<String>) -> Unit,
 ) {
     /**
      * Albums a song of which the server said it doesn't have, for the next sync
@@ -650,6 +652,7 @@ class LibrarySync(
             }
             reportDroppedCovers(dao, sourceId, coversBefore)
             rereadLists(tracks = true)
+            onPhoneScanned(sourceId, scan.tracks.mapTo(HashSet()) { it.id })
             val finishedAt = System.currentTimeMillis()
             _syncState.value = SyncState(
                 syncing = false,

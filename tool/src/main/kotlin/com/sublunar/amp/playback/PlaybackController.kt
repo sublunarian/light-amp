@@ -1184,6 +1184,21 @@ class PlaybackController(
         }
     }
 
+    /**
+     * The phone's files were read again: queued songs whose files are gone
+     * leave the queue, as they could only fail to play. One playing now stays
+     * to finish, its file already open, and goes with the next scan.
+     */
+    fun keepOnPhone(trackIds: Set<String>) {
+        scope.launch(Dispatchers.Main.immediate) {
+            val playing = _queue.value.getOrNull(_index.value)?.id?.takeIf { player?.playWhenReady?.value == true }
+            val gone = _queue.value.mapTo(HashSet()) { it.id }.filterTo(HashSet()) { it !in trackIds && it != playing }
+            if (gone.isEmpty()) return@launch
+            Log.i("AmpLocal", "queue: ${gone.size} songs whose files are gone leave it")
+            removeFromQueue(gone)
+        }
+    }
+
     // --- Controls ------------------------------------------------------------
 
     /**

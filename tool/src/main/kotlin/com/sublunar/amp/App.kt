@@ -635,6 +635,7 @@ object App {
                 },
                 renameDownload = { sourceId, fileName, from, to -> downloads.renameForMove(sourceId, fileName, from, to) },
                 onSongIdsMoved = { sourceId, moves -> if (source.value.id == sourceId) playback.songIdsMoved(moves) },
+                onPhoneScanned = { sourceId, trackIds -> if (source.value.id == sourceId) playback.keepOnPhone(trackIds) },
             )
             library = LibraryRepository(
                 daos = _dao,

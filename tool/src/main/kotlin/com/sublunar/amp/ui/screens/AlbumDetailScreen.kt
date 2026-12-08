@@ -76,10 +76,13 @@ class AlbumDetailScreen(
     /** On the screen, which outlives its composition (the SDK disposes it under a pushed page). */
     private var refreshed = false
 
+    private val leaves = LeavesWhenGone()
+
     @Composable
     override fun Content() {
         val albums by App.library.albums.collectAsState()
         val album = remember(albums, albumId) { albums.firstOrNull { it.id == albumId } }
+        leaves.Watch(present = album != null) { goBack() }
         val current by App.playback.currentTrack.collectAsState()
         val artworkHidden by App.hideAlbumPageArtwork.collectAsState()
         val downloadedIds by App.library.downloadedTrackIds.collectAsState()
