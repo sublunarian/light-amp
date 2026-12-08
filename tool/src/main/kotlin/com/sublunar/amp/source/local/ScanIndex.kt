@@ -96,8 +96,8 @@ internal data class ScanIndex(
     fun fullReadDue(nowMs: Long): Boolean = nowMs - fullReadAtMs >= FULL_READ_EVERY_MS || nowMs < fullReadAtMs
 
     companion object {
-        /** Raised when what an entry holds changes, so an old index is read as none. */
-        const val VERSION = 1
+        /** Raised when what an entry holds, or how a file is read, changes, so an old index is read as none. */
+        const val VERSION = 2
         const val FULL_READ_EVERY_MS = 7L * 24 * 60 * 60 * 1000
     }
 }

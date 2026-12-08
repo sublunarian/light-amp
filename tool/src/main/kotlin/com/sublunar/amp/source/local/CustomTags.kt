@@ -62,9 +62,12 @@ object CustomTags {
      */
     fun releaseType(tags: Map<String, String>, compilation: Boolean): ReleaseType {
         val types = RELEASE_TYPE_KEYS.mapNotNull { tags[it] }
-        val flagged = compilation || tags["COMPILATION"]?.trim() == "1"
-        return ReleaseType.of(types, compilation = flagged)
+        return ReleaseType.of(types, compilation = isCompilation(tags, compilation))
     }
+
+    /** The platform's reading of the compilation flag, or a `COMPILATION` Vorbis comment it missed. */
+    fun isCompilation(tags: Map<String, String>, platformFlag: Boolean): Boolean =
+        platformFlag || tags["COMPILATION"]?.trim() == "1"
 
     /**
      * The year the album first came out, from the date tags the platform

@@ -154,13 +154,11 @@ object LocalLibrary : PhoneLibrary {
         val title = tag(MediaMetadataRetriever.METADATA_KEY_TITLE).ifBlank { file.nameWithoutExtension }
         val album = tag(MediaMetadataRetriever.METADATA_KEY_ALBUM).ifBlank { file.parentFile?.name.orEmpty() }
         val artist = tag(MediaMetadataRetriever.METADATA_KEY_ARTIST).ifBlank { UNKNOWN_ARTIST }
-        val albumArtist = tag(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST).ifBlank { artist }
         // ReplayGain and the release type are custom tags, which the retriever can't see.
         val custom = CustomTags.read(file)
-        val releaseType = CustomTags.releaseType(
-            custom,
-            compilation = tag(MediaMetadataRetriever.METADATA_KEY_COMPILATION) == "1",
-        )
+        val compilation = CustomTags.isCompilation(custom, tag(MediaMetadataRetriever.METADATA_KEY_COMPILATION) == "1")
+        val albumArtist = albumArtistOf(tag(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST), artist, compilation)
+        val releaseType = CustomTags.releaseType(custom, compilation)
         Track(
             id = PhoneFiles.idFor(file),
             title = title,
@@ -228,10 +226,20 @@ object LocalLibrary : PhoneLibrary {
         PhoneFiles.fileOf(trackId)?.let { CustomTags.lyrics(CustomTags.read(it)) }
     }
 
+    /**
+     * The tagged album artist, else Various Artists for a compilation, else the
+     * song's own artist. Apple Music marks a compilation with its checkbox alone
+     * and leaves Album Artist blank: read as the song's artist, a soundtrack
+     * would split into a one-song album under every performer on it.
+     */
+    internal fun albumArtistOf(tagged: String, artist: String, compilation: Boolean): String =
+        tagged.ifBlank { if (compilation) VARIOUS_ARTISTS else artist }
+
     internal fun albumId(albumArtist: String, album: String): String =
         PhoneFiles.ID_PREFIX + "album/" + albumArtist.lowercase() + "/" + album.lowercase()
 
     private const val UNKNOWN_ARTIST = "Unknown Artist"
+    internal const val VARIOUS_ARTISTS = "Various Artists"
     private const val PROGRESS_EVERY = 25
     private const val TAG = "AmpLocal"
 }
