@@ -109,8 +109,13 @@ object ToolManagerFolders {
         }
     }
 
-    /** As deep as the library walks. */
-    private const val MAX_DEPTH = 6
+    /**
+     * How deep Local Music walks, and so how deep a change is looked for: past
+     * any real layout (a classical Composer/Work/Performer/Album/Disc is five)
+     * and a wrapper folder or two from a copy, yet sure to end if a folder
+     * link loops back on itself.
+     */
+    const val MAX_DEPTH = 12
 
     /** What the Tool Manager shows for Amp. Music is left out of backups: it is the size of a library. */
     fun manifest(): ClientToolManifest = ClientToolManifest(

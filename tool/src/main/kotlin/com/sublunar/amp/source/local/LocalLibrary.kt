@@ -49,13 +49,6 @@ object LocalLibrary : PhoneLibrary {
         "wav", "wma", "mp4", "mka", "aiff", "aif",
     )
 
-    /**
-     * How deep to walk: past any real layout (a classical Composer/Work/
-     * Performer/Album/Disc is five) and a wrapper folder or two from a copy,
-     * yet sure to end if a folder link loops back on itself.
-     */
-    private const val MAX_DEPTH = 12
-
     private fun roots(): List<File> = listOfNotNull(ToolManagerFolders.musicDir).filter { it.isDirectory }
 
     /** What the music folder takes up on the phone, everything in it; null where it can't be read. */
@@ -129,7 +122,7 @@ object LocalLibrary : PhoneLibrary {
     }
 
     private fun collect(dir: File, depth: Int, into: MutableList<File>) {
-        if (depth > MAX_DEPTH) return
+        if (depth > ToolManagerFolders.MAX_DEPTH) return
         val entries = dir.listFiles() ?: return
         for (entry in entries) {
             when {
