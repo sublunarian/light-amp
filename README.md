@@ -20,23 +20,16 @@ server.
 
 ## Features
 
-- Lossless playback.
-- Offline downloads, by album, playlist, track, or everything you've liked.
-- Data: choose what happens off Wi-Fi. By default Amp streams on cellular
-  and leaves downloads for Wi-Fi. Nothing is silently downgraded.
-- Synced lyrics. When your server has no timed lyrics for a song, which is
-  most songs, Amp looks it up on lrclib.net by title, artist, album and
-  length. It does this when you show a song's lyrics and for every song it
-  downloads.
+- Browse by album, artist, genre or playlist, and choose what Library Home shows.
+- Create and edit playlists. Arrange the queue with Play Next and Add to Queue.
+- Offline downloads, by album, playlist or song, or automatically.
+- Cast to AirPlay and DLNA speakers, several AirPlay speakers at once.
+- Synced lyrics, from your server or lrclib.net.
 - Song radio, on servers that have it.
-- Play counts, ratings, likes and playlist edits sync back to the server.
-- Cast to a DLNA speaker or receiver. The music passes through the phone, so
-  your server login stays on it. Keep the phone on the same Wi-Fi while casting.
-- A log of what Amp did, kept on the phone for up to two weeks (1 MB at most)
-  so a problem can be looked into later. It shows when you used Amp, your
-  servers' kinds and versions and how big your library is. It never holds
-  logins, server addresses, or song, album, artist or playlist names, and Amp
-  never sends it anywhere.
+- Album art if you want it, off by default.
+- Likes, ratings, play counts and playlist edits sync back to your server.
+- Choose what happens off Wi-Fi. Nothing is silently downgraded.
+- Lossless playback.
 
 ## Installing
 
@@ -69,12 +62,6 @@ Liked albums and artists are listed in the same file as `#AMP-ALBUM` and
 
 Music on the phone is kept in Amp's own storage, so uninstalling Amp removes it.
 
-## Color
-
-Artwork is off on a new install. Turn it on in Settings → Library → Artwork → Enable
-Artwork. Like everything on the LP3 it shows in grey. Color for tools is waiting
-on Light ([light-sdk#190](https://github.com/lightphone/light-sdk/issues/190)).
-
 ## Known issues
 
 - ALAC (Apple Lossless) files don't play. The phone's ALAC decoder is broken,
@@ -85,10 +72,6 @@ on Light ([light-sdk#190](https://github.com/lightphone/light-sdk/issues/190)).
 
 Also waiting on Light:
 
-- No controls on the lock screen
-  ([light-sdk#136](https://github.com/lightphone/light-sdk/issues/136), being
-  fixed in [light-sdk#295](https://github.com/lightphone/light-sdk/pull/295)).
-- The back swipe doesn't work in Amp.
 - Bluetooth can't be picked in Amp. Connect it in LightOS's settings instead
   ([light-sdk#191](https://github.com/lightphone/light-sdk/issues/191)).
 - Paste doesn't work. For a Bandcamp login, send it from a computer through the
@@ -96,9 +79,6 @@ Also waiting on Light:
   ([light-sdk#45](https://github.com/lightphone/light-sdk/issues/45)).
 - Downloads slow right down when you leave Amp, unless music is playing
   ([light-sdk#187](https://github.com/lightphone/light-sdk/issues/187)).
-- The volume buttons only change Amp's volume while it's on screen, and
-  LightOS's volume panel doesn't show
-  ([light-sdk#189](https://github.com/lightphone/light-sdk/issues/189)).
 
 [Open an issue](../../issues) for anything else, with the version from
 Settings → About. A copy of the log helps: on About, hold the version number
