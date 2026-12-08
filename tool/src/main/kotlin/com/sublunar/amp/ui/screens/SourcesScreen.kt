@@ -290,7 +290,8 @@ class SourceListScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
 
         ListScreen(onBack = { goBack() }, title = "Sources", headingRows = true) {
             ScrollableList {
-                active?.let { inUse -> item(key = "sync") { SyncRow(inUse, sync) } }
+                // None for the phone's own music: it is read again as files arrive or go.
+                active?.takeIf { it.phoneLibrary == null }?.let { inUse -> item(key = "sync") { SyncRow(inUse, sync) } }
                 items(sources, key = { it.id }) { source ->
                     TextRow(title = source.name, onClick = { go { SourceDetailScreen(it, source.id) } })
                 }
@@ -307,20 +308,15 @@ class SourceListScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
 }
 
 /**
- * Sync (Rescan for the phone's own music) of the source in use, with how it
- * stands under it, at the top of Settings > Sources. Amp syncs on every open and
- * switch, so this is upkeep, and only the source in use can be synced
- * (switching syncs the new one as it opens).
+ * Sync of the server in use, with how it stands under it, at the top of
+ * Settings > Sources. Amp syncs on every open and switch, so this is upkeep,
+ * and only the source in use can be synced (switching syncs the new one as it
+ * opens).
  */
 @Composable
 internal fun SyncRow(inUse: MusicSource, sync: SyncState) {
-    val phone = inUse.phoneLibrary != null
     TextRow(
-        title = when {
-            sync.syncing -> if (phone) "Scanning ${inUse.name}…" else "Syncing ${inUse.name}…"
-            phone -> "Rescan ${inUse.name}"
-            else -> "Sync ${inUse.name}"
-        },
+        title = if (sync.syncing) "Syncing ${inUse.name}…" else "Sync ${inUse.name}",
         subtitle = syncStatus(inUse, sync).replaceFirstChar { it.uppercase() },
         // Add Source's glyph size, the other row here with one.
         leading = { AppIcon(AppIcons.Sync, size = px(56)) },
@@ -335,9 +331,7 @@ private fun syncStatus(source: MusicSource, sync: SyncState): String = when {
     // Worth saying every time: new files on the server won't appear until
     // the server itself is set to look for them.
     App.librarySync.scanRefused -> "won't scan on request — last synced ${relativeTime(sync.lastSyncedMs)}"
-    sync.lastSyncedMs > 0L && source.phoneLibrary != null -> "last scanned ${relativeTime(sync.lastSyncedMs)}"
     sync.lastSyncedMs > 0L -> "last synced ${relativeTime(sync.lastSyncedMs)}"
-    source.phoneLibrary != null -> "rescan this phone's music"
     // A server with no scan call of its own is only ever read from — see
     // MusicSource.supportsServerScan.
     !source.supportsServerScan -> "fetch the library again"
