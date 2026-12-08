@@ -9,6 +9,8 @@ import com.sublunar.amp.source.PhoneLibrary
 import com.sublunar.amp.source.PhonePlaylists
 import com.sublunar.amp.source.PhoneScan
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -90,6 +92,7 @@ object LocalLibrary : PhoneLibrary {
         val tracks = mutableListOf<Track>()
         val modifiedMs = mutableMapOf<String, Long>()
         val releaseTypes = mutableMapOf<String, ReleaseType>()
+        val untagged = HashSet<String>()
         val unreadable = mutableMapOf<String, Int>()
         try {
             files.forEachIndexed { index, file ->
@@ -97,13 +100,15 @@ object LocalLibrary : PhoneLibrary {
                 val path = file.absolutePath
                 val size = file.length()
                 val modified = file.lastModified()
-                val read = known?.unchanged(path, size, modified)?.toTrack(path)
-                    ?: readTrack(retriever, file, unreadable).also { opened++ }
-                read?.let { (track, releaseType) ->
+                val read = known?.unchanged(path, size, modified)?.let { entry ->
+                    entry.toTrack(path)?.let { (track, type) -> Read(track, type, entry.albumArtistTagged) }
+                } ?: readTrack(retriever, file, unreadable).also { opened++ }
+                read?.let { (track, releaseType, albumArtistTagged) ->
                     tracks += track
                     modifiedMs[track.id] = modified
                     releaseTypes[track.id] = releaseType
-                    entries[path] = ScanIndex.Entry.of(track, releaseType, size, modified)
+                    if (!albumArtistTagged) untagged += track.id
+                    entries[path] = ScanIndex.Entry.of(track, releaseType, size, modified, albumArtistTagged)
                 }
                 if (index % PROGRESS_EVERY == 0) onProgress(index)
             }
@@ -111,14 +116,15 @@ object LocalLibrary : PhoneLibrary {
             runCatching { retriever.release() }
         }
         store?.save(ScanIndex(fullReadAtMs = known?.fullReadAtMs ?: startedMs, files = entries))
-        val albums = albumsFrom(tracks, modifiedMs, releaseTypes)
+        val settled = withAlbumArtists(tracks, untagged)
+        val albums = albumsFrom(settled, modifiedMs, releaseTypes)
         Log.i(
             TAG,
             "scan done: ${tracks.size} tracks, ${albums.size} albums in ${System.currentTimeMillis() - startedMs} ms, " +
                 "$opened file(s) read${if (readAll) " (all)" else ""}" +
                 if (unreadable.isEmpty()) "" else "; unreadable: " + unreadable.entries.joinToString { "${it.value} ${it.key}" },
         )
-        PhoneScan(tracks, albums)
+        PhoneScan(settled, albums)
     }
 
     private fun collect(dir: File, depth: Int, into: MutableList<File>) {
@@ -134,18 +140,20 @@ object LocalLibrary : PhoneLibrary {
         }
     }
 
+    /** A file's track, the release type its tags give its album, and whether they name its album artist. */
+    private data class Read(val track: Track, val releaseType: ReleaseType, val albumArtistTagged: Boolean)
+
     /**
-     * The file's track, with the release type its tags give its album. A file
-     * that can't be read is counted in [unreadable] by its kind and failure:
-     * its name is a song's.
+     * The file's track as its tags have it. A file that can't be read is
+     * counted in [unreadable] by its kind and failure: its name is a song's.
      */
     private fun readTrack(
         retriever: MediaMetadataRetriever,
         file: File,
         unreadable: MutableMap<String, Int>,
-    ): Pair<Track, ReleaseType>? = runCatching {
+    ): Read? = runCatching {
         retriever.setDataSource(file.absolutePath)
-        fun tag(key: Int): String = retriever.extractMetadata(key)?.trim().orEmpty()
+        fun tag(key: Int): String = repaired(retriever.extractMetadata(key)?.trim().orEmpty())
         // A file with no tags at all is still music: the name is what the Light
         // app shows for it, and the folder is as good an album as any.
         val title = tag(MediaMetadataRetriever.METADATA_KEY_TITLE).ifBlank { file.nameWithoutExtension }
@@ -154,9 +162,10 @@ object LocalLibrary : PhoneLibrary {
         // ReplayGain and the release type are custom tags, which the retriever can't see.
         val custom = CustomTags.read(file)
         val compilation = CustomTags.isCompilation(custom, tag(MediaMetadataRetriever.METADATA_KEY_COMPILATION) == "1")
-        val albumArtist = albumArtistOf(tag(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST), artist, compilation)
+        val taggedAlbumArtist = tag(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST)
+        val albumArtist = albumArtistOf(taggedAlbumArtist, artist, compilation)
         val releaseType = CustomTags.releaseType(custom, compilation)
-        Track(
+        val track = Track(
             id = PhoneFiles.idFor(file),
             title = title,
             artist = artist,
@@ -181,7 +190,8 @@ object LocalLibrary : PhoneLibrary {
             genre = tag(MediaMetadataRetriever.METADATA_KEY_GENRE),
             composer = tag(MediaMetadataRetriever.METADATA_KEY_COMPOSER),
             gainDb = CustomTags.gainDb(custom),
-        ) to releaseType
+        )
+        Read(track, releaseType, albumArtistTagged = taggedAlbumArtist.isNotBlank() || compilation)
     }.getOrElse {
         unreadable.merge("${file.extension.lowercase()} (${it.logName()})", 1, Int::plus)
         null
@@ -231,6 +241,51 @@ object LocalLibrary : PhoneLibrary {
      */
     internal fun albumArtistOf(tagged: String, artist: String, compilation: Boolean): String =
         tagged.ifBlank { if (compilation) VARIOUS_ARTISTS else artist }
+
+    /**
+     * Songs whose files name no album artist, given one per album: the songs of
+     * one folder with one album title are one album, under the artist every one
+     * of them is credited to ("Josh Groban" over "Josh Groban Feat. Faith
+     * Hill"), else Various Artists. Read song by song, each credit was an album
+     * of its own.
+     */
+    internal fun withAlbumArtists(tracks: List<Track>, untagged: Set<String>): List<Track> {
+        val settled = HashMap<String, Track>()
+        tracks.filter { it.id in untagged }
+            .groupBy { PhoneFiles.pathOf(it.id)?.substringBeforeLast('/') to it.album.lowercase() }
+            .values
+            .forEach { album ->
+                val artist = sharedArtist(album.map { it.artist })
+                album.forEach { settled[it.id] = it.copy(albumArtist = artist, albumId = albumId(artist, it.album)) }
+            }
+        return if (settled.isEmpty()) tracks else tracks.map { settled[it.id] ?: it }
+    }
+
+    /** The one of [artists] that every other begins with as a whole name, else Various Artists. */
+    internal fun sharedArtist(artists: List<String>): String =
+        artists.distinct().sortedBy { it.length }.firstOrNull { shared ->
+            artists.all { it.equals(shared, ignoreCase = true) || it.startsWithName(shared) }
+        } ?: VARIOUS_ARTISTS
+
+    private fun String.startsWithName(name: String): Boolean =
+        length > name.length && startsWith(name, ignoreCase = true) && !this[name.length].isLetterOrDigit()
+
+    /**
+     * Text the tag reader decoded as Latin-1 though the file holds UTF-8
+     * ("KÃ¼ssen" for "Küssen", from some m4a files), decoded again as UTF-8.
+     * Only text made wholly of Latin-1 characters whose bytes are whole, valid
+     * UTF-8: real Latin-1 text almost never is.
+     */
+    internal fun repaired(text: String): String {
+        if (text.none { it.code >= 0x80 } || text.any { it.code > 0xFF }) return text
+        return runCatching {
+            Charsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(text.toByteArray(Charsets.ISO_8859_1)))
+                .toString()
+        }.getOrDefault(text)
+    }
 
     internal fun albumId(albumArtist: String, album: String): String =
         PhoneFiles.ID_PREFIX + "album/" + albumArtist.lowercase() + "/" + album.lowercase()

@@ -42,6 +42,8 @@ internal data class ScanIndex(
         val genre: String,
         val composer: String,
         val gainDb: Float?,
+        /** False when [albumArtist] is the song's own artist, standing in for a tag the file lacks — see LocalLibrary.withAlbumArtists. */
+        val albumArtistTagged: Boolean = true,
     ) {
         /** The track and release type as read when this was saved, or null if this can't say. */
         fun toTrack(path: String): Pair<Track, ReleaseType>? {
@@ -68,7 +70,13 @@ internal data class ScanIndex(
         }
 
         companion object {
-            fun of(track: Track, releaseType: ReleaseType, size: Long, modifiedMs: Long) = Entry(
+            fun of(
+                track: Track,
+                releaseType: ReleaseType,
+                size: Long,
+                modifiedMs: Long,
+                albumArtistTagged: Boolean = true,
+            ) = Entry(
                 size = size,
                 modifiedMs = modifiedMs,
                 releaseType = releaseType.name,
@@ -84,6 +92,7 @@ internal data class ScanIndex(
                 genre = track.genre,
                 composer = track.composer,
                 gainDb = track.gainDb,
+                albumArtistTagged = albumArtistTagged,
             )
         }
     }
@@ -97,7 +106,7 @@ internal data class ScanIndex(
 
     companion object {
         /** Raised when what an entry holds, or how a file is read, changes, so an old index is read as none. */
-        const val VERSION = 2
+        const val VERSION = 3
         const val FULL_READ_EVERY_MS = 7L * 24 * 60 * 60 * 1000
     }
 }
