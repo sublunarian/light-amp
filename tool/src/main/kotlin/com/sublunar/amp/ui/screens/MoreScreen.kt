@@ -411,7 +411,7 @@ class AboutScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
                 }
                 AppText(
                     "Amp will always remain free and private for all Light users. " +
-                        "Please consider supporting by sponsoring me on GitHub, or buying me a vinyl!",
+                        "Please consider supporting my work by sponsoring me on GitHub, or buying me a vinyl.",
                     pxSp(LightType.DETAIL_PX),
                     lineHeight = pxSp(LightType.DETAIL_LINE_PX),
                     align = TextAlign.Center,

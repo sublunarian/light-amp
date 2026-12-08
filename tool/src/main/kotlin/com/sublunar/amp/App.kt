@@ -1202,9 +1202,12 @@ object App {
         reachability.reset()
         // Its own sync, now that everything it pins is in place, rather than
         // when the root screen next asks, which races this switch. The floor
-        // still applies. On Main, as every other caller is: the check-then-claim
-        // inside isn't atomic.
-        withContext(Dispatchers.Main) { librarySync.syncInBackground() }
+        // still applies to a server; the phone's own music is read every time,
+        // with no network to spare: files may have been uploaded before it was
+        // added, or since it was last open, and a scan time kept from an earlier
+        // Local Music would otherwise skip them. On Main, as every other caller
+        // is: the check-then-claim inside isn't atomic.
+        withContext(Dispatchers.Main) { librarySync.syncInBackground(force = next.phoneLibrary != null) }
     }
 
     /** Queue what each source's offline mode wants — see Downloader.topUp. */

@@ -292,11 +292,7 @@ class SourceListScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
             ScrollableList {
                 active?.let { inUse -> item(key = "sync") { SyncRow(inUse, sync) } }
                 items(sources, key = { it.id }) { source ->
-                    TextRow(
-                        title = source.name,
-                        subtitle = subtitleFor(source),
-                        onClick = { go { SourceDetailScreen(it, source.id) } },
-                    )
+                    TextRow(title = source.name, onClick = { go { SourceDetailScreen(it, source.id) } })
                 }
                 item {
                     TextRow(
@@ -378,10 +374,6 @@ internal fun SimpleLightScreen<*>.begin(entry: AddEntry, thenBack: Boolean) {
         }
     }
 }
-
-/** Where a source's music comes from, for the row that names it. */
-private fun subtitleFor(source: MusicSource): String =
-    source.phoneLibrary?.label ?: source.baseUrl.ifBlank { "Not connected" }
 
 /**
  * One source's own settings: what it is called, and how it is reached. Its
