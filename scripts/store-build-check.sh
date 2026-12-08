@@ -16,8 +16,7 @@
 # assets}, followed by `:tool:assembleRelease -DlightSdk.unsigned=true
 # -DlightSdk.toolOnly=true -DlightSdk.abiFilters=arm64-v8a`. That build
 # fetches what the warmed cache lacks through a Maven proxy; without the
-# proxy it runs --offline. None of light-sdk-patch/ and neither variant
-# manifest overlay gets there. This script repeats those steps here — with
+# proxy it runs --offline. This script repeats those steps here — with
 # Light's own extractor, so its rules are theirs and not a copy — and sums up
 # the compile errors by file and by symbol.
 #
@@ -62,7 +61,7 @@ mkdir -p "$WORKSPACE" "$DEV_REPO" "$REPORT"
 : > "$LOG"
 
 # The SDK as Light has it: the commit, not the submodule's working tree, which
-# normally carries Amp's patches.
+# may hold local experiments.
 SDK_SHA="$(git -C "$SDK" rev-parse --short "$SDK_REF")"
 echo ">> pristine SDK @ $SDK_SHA"
 git -C "$SDK" archive "$SDK_REF" | tar -x -C "$WORKSPACE"

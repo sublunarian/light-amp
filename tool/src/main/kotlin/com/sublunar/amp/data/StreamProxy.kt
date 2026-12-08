@@ -36,7 +36,7 @@ import okhttp3.Response
  * opens the next track ahead of time and reconnects a dropped stream at once,
  * on whatever network the phone is then using, and after the user backs out of
  * the tool it goes on playing its queue with no tool code left to stop it. The
- * SDK gives a tool no say in any of that (see tool/docs/SDK-GAPS.md). So the
+ * SDK gives a tool no say in any of that. So the
  * player is handed addresses on this phone instead — `http://127.0.0.1:port/…`
  * — and what answers there is this class, which fetches the real bytes through
  * the gated client like everything else in the app. The rule is asked when

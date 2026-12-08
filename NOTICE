@@ -13,9 +13,9 @@ those terms.
 ## Other licenses
 
 Code that came to Amp under the MIT License keeps that license and its notice:
-Light's SDK (the `light-sdk` submodule, see its own LICENSE), Amp's changes to
-it in `light-sdk-patch/` and any other code of Light's that Amp carries, and
-code other people contributed to Amp before 27 October 2026.
+Light's SDK (the `light-sdk` submodule, see its own LICENSE), any code of
+Light's that Amp carries, and code other people contributed to Amp before
+27 October 2026.
 
 Copyright (c) 2026 The Light Phone
 Copyright (c) 2026 Amp contributors

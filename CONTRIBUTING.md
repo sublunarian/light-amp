@@ -12,17 +12,8 @@ itself upstream rather than here:
 |---|---|
 | `tool/` | Amp. Issues belong here. |
 | `light-sdk/` | Light's SDK, pristine. See [their contributing guide](https://github.com/lightphone/light-sdk/blob/main/CONTRIBUTING.md) and file upstream. |
-| `light-sdk-patch/` | Amp's changes to the SDK, one patch file per area — the build applies them to the submodule automatically. [Its README](light-sdk-patch/README.md) says what each one is. |
 
-Those patches are the handful of SDK changes Amp needs to work at all. Each is
-marked in the source and listed with revert steps in
-[SDK-PATCHES](tool/docs/SDK-PATCHES.md). Find every one of them with:
-
-```bash
-grep -rn "SDK PATCH\|SPIKE\|TEMPORARY" light-sdk/sdk tool/src
-```
-
-If a change isn't marked, it isn't ours.
+Amp builds on the SDK exactly as Light publishes it, with no changes of its own.
 
 ## Issues, not pull requests
 
@@ -87,4 +78,4 @@ upstream and it is a fair one: you must be able to explain your change in your
 own words, comments must be brief and in your voice rather than a transcript of
 a session, and you are responsible for what you submit. Note that Light's
 [AI policy](https://github.com/lightphone/light-sdk/blob/main/CONTRIBUTING.md)
-governs anything sent upstream to them, including the SDK patches above.
+governs anything sent upstream to them.

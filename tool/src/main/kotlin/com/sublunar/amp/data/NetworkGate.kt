@@ -63,7 +63,7 @@ import okio.buffer
  * platform's ConnectivityManager. So if the default network moves between the
  * socket check and `connect()`, one handshake can leave on the wrong link
  * before the interceptor refuses the request — a few kilobytes, and never a
- * request or a byte of a response. See tool/docs/SDK-GAPS.md.
+ * request or a byte of a response.
  *
  * The platform player fetches with its own stack, outside this wall; it is
  * only ever handed StreamProxy's addresses, and StreamProxy fetches through here.

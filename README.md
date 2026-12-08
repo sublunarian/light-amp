@@ -115,8 +115,7 @@ git submodule update --init
 Light's SDK comes in as the `light-sdk` submodule, used as Light publishes it.
 A build of your own won't install over a release without uninstalling first.
 
-Where things live: [ARCHITECTURE](tool/docs/ARCHITECTURE.md). What Amp still
-needs from Light's SDK: [SDK gaps](tool/docs/SDK-GAPS.md). Bug reports and
+Where things live: [ARCHITECTURE](tool/docs/ARCHITECTURE.md). Bug reports and
 ideas: [CONTRIBUTING](CONTRIBUTING.md).
 
 ## License
