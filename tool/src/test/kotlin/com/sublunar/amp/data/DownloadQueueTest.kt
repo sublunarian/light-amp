@@ -290,4 +290,31 @@ class DownloadQueueTest {
         q.putFirst(listOf(DownloadQueue.Key("a", "auto"), DownloadQueue.Key("a", "gone")))
         assertEquals(listOf("a:one", "a:auto"), q.drain())
     }
+
+    @Test
+    fun `what is waiting can be asked after any change, in either lane`() {
+        val q = DownloadQueue()
+        val one = DownloadQueue.Key("a", "one")
+        val auto = DownloadQueue.Key("a", "auto")
+        q.add(entry("a", "one"), manual = true)
+        q.add(entry("a", "auto"), manual = false)
+        assertTrue(q.has(one) && q.has(auto))
+
+        val picked = q.next(all)!!
+        assertFalse(q.has(one))
+        q.fail(picked)
+        assertTrue(q.has(one))
+
+        q.removeAuto("a")
+        assertFalse(q.has(auto))
+        q.remove(listOf(one))
+        assertFalse(q.has(one))
+
+        q.add(entry("b", "x"), manual = false)
+        q.removeSource("b")
+        assertFalse(q.has(DownloadQueue.Key("b", "x")))
+        q.add(entry("a", "one"), manual = true)
+        q.clear()
+        assertFalse(q.has(one))
+    }
 }

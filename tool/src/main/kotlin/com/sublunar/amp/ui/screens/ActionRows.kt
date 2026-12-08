@@ -122,11 +122,12 @@ fun SimpleLightScreen<*>.AddToPlaylistRow(trackIds: List<String>, onAdded: () ->
 }
 
 /**
- * Download the rest of [tracks] under [addLabel] while any aren't on the phone,
- * and Remove from Downloads while any are: a partly downloaded album, artist or
- * playlist offers both. Nothing where the source has no downloads (the phone's
- * own music is there already), and no offer to download where it refuses them
- * (see MusicSource.mayDownload).
+ * Download the rest of [tracks] under [addLabel] while any are neither on the
+ * phone nor queued, and Remove from Downloads while any are either: it deletes
+ * those on the phone and takes the rest out of the queue, so none arrive after.
+ * A partly downloaded album, artist or playlist offers both. Nothing where the
+ * source has no downloads (the phone's own music is there already), and no
+ * offer to download where it refuses them (see MusicSource.mayDownload).
  */
 @Composable
 fun SimpleLightScreen<Unit>.DownloadRows(
@@ -136,15 +137,21 @@ fun SimpleLightScreen<Unit>.DownloadRows(
 ) {
     if (tracks.isEmpty() || !source.supportsDownloads) return
     val downloadedIds by App.library.downloadedTrackIds.collectAsState()
+    // What is queued isn't a flow of its own: read again whenever the queue moves.
+    val progress by App.downloader.progress.collectAsState()
     val onPhone = tracks.filter { it.id in downloadedIds }
-    if (onPhone.size < tracks.size && source.mayDownload) {
+    val queued = remember(tracks, downloadedIds, progress) {
+        tracks.filter { it.id !in downloadedIds && App.downloader.isQueued(source.id, it.id) }
+    }
+    if (onPhone.size + queued.size < tracks.size && source.mayDownload) {
         TextRow(title = addLabel) {
             App.downloader.enqueue(tracks)
             goBack()
         }
     }
-    if (onPhone.isNotEmpty()) {
+    if (onPhone.isNotEmpty() || queued.isNotEmpty()) {
         TextRow(title = "Remove from Downloads") {
+            App.downloader.cancelQueued(source.id, queued.map { it.id })
             App.scope.launch { App.downloader.removeAll(onPhone.map { it.id }) }
             goBack()
         }

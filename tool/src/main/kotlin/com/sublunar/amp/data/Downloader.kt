@@ -130,6 +130,15 @@ class Downloader(
     @Volatile
     private var abandoned: DownloadQueue.Key? = null
 
+    /**
+     * Whether [trackId] of [sourceId] is waiting or transferring now. Read off
+     * the lock, as a menu draws: redrawn when [progress] moves.
+     */
+    fun isQueued(sourceId: String, trackId: String): Boolean {
+        val key = DownloadQueue.Key(sourceId, trackId)
+        return queue.has(key) || (inFlight == key && abandoned != key)
+    }
+
     /** [inFlight]'s whole entry, which the Download Queue lists first. */
     @Volatile
     private var inFlightPick: DownloadQueue.Picked? = null

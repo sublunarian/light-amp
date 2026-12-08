@@ -1,5 +1,7 @@
 package com.sublunar.amp.data
 
+import java.util.concurrent.ConcurrentHashMap
+
 /**
  * One track waiting to be fetched, and the source that can serve it.
  *
@@ -49,6 +51,16 @@ class DownloadQueue {
      */
     private val strikes = HashMap<Key, Int>()
 
+    /**
+     * Every key in either lane, readable off the lock — see [has]. Kept beside
+     * the lanes rather than copied from them, as a library queued whole would
+     * copy a library's worth of keys at every add.
+     */
+    private val waiting: MutableSet<Key> = ConcurrentHashMap.newKeySet()
+
+    /** Whether [key] is waiting; safe from any thread, for menus asking as they draw. */
+    fun has(key: Key): Boolean = key in waiting
+
     val size: Int get() = manualLane.size + autoLane.size
 
     fun isEmpty(): Boolean = manualLane.isEmpty() && autoLane.isEmpty()
@@ -80,6 +92,7 @@ class DownloadQueue {
         } else if (key !in manualLane) {
             autoLane.putIfAbsent(key, entry)
         }
+        waiting.add(key)
     }
 
     /**
@@ -100,6 +113,7 @@ class DownloadQueue {
     ): QueuedDownload? {
         val hit = lane.entries.firstOrNull { eligible(it.key.sourceId) } ?: return null
         lane.remove(hit.key)
+        waiting.remove(hit.key)
         return hit.value
     }
 
@@ -127,6 +141,7 @@ class DownloadQueue {
         if (toBack) {
             // Taken off the lane when it was picked, so a plain put appends.
             laneOf(picked)[key] = picked.entry
+            waiting.add(key)
         } else {
             requeueFront(picked)
         }
@@ -143,6 +158,7 @@ class DownloadQueue {
         lane.clear()
         lane[picked.entry.key] = picked.entry
         lane.putAll(rest)
+        waiting.add(picked.entry.key)
     }
 
     private fun laneOf(picked: Picked) = if (picked.manual) manualLane else autoLane
@@ -158,7 +174,7 @@ class DownloadQueue {
      */
     fun remove(keys: Collection<Key>): Int {
         val before = size
-        keys.forEach { manualLane.remove(it); autoLane.remove(it); strikes.remove(it) }
+        keys.forEach { manualLane.remove(it); autoLane.remove(it); strikes.remove(it); waiting.remove(it) }
         return before - size
     }
 
@@ -175,7 +191,7 @@ class DownloadQueue {
 
     /** Drop what Auto-Download queued for one source, leaving what was asked for. */
     fun removeAuto(sourceId: String) {
-        autoLane.keys.removeAll { it.sourceId == sourceId }
+        autoLane.keys.filter { it.sourceId == sourceId }.forEach { autoLane.remove(it); waiting.remove(it) }
     }
 
     /** Drop everything waiting for one source; returns how many went. */
@@ -184,6 +200,7 @@ class DownloadQueue {
         manualLane.keys.removeAll { it.sourceId == sourceId }
         autoLane.keys.removeAll { it.sourceId == sourceId }
         strikes.keys.removeAll { it.sourceId == sourceId }
+        waiting.removeAll { it.sourceId == sourceId }
         return before - size
     }
 
@@ -191,6 +208,7 @@ class DownloadQueue {
         manualLane.clear()
         autoLane.clear()
         strikes.clear()
+        waiting.clear()
     }
 
     companion object {
