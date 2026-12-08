@@ -33,7 +33,7 @@ import com.sublunar.amp.data.Track
  */
 object LocalLibrary : PhoneLibrary {
 
-    override val label: String get() = "On This Phone"
+    override val label: String get() = "Amp/Music"
 
     override val playlists: PhonePlaylists get() = LocalPlaylists
 

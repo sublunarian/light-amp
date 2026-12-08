@@ -24,7 +24,7 @@ class PhoneLibraryTest {
 
     @Test
     fun `its one library is the phone itself`() {
-        assertEquals("On This Phone", source(SourceKind.LOCAL).phoneLibrary!!.label)
+        assertEquals("Amp/Music", source(SourceKind.LOCAL).phoneLibrary!!.label)
     }
 
     @Test
