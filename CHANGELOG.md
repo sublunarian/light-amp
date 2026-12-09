@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.6
+
+### Fixed
+
+- Light Music can now be turned on for existing Local Music sources.
+
 ## 1.0.5
 
 ### Added
