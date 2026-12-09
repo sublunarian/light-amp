@@ -130,9 +130,7 @@ class ToolManagerFoldersTest {
         val dir = File(shared, "BandcampLogin").apply { mkdirs() }
         File(dir, "form_1.json").apply { writeText(form("username" to "old", "password" to "x")); setLastModified(1_000_000) }
         File(dir, "form_2.json").apply { writeText(form("username" to " fan ", "password" to " s3cret\n")); setLastModified(2_000_000) }
-        ToolManagerFolders.sentLogin.value = null
-        ToolManagerFolders.takeSentLogin()
-        val login = ToolManagerFolders.sentLogin.value!!
+        val login = ToolManagerFolders.takeSentLogin()!!
         assertEquals("fan", login.username)
         assertEquals("s3cret", login.password)
         assertTrue(dir.listFiles().orEmpty().isEmpty())

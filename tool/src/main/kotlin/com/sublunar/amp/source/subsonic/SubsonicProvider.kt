@@ -2,6 +2,7 @@ package com.sublunar.amp.source.subsonic
 
 import com.sublunar.amp.data.MusicServer
 import com.sublunar.amp.data.MusicSource
+import com.sublunar.amp.data.SentLogin
 import com.sublunar.amp.data.ServerFeatures
 import com.sublunar.amp.data.SourceKind
 import com.sublunar.amp.data.StreamFormat
@@ -22,6 +23,11 @@ import com.sublunar.amp.source.SourceUi
  */
 object SubsonicProvider : SourceProvider {
     override val kind = SourceKind.SUBSONIC
+
+    override suspend fun adoptSentLogin(login: SentLogin): Boolean {
+        addBandcampFromDashboard(login)
+        return true
+    }
 
     /**
      * Everything the Subsonic API's `format` parameter defines, which a

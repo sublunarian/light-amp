@@ -1,5 +1,6 @@
 package com.sublunar.amp.source
 
+import com.sublunar.amp.data.SentLogin
 import com.sublunar.amp.data.MusicSource
 import com.sublunar.amp.data.SourceKind
 import com.sublunar.amp.source.jellyfin.JellyfinProvider
@@ -26,6 +27,11 @@ object Providers {
 
     /** The provider for [kind]. Every kind has one — ProvidersTest fails the build otherwise. */
     fun of(kind: SourceKind): SourceProvider = byKind.getValue(kind)
+
+    /** A login sent from the Dashboard, to whichever kind has the form it came from. */
+    suspend fun adoptSentLogin(login: SentLogin) {
+        all.any { it.adoptSentLogin(login) }
+    }
 
     /**
      * Every way to add a source, given the ones there are already: the one

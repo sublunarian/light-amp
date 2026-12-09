@@ -2,6 +2,7 @@ package com.sublunar.amp.source
 
 import com.sublunar.amp.data.MusicServer
 import com.sublunar.amp.data.MusicSource
+import com.sublunar.amp.data.SentLogin
 import com.sublunar.amp.data.ServerFeatures
 import com.sublunar.amp.data.SourceKind
 import com.sublunar.amp.data.StreamFormat
@@ -102,6 +103,12 @@ interface SourceProvider {
      * [quickOnly]: a few seconds' look, with no patient pass for a slow link.
      */
     suspend fun firstAnswering(uris: List<String>, source: MusicSource, quickOnly: Boolean): String? = null
+
+    /**
+     * Make a login sent from the Dashboard's Bandcamp Login form into this
+     * kind's source. False for every kind without such a form.
+     */
+    suspend fun adoptSentLogin(login: SentLogin): Boolean = false
 }
 
 /** What a kind of source can do — read through the matching `supports…` on MusicSource, which is what the screens ask. */

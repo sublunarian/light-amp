@@ -1,6 +1,7 @@
 package com.sublunar.amp
 
 import com.sublunar.amp.data.ToolManagerFolders
+import com.sublunar.amp.source.Providers
 import com.thelightphone.sdk.EntryPoint
 import com.thelightphone.sdk.LightEntryPoint
 import com.thelightphone.sdk.shared.LightServerData
@@ -23,7 +24,7 @@ object ToolEntryPoint : LightEntryPoint {
      */
     override suspend fun onToolManagerDataUpdate() {
         if (!App.isReady) return
-        ToolManagerFolders.takeSentLogin()
+        ToolManagerFolders.takeSentLogin()?.let { App.scope.launch { Providers.adoptSentLogin(it) } }
         App.scope.launch { App.librarySync.rescanPhoneIfChanged(afterUpload = true) }
     }
 }

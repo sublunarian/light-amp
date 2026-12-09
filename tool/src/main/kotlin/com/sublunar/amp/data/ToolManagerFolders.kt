@@ -48,27 +48,28 @@ object ToolManagerFolders {
     private val bandcampLoginDir: File? get() = shared?.let { File(it, BANDCAMP_LOGIN) }
 
     /**
-     * A Bandcamp login sent from a computer, until the Bandcamp form takes it.
-     * Kept in memory only: the file it came in is deleted as soon as it is read.
+     * A Bandcamp login sent from a computer that didn't sign in, until Add
+     * Bandcamp takes it. Kept in memory only: the file it came in is deleted as
+     * soon as it is read.
      */
     val sentLogin = MutableStateFlow<SentLogin?>(null)
 
     /**
-     * Reads the newest login the Bandcamp Login form sent, and deletes every
-     * form file there, read or not: a password is not left lying in a file.
+     * The newest login the Bandcamp Login form sent, if one came. Every form
+     * file there is deleted, read or not: a password is not left lying in a file.
      */
-    fun takeSentLogin() {
-        val dir = bandcampLoginDir ?: return
+    fun takeSentLogin(): SentLogin? {
+        val dir = bandcampLoginDir ?: return null
         val forms = dir.listFiles()?.filter { it.isFile && it.name.endsWith(".json") }.orEmpty()
-        if (forms.isEmpty()) return
+        if (forms.isEmpty()) return null
         val login = runCatching { readLogin(forms.maxBy { it.lastModified() }.readText()) }.getOrNull()
         forms.forEach { runCatching { it.delete() } }
         if (login == null) {
             Log.w(TAG, "a Bandcamp login form arrived without a username and a password")
-            return
+            return null
         }
         Log.i(TAG, "a Bandcamp login arrived from the Tool Manager")
-        sentLogin.value = login
+        return login
     }
 
     /**
@@ -147,7 +148,7 @@ object ToolManagerFolders {
                         FormItem(id = PASSWORD, label = "Password", hint = "", hidden = true, required = true),
                     ),
                     headerText = "Not your usual Bandcamp login info! Log in at bandcamp.com, open Settings, Fan, " +
-                        "scroll to Subsonic and generate a login. Amp fills it into Add Bandcamp.",
+                        "scroll to Subsonic and generate a login. Amp adds Bandcamp with it.",
                     buttonText = "Send to Amp",
                 ),
                 canBeBackedUp = false,
