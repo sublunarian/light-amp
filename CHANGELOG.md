@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.5
+
+### Added
+
+- Local Music can also play songs from Light's Music tool. Choose Amp, Light
+  Music or both when adding it. Light Music is experimental.
+- Adding Bandcamp from the Dashboard now adds the source by itself.
+
+### Changed
+
+- Playlists starts with New Playlist again, and an empty playlist explains how
+  to add songs.
+
 ## 1.0.4
 
 ### Fixed
