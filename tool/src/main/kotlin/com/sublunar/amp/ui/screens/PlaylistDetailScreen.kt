@@ -39,6 +39,7 @@ import com.sublunar.amp.ui.components.AppHeader
 import com.sublunar.amp.ui.components.AppIcons
 import com.sublunar.amp.ui.components.AutoScroll
 import com.sublunar.amp.ui.components.CenteredNote
+import com.sublunar.amp.ui.components.EmptyState
 import com.sublunar.amp.ui.components.DRAG_HANDLE_SLOT_PX
 import com.sublunar.amp.ui.components.DragHandle
 import com.sublunar.amp.ui.components.DropIndicatorLine
@@ -217,7 +218,8 @@ class PlaylistDetailScreen(
                                 shown.isNotEmpty() -> TrackList(shown, selection, reorderable)
                                 // Neither the server's copy nor one held: not known to be empty.
                                 list.isEmpty() && !wholeList.value && !offline.value -> CenteredNote("Couldn't load")
-                                list.isEmpty() || offline.value -> CenteredNote("Empty playlist")
+                                list.isEmpty() -> EmptyState("Empty playlist\n\nHold a song or album and choose Add to Playlist")
+                                offline.value -> CenteredNote("Empty playlist")
                                 else -> CenteredNote("No songs in this library")
                             }
                         }

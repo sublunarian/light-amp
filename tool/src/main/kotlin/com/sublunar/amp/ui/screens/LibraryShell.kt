@@ -564,9 +564,12 @@ private fun SimpleLightScreen<*>.PlaylistsTab(header: Boolean = true) {
         IndexedList(
             anchor = "tab:playlists",
             letters = letters,
-            headerCount = 0,
+            headerCount = 1,
             reversed = reversed,
         ) {
+            item {
+                PlayAllRow(AppIcons.Add, "New Playlist", headsList = true, oneLineList = true) { newPlaylist() }
+            }
             items(playlists, key = { it.id }) { playlist ->
                 TrackRow(
                     title = playlist.name,
