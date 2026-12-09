@@ -4,6 +4,8 @@ import com.sublunar.amp.data.ReleaseType
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
 
 /**
  * A file's custom tags, read straight out of the file: ReplayGain, and the
@@ -38,6 +40,7 @@ object CustomTags {
     /**
      * Every custom tag the file carries, by its name uppercased: Vorbis comments
      * in FLAC/Ogg/Opus, `TXXX` descriptions in MP3, `----` atom names in MP4.
+     * An MP3's standard text frames are in it too, for [id3Text].
      * Empty for a file it can't read.
      */
     fun read(file: File): Map<String, String> = runCatching {
@@ -76,6 +79,13 @@ object CustomTags {
      */
     fun year(tags: Map<String, String>): Int? =
         YEAR_KEYS.firstNotNullOfOrNull { key -> tags[key]?.trim()?.take(4)?.toIntOrNull()?.takeIf { it > 0 } }
+
+    /**
+     * An MP3's standard text frame ([ID3_TEXT_FRAMES]: TIT2, TALB, …) decoded as
+     * the frame's own encoding byte says, or null when the file has none.
+     */
+    fun id3Text(tags: Map<String, String>, frameId: String): String? =
+        tags[ID3_TEXT_KEY + frameId]?.takeIf { it.isNotBlank() }
 
     /** Lyrics tagged into the file, timed (LRC) or plain, which the platform never reads. */
     fun lyrics(tags: Map<String, String>): String? =
@@ -245,6 +255,8 @@ object CustomTags {
             p += extended
         }
 
+        // Text frames are read from v2.3 and v2.4 tags without whole-tag unsynchronisation.
+        val readsText = (major == 3 || major == 4) && flags and 0x80 == 0
         val out = HashMap<String, String>()
         while (p + ID3_FRAME_HEADER <= size) {
             val id = String(body, p, 4, Charsets.US_ASCII)
@@ -256,11 +268,47 @@ object CustomTags {
             if (frameSize <= 0 || p + frameSize > size) break
             if (id == "TXXX") {
                 txxx(body, p, frameSize)?.let { (key, value) -> out[key.uppercase()] = value }
+            } else if (readsText && id in ID3_TEXT_FRAMES && body[p - 1].toInt() and 0xFF == 0) {
+                // Skips text frames with any format flag set (compression, encryption, unsynchronisation).
+                textFrame(body, p, frameSize)?.let { out[ID3_TEXT_KEY + id] = it }
             }
             p += frameSize
         }
         return out
     }
+
+    /**
+     * A text frame's first value: an encoding byte, then text up to its
+     * terminator (v2.4 separates further values with one). Latin-1-labelled
+     * text that is valid UTF-8 is read as UTF-8.
+     */
+    private fun textFrame(body: ByteArray, at: Int, size: Int): String? {
+        val encoding = body[at].toInt() and 0xFF
+        val text = at + 1
+        val end = at + size
+        val value = when (encoding) {
+            ID3_UTF16_BOM, ID3_UTF16_BE -> {
+                val charset = if (encoding == ID3_UTF16_BE) Charsets.UTF_16BE else Charsets.UTF_16
+                val stop = indexOfDoubleNull(body, text, end) ?: (end - (end - text) % 2)
+                String(body, text, stop - text, charset)
+            }
+            ID3_LATIN1, ID3_UTF8 -> {
+                val stop = indexOfNull(body, text, end) ?: end
+                strictUtf8(body, text, stop - text)
+                    ?: if (encoding == ID3_LATIN1) String(body, text, stop - text, Charsets.ISO_8859_1) else return null
+            }
+            else -> return null
+        }
+        return value.trim(BOM, ' ')
+    }
+
+    private fun strictUtf8(data: ByteArray, at: Int, length: Int): String? = runCatching {
+        Charsets.UTF_8.newDecoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT)
+            .decode(ByteBuffer.wrap(data, at, length))
+            .toString()
+    }.getOrNull()
 
     /** A TXXX frame: an encoding byte, then a description and a value. */
     private fun txxx(body: ByteArray, at: Int, size: Int): Pair<String, String>? {
@@ -479,6 +527,7 @@ object CustomTags {
     private const val OGG_HEADER_BYTES = 27
     private const val MAX_ID3_BYTES = 8 * 1024 * 1024
     private const val ID3_FRAME_HEADER = 10
+    private const val ID3_LATIN1 = 0
     private const val ID3_UTF16_BOM = 1
     private const val ID3_UTF16_BE = 2
     private const val ID3_UTF8 = 3
@@ -489,4 +538,10 @@ object CustomTags {
     private val RELEASE_TYPE_KEYS = listOf("RELEASETYPE", "MUSICBRAINZ_ALBUMTYPE", "MUSICBRAINZ ALBUM TYPE")
     private val YEAR_KEYS = listOf("ORIGINALDATE", "ORIGINALYEAR", "DATE", "YEAR")
     private val LYRICS_KEYS = listOf("LYRICS", "UNSYNCEDLYRICS")
+
+    /** The ID3v2 text frames [read] decodes for [id3Text]. */
+    private val ID3_TEXT_FRAMES = setOf("TIT2", "TALB", "TPE1", "TPE2", "TCOM")
+
+    /** Prefix of the text frames' keys in [read]'s map. */
+    private const val ID3_TEXT_KEY = "ID3 TEXT FRAME "
 }
