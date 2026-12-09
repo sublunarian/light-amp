@@ -10,6 +10,7 @@ import com.sublunar.amp.App
 import com.sublunar.amp.data.MusicSource
 import com.sublunar.amp.data.SentLogin
 import com.sublunar.amp.data.ToolManagerFolders
+import com.sublunar.amp.data.ToolManagerFolders.BANDCAMP_ADDRESS
 import com.sublunar.amp.data.withoutSpaces
 import com.sublunar.amp.source.SignInOutcome
 import com.sublunar.amp.source.firstAnsweringSpelling
@@ -67,8 +68,8 @@ class ServerScreen(
     // server twice.
     private var saving by mutableStateOf(false)
 
-    /** Bandcamp sources there when this page opened: one appearing since came from the Dashboard. */
-    private val bandcampAtOpen = App.settings.sources.value.filter { isBandcampAddress(it.baseUrl) }.map { it.id }.toSet()
+    /** Sources there when this page opened: a Bandcamp one appearing since came from the Dashboard. */
+    private val idsAtOpen = App.settings.sources.value.map { it.id }.toSet()
 
     /** Set once this page has been popped, so an answer arriving late can't act on another. */
     private var gone = false
@@ -100,7 +101,7 @@ class ServerScreen(
         }
         // A login sent from the Dashboard added Bandcamp itself: nothing is left to fill in here.
         LaunchedEffect(sources) {
-            val added = sources.any { isBandcampAddress(it.baseUrl) && it.id !in bandcampAtOpen }
+            val added = sources.any { it.id !in idsAtOpen }
             if (bandcamp && sourceId == null && !saving && added) goBack()
         }
 
@@ -182,7 +183,8 @@ class ServerScreen(
                     TextRow(
                         title = "Send Login from a Computer",
                         subtitle = "Connect the phone to a computer via USB, go to dashboard.thelightphone.com " +
-                            "and open the Toolbox. Under Amp, fill in Bandcamp Login, and Amp adds Bandcamp with it.",
+                            "and open the Toolbox. Under Amp, fill in Add Bandcamp. Once you disconnect, " +
+                            "Amp checks the login and adds Bandcamp.",
                         subtitleLines = Int.MAX_VALUE,
                     )
                 }
@@ -223,6 +225,8 @@ class ServerScreen(
 
     /** Fills the username and password from a login sent through the Tool Manager. */
     private fun fillFromComputer(login: SentLogin) {
+        login.name?.let { nickname = it }
+        login.address?.let { url = it }
         user = login.username
         newPass = login.password
         status = "Username and password filled in. Tap Save."
@@ -299,8 +303,6 @@ internal suspend fun takeCheckedLogin(editing: MusicSource, checked: MusicSource
     return reload
 }
 
-/** Bandcamp's Subsonic server — the same for every account. */
-internal const val BANDCAMP_ADDRESS = "https://bandcamp.com/api/subsonic"
 
 /** Whether a source's stored [address] is Bandcamp's, however it was typed when it was added. */
 internal fun isBandcampAddress(address: String): Boolean =

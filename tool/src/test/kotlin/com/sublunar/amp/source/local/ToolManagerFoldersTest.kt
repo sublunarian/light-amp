@@ -144,6 +144,18 @@ class ToolManagerFoldersTest {
     }
 
     @Test
+    fun `name and address left empty take the defaults, filled in they are kept`() {
+        val bare = ToolManagerFolders.readLogin(form("name" to "", "address" to " ", "username" to "fan", "password" to "s3cret"))!!
+        assertEquals(null, bare.name)
+        assertEquals(null, bare.address)
+        val named = ToolManagerFolders.readLogin(
+            form("name" to " Label ", "address" to " https://example.com ", "username" to "fan", "password" to "s3cret"),
+        )!!
+        assertEquals("Label", named.name)
+        assertEquals("https://example.com", named.address)
+    }
+
+    @Test
     fun `the Tool Manager lists the form, kept out of backups`() {
         val form = ToolManagerFolders.manifest().roots
             .filterIsInstance<com.thelightphone.toolmanager.ClientLeafNode>()
