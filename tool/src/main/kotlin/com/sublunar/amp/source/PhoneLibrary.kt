@@ -24,18 +24,29 @@ interface PhoneLibrary {
     /** What the folder takes up on the phone, everything in it; null where it can't be read. */
     suspend fun bytesUsed(): Long?
 
+    /** Its libraries, in the order the Library page lists them: known without a scan. */
+    val libraries: List<SourceLibrary>
+
+    /**
+     * Libraries a source starts with hidden when it first has them, as one
+     * saved before they existed: music nobody asked for stays out until ticked.
+     */
+    val optInLibraries: Set<String> get() = emptySet()
+
+    /** The libraries that need a permission to read, each with how it is asked for. */
+    val accessOffers: List<AccessOffer> get() = emptyList()
+
     /**
      * Whether files came, went or changed after [ms], so a scan would find
      * something new, in the libraries not [hidden] (see [scan]). Touches the disk.
      */
-    fun changedSince(ms: Long, hidden: Set<String>?): Boolean
+    fun changedSince(ms: Long, hidden: Set<String>): Boolean
 
     /**
      * Every track and album in the folders of the libraries not [hidden], with
-     * [onProgress] told the count as it goes. Null [hidden]: a source saved
-     * before it had libraries, read as it was then.
+     * [onProgress] told the count as it goes.
      */
-    suspend fun scan(hidden: Set<String>?, onProgress: (Int) -> Unit): PhoneScan
+    suspend fun scan(hidden: Set<String>, onProgress: (Int) -> Unit): PhoneScan
 
     /** Where [scan] may keep what it remembers between scans, in the app's own storage. Called at boot. */
     fun attach(filesDir: File) {}
@@ -48,9 +59,6 @@ interface PhoneLibrary {
 
     /** What is liked here, kept in a file that can leave the phone with the music. */
     val favorites: PhoneFavorites
-
-    /** More music this library could read with a permission it lacks, or null where there is none. */
-    val accessOffer: AccessOffer? get() = null
 
     /** What an empty list says when only [shown] libraries are browsed, or null for the usual add-music steps. */
     fun emptyText(shown: Set<String>): String? = null
@@ -67,6 +75,9 @@ interface AccessOffer {
 
     /** The permission LightOS is asked for. */
     val permission: String
+
+    /** The line an empty library offers it with, while it is hidden. */
+    val invitation: String
 
     /** Whether to ask: the music can't be read yet and LightOS hasn't ruled it out. Touches the disk and LightOS. */
     suspend fun wanted(): Boolean
@@ -109,16 +120,11 @@ interface PhoneFavorites {
     suspend fun setArtist(name: String, liked: Boolean): Boolean
 }
 
-/**
- * What a scan of the phone's music folders found: the libraries there are,
- * which each album is in, by album id, and which were [hidden] and not read.
- */
+/** What a scan of the phone's music folders found, and which library each album is in, by album id. */
 data class PhoneScan(
     val tracks: List<Track>,
     val albums: List<Album>,
-    val libraries: List<SourceLibrary> = emptyList(),
     val libraryOf: Map<String, String> = emptyMap(),
-    val hidden: Set<String> = emptySet(),
 )
 
 /**

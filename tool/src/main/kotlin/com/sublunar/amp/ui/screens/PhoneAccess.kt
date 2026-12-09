@@ -2,6 +2,8 @@ package com.sublunar.amp.ui.screens
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +51,45 @@ internal fun rememberAccessAsk(offer: AccessOffer?, onAnswered: (AccessAnswer) -
         if (offer != null && launcher != null) {
             asking = true
             launcher.launch()
+        }
+    }
+}
+
+/**
+ * One ask per offer ([rememberAccessAsk]), by the library it lets in, for
+ * [offers] that stay the same from one composition to the next. Each asks
+ * only while the music can't be read yet.
+ */
+@Composable
+internal fun rememberAccessAsks(offers: List<AccessOffer>): Map<String, () -> Unit> =
+    offers.associate { offer ->
+        val ask = key(offer.libraryId) { rememberAccessAsk(offer) }
+        offer.libraryId to { askIfWanted(offer, ask) }
+    }
+
+private fun askIfWanted(offer: AccessOffer, ask: () -> Unit) {
+    App.scope.launch {
+        if (withContext(Dispatchers.IO) { offer.wanted() }) withContext(Dispatchers.Main) { ask() }
+    }
+}
+
+/**
+ * The active source's hidden library that an empty list offers, with the
+ * tap that shows it and asks for its music, or null where there is none.
+ */
+@Composable
+internal fun rememberHiddenLibraryOffer(): Pair<String, () -> Unit>? {
+    val source = App.source.collectAsState().value
+    val offers = source.phoneLibrary?.accessOffers.orEmpty()
+    val asks = rememberAccessAsks(offers)
+    val offer = offers.firstOrNull { it.libraryId in source.hiddenLibraries } ?: return null
+    return offer.invitation to {
+        App.scope.launch {
+            App.settings.setLibraryVisible(source.id, offer.libraryId, true)
+            withContext(Dispatchers.Main) {
+                App.librarySync.syncInBackground(force = true)
+                asks[offer.libraryId]?.invoke()
+            }
         }
     }
 }

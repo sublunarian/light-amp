@@ -60,12 +60,12 @@ object LightMusicFolder {
         }
     }
 
-    /** The libraries Local Music has, and which each of [albums] is in. Which are read is the source's choice. */
-    internal fun librariesOf(albums: List<Album>): Pair<List<SourceLibrary>, Map<String, String>> =
-        listOf(AMP, LIGHT_MUSIC) to albums.associate { it.id to if (it.id.startsWith(LIGHT_ALBUM_PREFIX)) LIGHT_MUSIC.id else AMP.id }
+    /** The libraries Local Music has. */
+    val LIBRARIES = listOf(AMP, LIGHT_MUSIC)
 
-    /** [hidden], or, for a source saved before Local Music had libraries, Light Music: such a source read Amp's folder alone. */
-    internal fun hiddenOrAsBefore(hidden: Set<String>?): Set<String> = hidden ?: setOf(LIGHT_MUSIC.id)
+    /** Which library each of [albums] is in. */
+    internal fun libraryOf(albums: List<Album>): Map<String, String> =
+        albums.associate { it.id to if (it.id.startsWith(LIGHT_ALBUM_PREFIX)) LIGHT_MUSIC.id else AMP.id }
 
     /**
      * Music access for Light Music. LightOS's word only rules it out
@@ -75,6 +75,7 @@ object LightMusicFolder {
     val offer: AccessOffer = object : AccessOffer {
         override val libraryId = LIGHT_MUSIC.id
         override val permission = PERMISSION
+        override val invitation = "Play songs from Light Music instead"
 
         override suspend fun wanted(): Boolean =
             !songsVisible() && lightOsAnswer() != LightServiceMethod.GetPermission.Result.BlockedByServer

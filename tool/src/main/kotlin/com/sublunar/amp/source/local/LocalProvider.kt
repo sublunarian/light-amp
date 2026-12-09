@@ -29,7 +29,7 @@ object LocalProvider : SourceProvider {
         id = SOURCE_ID,
         kind = SourceKind.LOCAL,
         name = "Local Music",
-        libraries = listOf(LightMusicFolder.AMP, LightMusicFolder.LIGHT_MUSIC),
+        libraries = LightMusicFolder.LIBRARIES,
         hiddenLibraryIds = hidden.toList(),
     )
 

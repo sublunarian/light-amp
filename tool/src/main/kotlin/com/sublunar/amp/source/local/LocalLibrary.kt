@@ -18,6 +18,7 @@ import kotlinx.coroutines.withContext
 import kotlin.coroutines.coroutineContext
 import com.sublunar.amp.data.Album
 import com.sublunar.amp.data.ReleaseType
+import com.sublunar.amp.data.SourceLibrary
 import com.sublunar.amp.data.PhoneFiles
 import com.sublunar.amp.data.Track
 
@@ -41,7 +42,12 @@ object LocalLibrary : PhoneLibrary {
 
     override val favorites: PhoneFavorites by lazy { FavoritesFile(LocalPlaylists.folder()) }
 
-    override val accessOffer: AccessOffer get() = LightMusicFolder.offer
+    override val libraries: List<SourceLibrary> get() = LightMusicFolder.LIBRARIES
+
+    /** Local Music read Amp's folder alone before Light Music, and still does until it is ticked. */
+    override val optInLibraries: Set<String> get() = setOf(LightMusicFolder.LIGHT_MUSIC.id)
+
+    override val accessOffers: List<AccessOffer> get() = listOf(LightMusicFolder.offer)
 
     override fun emptyText(shown: Set<String>): String? =
         LightMusicFolder.EMPTY_TEXT.takeIf { shown == setOf(LightMusicFolder.LIGHT_MUSIC.id) }
@@ -65,9 +71,9 @@ object LocalLibrary : PhoneLibrary {
         runCatching { roots().sumOf { root -> root.walkTopDown().filter { it.isFile }.sumOf { it.length() } } }.getOrNull()
     }
 
-    override fun changedSince(ms: Long, hidden: Set<String>?): Boolean =
+    override fun changedSince(ms: Long, hidden: Set<String>): Boolean =
         ToolManagerFolders.changedSince(ms) ||
-            (LightMusicFolder.LIGHT_MUSIC.id !in LightMusicFolder.hiddenOrAsBefore(hidden) && LightMusicFolder.changedSince(ms))
+            (LightMusicFolder.LIGHT_MUSIC.id !in hidden && LightMusicFolder.changedSince(ms))
 
     /** Set by [attach]: what the last scan read, so the next reads only what changed. */
     @Volatile
@@ -83,14 +89,13 @@ object LocalLibrary : PhoneLibrary {
      * cancellable between files: a few thousand tracks is a few thousand
      * retriever opens when they all have to be read.
      */
-    override suspend fun scan(hidden: Set<String>?, onProgress: (Int) -> Unit): PhoneScan = withContext(Dispatchers.IO) {
+    override suspend fun scan(hidden: Set<String>, onProgress: (Int) -> Unit): PhoneScan = withContext(Dispatchers.IO) {
         val startedMs = System.currentTimeMillis()
-        val left = LightMusicFolder.hiddenOrAsBefore(hidden)
-        val roots = roots().takeIf { LightMusicFolder.AMP.id !in left }.orEmpty()
+        val roots = roots().takeIf { LightMusicFolder.AMP.id !in hidden }.orEmpty()
         val files = mutableListOf<File>()
         roots.forEach { root -> collect(root, 0, files) }
         val ownFiles = files.size
-        if (LightMusicFolder.LIGHT_MUSIC.id !in left) collect(LightMusicFolder.dir, 0, files)
+        if (LightMusicFolder.LIGHT_MUSIC.id !in hidden) collect(LightMusicFolder.dir, 0, files)
         Log.i(TAG, "scan: ${roots.size} music folder(s), $ownFiles audio files, ${files.size - ownFiles} in Light Music")
 
         val store = scanIndex
@@ -130,14 +135,13 @@ object LocalLibrary : PhoneLibrary {
         store?.save(ScanIndex(fullReadAtMs = known?.fullReadAtMs ?: startedMs, files = entries))
         val settled = LightMusicFolder.separated(withAlbumArtists(tracks, untagged))
         val albums = albumsFrom(settled, modifiedMs, releaseTypes)
-        val (libraries, libraryOf) = LightMusicFolder.librariesOf(albums)
         Log.i(
             TAG,
             "scan done: ${tracks.size} tracks, ${albums.size} albums in ${System.currentTimeMillis() - startedMs} ms, " +
                 "$opened file(s) read${if (readAll) " (all)" else ""}" +
                 if (unreadable.isEmpty()) "" else "; unreadable: " + unreadable.entries.joinToString { "${it.value} ${it.key}" },
         )
-        PhoneScan(settled, albums, libraries, libraryOf, left)
+        PhoneScan(settled, albums, LightMusicFolder.libraryOf(albums))
     }
 
     private fun collect(dir: File, depth: Int, into: MutableList<File>) {

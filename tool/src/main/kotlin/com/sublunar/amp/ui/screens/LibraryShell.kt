@@ -64,6 +64,7 @@ import com.sublunar.amp.ui.components.ListScrollBar
 import com.sublunar.amp.ui.components.PlayAllRow
 import com.sublunar.amp.ui.components.SCROLLBAR_LANE_PX
 import com.sublunar.amp.ui.components.ScrollableList
+import com.sublunar.amp.ui.components.EmptyPage
 import com.sublunar.amp.ui.components.EmptyState
 import com.sublunar.amp.ui.components.SectionLabel
 import com.sublunar.amp.ui.components.SelectionHeader
@@ -273,12 +274,15 @@ internal const val ADD_MUSIC_STEPS =
  * in the middle of the page, as an empty Downloaded Music page says its piece.
  */
 @Composable
-private fun phoneLibraryEmptyText(empty: Boolean): String? {
+private fun phoneLibraryEmptyPage(empty: Boolean): EmptyPage? {
     val source = App.source.collectAsState().value
     val syncing = App.librarySync.syncState.collectAsState().value.syncing
+    // Light Music, while Local Music is empty and it is off: maybe that's where the music is.
+    val offer = rememberHiddenLibraryOffer()
     val phone = source.phoneLibrary
     if (phone == null || !empty || syncing) return null
-    return phone.emptyText(source.shownLibraries) ?: "$ADD_MUSIC_HEADING. $ADD_MUSIC_STEPS"
+    val text = phone.emptyText(source.shownLibraries) ?: "$ADD_MUSIC_HEADING. $ADD_MUSIC_STEPS"
+    return EmptyPage(text, offer?.first, offer?.second ?: {})
 }
 
 private val ALBUMS_PHASE = Regex("""Albums (\d+)/(\d+)""")
@@ -303,7 +307,7 @@ private fun SimpleLightScreen<*>.AlbumsTab(header: Boolean = true) {
     val reversed by App.settings.albumSortReversed.state.collectAsState()
     val downloadedAlbums by App.library.downloadedAlbumIds.collectAsState()
     val notices = libraryNotices(sorted.isEmpty())
-    val emptyText = phoneLibraryEmptyText(sorted.isEmpty())
+    val emptyText = phoneLibraryEmptyPage(sorted.isEmpty())
     // Nothing to pick from in an empty list.
     val actionRows = if (sorted.isEmpty()) 0 else 1
     val grid = App.albumGrid.collectAsState().value
@@ -399,7 +403,7 @@ internal fun ColumnScope.IndexedList(
     headerCount: Int,
     reversed: Boolean = false,
     /** Said in the middle of the page while the list is empty: see [EmptyState]. */
-    emptyText: String? = null,
+    emptyText: EmptyPage? = null,
     content: LazyListScope.() -> Unit,
 ) {
     val listState = rememberListAnchor(anchor, headerCount)
@@ -441,7 +445,7 @@ private fun SimpleLightScreen<*>.SongsTab(header: Boolean = true) {
     val downloadedIds by App.library.downloadedTrackIds.collectAsState()
     val selection = rememberSelection("songs")
     val notices = libraryNotices(sorted.isEmpty())
-    val emptyText = phoneLibraryEmptyText(sorted.isEmpty())
+    val emptyText = phoneLibraryEmptyPage(sorted.isEmpty())
     // Nothing to shuffle in an empty list.
     val actionRows = if (sorted.isEmpty()) 0 else 1
 
@@ -513,7 +517,7 @@ private fun SimpleLightScreen<*>.ArtistsTab(header: Boolean = true) {
     val artistImages = !App.hideArtistImages.collectAsState().value
     LaunchedEffect(artistImages) { if (artistImages) App.library.primeArtistImages() }
     val notices = libraryNotices(sorted.isEmpty())
-    val emptyText = phoneLibraryEmptyText(sorted.isEmpty())
+    val emptyText = phoneLibraryEmptyPage(sorted.isEmpty())
     Column(Modifier.fillMaxSize()) {
         if (header) TabHeader(LibraryTab.ARTISTS)
         IndexedList(

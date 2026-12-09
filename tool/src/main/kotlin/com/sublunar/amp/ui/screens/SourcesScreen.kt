@@ -176,8 +176,7 @@ class LibraryVisibilityScreen(
         val sources by App.settings.sources.state.collectAsState()
         val source = sources.firstOrNull { it.id == sourceId }
         // Light Music, for Local Music: switched on, it needs music access.
-        val offer = source?.phoneLibrary?.accessOffer
-        val ask = rememberAccessAsk(offer)
+        val asks = rememberAccessAsks(source?.phoneLibrary?.accessOffers.orEmpty())
 
         ListScreen(onBack = { leave() }, title = if (adding) "Choose Libraries" else "Library", headingRows = true) {
             ScrollableList {
@@ -193,11 +192,7 @@ class LibraryVisibilityScreen(
                     val shown = library.id !in source.hiddenLibraryIds
                     TextRow(title = library.name, checked = shown) {
                         toggle(library.id, !shown)
-                        if (!shown && library.id == offer?.libraryId) {
-                            App.scope.launch {
-                                if (withContext(Dispatchers.IO) { offer.wanted() }) withContext(Dispatchers.Main) { ask() }
-                            }
-                        }
+                        if (!shown) asks[library.id]?.invoke()
                     }
                 }
                 if (adding) item { TextRow(title = "Done", onClick = { leave() }) }

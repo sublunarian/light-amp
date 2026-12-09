@@ -69,24 +69,15 @@ class LightMusicFolderTest {
             listOf(song(File(amp, "a.mp3"), "A", "B"), song(File(light, "c.mp3"), "A", "B")),
             light,
         )
-        val (libraries, libraryOf) = LightMusicFolder.librariesOf(tracks.map { album(it.albumId!!) })
-        assertEquals(listOf(LightMusicFolder.AMP, LightMusicFolder.LIGHT_MUSIC), libraries)
+        val libraryOf = LightMusicFolder.libraryOf(tracks.map { album(it.albumId!!) })
         assertEquals(listOf("amp", "light-music"), tracks.map { libraryOf[it.albumId] })
     }
 
     @Test
-    fun `Local Music always has both libraries, Amp's alone with no Light Music songs`() {
+    fun `Local Music always has both libraries, without a scan`() {
+        assertEquals(listOf(LightMusicFolder.AMP, LightMusicFolder.LIGHT_MUSIC), LocalLibrary.libraries)
         val ours = LocalLibrary.albumId("A", "B")
-        val (libraries, libraryOf) = LightMusicFolder.librariesOf(listOf(album(ours)))
-        assertEquals(listOf(LightMusicFolder.AMP, LightMusicFolder.LIGHT_MUSIC), libraries)
-        assertEquals(mapOf(ours to "amp"), libraryOf)
-    }
-
-    @Test
-    fun `a source from before libraries goes on reading Amp's folder alone`() {
-        assertEquals(setOf("light-music"), LightMusicFolder.hiddenOrAsBefore(null))
-        assertEquals(emptySet(), LightMusicFolder.hiddenOrAsBefore(emptySet()))
-        assertEquals(setOf("amp"), LightMusicFolder.hiddenOrAsBefore(setOf("amp")))
+        assertEquals(mapOf(ours to "amp"), LightMusicFolder.libraryOf(listOf(album(ours))))
     }
 
     @Test
@@ -94,7 +85,40 @@ class LightMusicFolderTest {
         val source = LocalProvider.newSource(setOf("light-music"))
         assertEquals(listOf("amp", "light-music"), source.libraries.map { it.id })
         assertEquals(setOf("light-music"), source.phoneHidden)
-        assertEquals(null, source.copy(libraries = emptyList()).phoneHidden)
+        assertEquals(emptySet(), LocalProvider.newSource(emptySet()).phoneHidden)
+        assertEquals(setOf("amp"), LocalProvider.newSource(setOf("amp")).phoneHidden)
+    }
+
+    @Test
+    fun `a source from before libraries gains them with Light Music hidden, and reads Amp's folder alone meanwhile`() {
+        val old = LocalProvider.newSource().copy(libraries = emptyList(), hiddenLibraryIds = emptyList())
+        assertEquals(setOf("light-music"), old.phoneHidden)
+        val updated = old.withPhoneLibraries()
+        assertEquals(listOf("amp", "light-music"), updated.libraries.map { it.id })
+        assertEquals(listOf("light-music"), updated.hiddenLibraryIds)
+        assertEquals(1, updated.visibleLibraries.size)
+    }
+
+    @Test
+    fun `a source that has its libraries keeps what was ticked`() {
+        val both = LocalProvider.newSource(emptySet())
+        assertEquals(both, both.withPhoneLibraries())
+        val lightOnly = LocalProvider.newSource(setOf("amp"))
+        assertEquals(lightOnly, lightOnly.withPhoneLibraries())
+    }
+
+    @Test
+    fun `a library gained later starts hidden only if it is opt-in`() {
+        val before = LocalProvider.newSource(emptySet()).copy(libraries = listOf(LightMusicFolder.AMP))
+        assertEquals(listOf("light-music"), before.withPhoneLibraries().hiddenLibraryIds)
+        val lightOnly = LocalProvider.newSource(emptySet()).copy(libraries = listOf(LightMusicFolder.LIGHT_MUSIC))
+        assertEquals(emptyList(), lightOnly.withPhoneLibraries().hiddenLibraryIds)
+    }
+
+    @Test
+    fun `a server source is not touched`() {
+        val server = com.sublunar.amp.data.MusicSource(id = "s", kind = com.sublunar.amp.data.SourceKind.SUBSONIC, name = "S")
+        assertEquals(server, server.withPhoneLibraries())
     }
 
     @Test

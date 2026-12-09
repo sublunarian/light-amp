@@ -257,8 +257,23 @@ data class MusicSource(
     val selectedLibraries: Set<String>? get() =
         libraryIds?.toSet()?.takeIf { it.isNotEmpty() } ?: libraryId?.let { setOf(it) }
 
-    /** What a phone scan leaves unread: its hidden libraries, or null for a source saved before it had any. */
-    val phoneHidden: Set<String>? get() = hiddenLibraries.takeIf { libraries.isNotEmpty() }
+    /**
+     * What a phone scan leaves unread: the hidden libraries, and the opt-in
+     * ones this source has never had (see PhoneLibrary.optInLibraries).
+     */
+    val phoneHidden: Set<String>
+        get() = hiddenLibraries + (phoneLibrary?.optInLibraries.orEmpty() - libraries.map { it.id }.toSet())
+
+    /**
+     * This phone source with the libraries its phone music has now, and those
+     * it gains opt-in hidden (see [phoneHidden]). Not a phone source: itself.
+     */
+    fun withPhoneLibraries(): MusicSource {
+        val phone = phoneLibrary ?: return this
+        if (libraries == phone.libraries) return this
+        val ids = phone.libraries.map { it.id }.toSet()
+        return copy(libraries = phone.libraries, hiddenLibraryIds = phoneHidden.filter { it in ids })
+    }
 
     /** The libraries this source offers on the Sources page, in order. */
     val visibleLibraries: List<SourceLibrary>

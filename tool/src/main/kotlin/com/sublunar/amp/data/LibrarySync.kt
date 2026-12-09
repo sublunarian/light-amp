@@ -10,7 +10,6 @@ import com.sublunar.amp.log.logRef
 import com.sublunar.amp.log.loggableWord
 import com.sublunar.amp.source.PhoneLibrary
 import com.sublunar.amp.source.PhoneLikes
-import com.sublunar.amp.source.PhoneScan
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
@@ -653,7 +652,7 @@ class LibrarySync(
                 likes
             }
             reportDroppedCovers(dao, sourceId, coversBefore)
-            rememberPhoneLibraries(sourceId, scan)
+            runCatching { settings.refreshPhoneLibraries() }
             rereadLists(tracks = true)
             onPhoneScanned(sourceId, scan.tracks.mapTo(HashSet()) { it.id })
             val finishedAt = System.currentTimeMillis()
@@ -674,21 +673,6 @@ class LibrarySync(
         } catch (e: Exception) {
             Log.w("AmpSync", "phone scan failed: ${e.logName()}")
             _syncState.update { it.copy(syncing = false, error = e.message ?: "Couldn't read the music folder") }
-        }
-    }
-
-    /**
-     * The phone's libraries, as the Sources page and the source's own page
-     * list them. A source saved before it had any keeps hidden what the scan
-     * left unread, so it goes on showing what it did.
-     */
-    private suspend fun rememberPhoneLibraries(sourceId: String, scan: PhoneScan) {
-        val source = settings.sources.first().firstOrNull { it.id == sourceId } ?: return
-        if (source.libraries == scan.libraries) return
-        val first = source.libraries.isEmpty()
-        runCatching {
-            settings.setSourceLibraries(sourceId, scan.libraries)
-            if (first) scan.hidden.forEach { settings.setLibraryVisible(sourceId, it, false) }
         }
     }
 
@@ -979,6 +963,8 @@ class LibrarySync(
      * did, so its time can't tell: read them again regardless.
      */
     suspend fun rescanPhoneIfChanged(afterUpload: Boolean = false) {
+        // Before any scan: an update can bring a library, and an unchanged folder no scan.
+        runCatching { settings.refreshPhoneLibraries() }
         val source = settings.activeSource.first() ?: return
         val phone = source.phoneLibrary ?: return
         val waited = _syncState.value.syncing

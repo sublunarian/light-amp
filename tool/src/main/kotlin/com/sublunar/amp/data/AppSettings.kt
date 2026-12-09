@@ -335,6 +335,11 @@ class AppSettings(
         editSource(sourceId) { it.copy(libraries = libraries) }
     }
 
+    /** Bring every phone source's libraries up to what its phone music has: see MusicSource.withPhoneLibraries. */
+    suspend fun refreshPhoneLibraries() {
+        editSources { list -> list.map { it.withPhoneLibraries() } }
+    }
+
     /**
      * Show or hide one of a source's libraries — everywhere, not only on the
      * Sources page: see MusicSource.hiddenLibraryIds and [withLibraryShown].
