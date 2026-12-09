@@ -142,15 +142,14 @@ class SourcesScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
      * the only mark of where you are. Switch away and it goes.
      */
     private fun rowsUnder(source: MusicSource, ticked: Set<String>?): List<LibraryEntry> {
-        // The phone's own music is one library, by definition.
-        source.phoneLibrary?.let { return listOf(LibraryEntry(it.label, null)) }
         val shown = source.libraries.filter { it.id !in source.hiddenLibraryIds || it.id in ticked.orEmpty() }
         return if (shown.size >= 2) {
             shown.map { LibraryEntry(it.name, it.id) }
         } else {
             // One library, or a server not yet synced: no choice to offer, just
-            // the one row that turns it on.
-            listOf(LibraryEntry(shown.firstOrNull()?.name ?: source.libraries.firstOrNull()?.name ?: source.name, null))
+            // the one row that turns it on. The phone's own music is named by its folder.
+            val name = shown.firstOrNull()?.name ?: source.libraries.firstOrNull()?.name
+            listOf(LibraryEntry(name ?: source.phoneLibrary?.label ?: source.name, null))
         }
     }
 
@@ -176,6 +175,9 @@ class LibraryVisibilityScreen(
     override fun Content() {
         val sources by App.settings.sources.state.collectAsState()
         val source = sources.firstOrNull { it.id == sourceId }
+        // Light Music, for Local Music: switched on, it needs music access.
+        val offer = source?.phoneLibrary?.accessOffer
+        val ask = rememberAccessAsk(offer)
 
         ListScreen(onBack = { leave() }, title = if (adding) "Choose Libraries" else "Library", headingRows = true) {
             ScrollableList {
@@ -189,7 +191,14 @@ class LibraryVisibilityScreen(
                 // see MusicSource.showsAllLibraries.
                 items(source.libraries, key = { it.id }) { library ->
                     val shown = library.id !in source.hiddenLibraryIds
-                    TextRow(title = library.name, checked = shown) { toggle(library.id, !shown) }
+                    TextRow(title = library.name, checked = shown) {
+                        toggle(library.id, !shown)
+                        if (!shown && library.id == offer?.libraryId) {
+                            App.scope.launch {
+                                if (withContext(Dispatchers.IO) { offer.wanted() }) withContext(Dispatchers.Main) { ask() }
+                            }
+                        }
+                    }
                 }
                 if (adding) item { TextRow(title = "Done", onClick = { leave() }) }
             }
@@ -214,8 +223,8 @@ class LibraryVisibilityScreen(
 /**
  * The last step of adding a source, the same for every kind: with two or more
  * libraries, offer them to pick from first (see [LibraryVisibilityScreen]);
- * then make the source active, which starts its first sync, and land on its
- * albums. Active only after the choice, so a library hidden there is never
+ * then make the source active, which starts its first sync, and land on the
+ * library's home. Active only after the choice, so a library hidden there is never
  * fetched. The source must already be saved, under [sourceId].
  */
 fun SimpleLightScreen<*>.finishAddingSource(sourceId: String, libraryCount: Int) {
@@ -251,7 +260,7 @@ private fun SimpleLightScreen<*>.activateAddedSource(sourceId: String) {
     App.scope.launch {
         App.settings.setActiveSource(sourceId)
         withContext(Dispatchers.Main) {
-            LibraryNav.selectTab(LibraryTab.ALBUMS)
+            LibraryNav.openLibraryIndex()
             backToRoot()
         }
     }

@@ -19,20 +19,21 @@ import com.sublunar.amp.ui.pxSp
 import com.sublunar.amp.ui.screens.ADD_MUSIC_HEADING
 import com.sublunar.amp.ui.screens.ADD_MUSIC_STEPS
 import com.sublunar.amp.ui.screens.AmpScreen
+import com.sublunar.amp.ui.screens.backToRoot
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
 
 /**
- * Shown once Local Music is added: the library starts empty, and the only
- * way music gets in is from a computer, so that is said straight away, in the
- * words the empty library then keeps saying.
+ * Shown once Local Music is added with Amp's folder in it: the library starts
+ * empty, and the only way music gets in is from a computer, so that is said
+ * straight away, in the words the empty library then keeps saying.
  */
 class LocalMusicIntroScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
 
     @Composable
     override fun Content() {
-        ListScreen(onBack = { goBack() }, title = "Local Music") {
+        ListScreen(onBack = { backToRoot() }, title = "Local Music") {
             // Laid out as the welcome screen is: centred, Light's type, nothing else on the page.
             Column(
                 modifier = Modifier
@@ -45,13 +46,8 @@ class LocalMusicIntroScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(seale
                 AppText(ADD_MUSIC_HEADING, pxSp(LightType.COPY_PX), role = TextRole.Copy, align = TextAlign.Center)
                 Spacer(Modifier.height(px(26)))
                 Paragraph(ADD_MUSIC_STEPS)
-                Spacer(Modifier.height(px(60)))
-                Paragraph(
-                    "Music added to the Dashboard's own Music section goes to Light's Music tool, " +
-                        "where Amp can't see it.",
-                )
             }
-            LightBottomBar(items = listOf(LightBarButton.Text(text = "DONE", onClick = { goBack() })))
+            LightBottomBar(items = listOf(LightBarButton.Text(text = "DONE", onClick = { backToRoot() })))
         }
     }
 }

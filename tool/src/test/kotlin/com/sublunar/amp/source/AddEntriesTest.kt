@@ -29,11 +29,10 @@ class AddEntriesTest {
     }
 
     @Test
-    fun `the phone's own music is added at once, as the one local source`() {
-        val phone = Providers.addEntries(emptyList()).first()
-        val source = assertIs<AddAction.AddAtOnce>(phone.action).source()
-        assertEquals(MusicSource("local", SourceKind.LOCAL, "Local Music"), source)
-        Providers.addEntries(emptyList()).drop(1).forEach { assertIs<AddAction.OpenScreen>(it.action) }
+    fun `the phone's own music comes first, and every kind opens a page to add it`() {
+        val entries = Providers.addEntries(emptyList())
+        assertEquals("Local Music", entries.first().label)
+        entries.forEach { assertIs<AddAction.OpenScreen>(it.action) }
     }
 
     @Test

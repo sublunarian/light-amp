@@ -8,6 +8,8 @@ permissions = [
     "android.permission.INTERNET",
     "android.permission.ACCESS_NETWORK_STATE",
     "android.permission.WAKE_LOCK",
+    # Reads Light's Music tool's songs, as Local Music's second library.
+    "android.permission.READ_MEDIA_AUDIO",
 ]
 # detached-audio: the plugin wires LightAudioService and its foreground
 # permissions into this tool's manifest.

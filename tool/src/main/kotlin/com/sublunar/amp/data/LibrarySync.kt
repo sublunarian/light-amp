@@ -10,6 +10,7 @@ import com.sublunar.amp.log.logRef
 import com.sublunar.amp.log.loggableWord
 import com.sublunar.amp.source.PhoneLibrary
 import com.sublunar.amp.source.PhoneLikes
+import com.sublunar.amp.source.PhoneScan
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
@@ -267,7 +268,7 @@ class LibrarySync(
         // The phone's own music has no server to ask; it is read off the disk.
         val phone = source?.phoneLibrary
         if (source != null && phone != null) {
-            runLocalScan(dao, source.id, phone)
+            runLocalScan(dao, source, phone)
             return
         }
         if (!metadataAllowed()) return notRun("the rules forbid talking to the server")
@@ -628,11 +629,12 @@ class LibrarySync(
      * ratings or play counts to reconcile. Likes come from the favorites file,
      * or stay as they were if it can't be read this time.
      */
-    private suspend fun runLocalScan(dao: LibraryDao, sourceId: String, phone: PhoneLibrary) {
+    private suspend fun runLocalScan(dao: LibraryDao, source: MusicSource, phone: PhoneLibrary) {
+        val sourceId = source.id
         _syncState.update { it.copy(syncing = true, error = null, phase = "Reading this phone") }
         try {
             val startedMs = monotonicMs()
-            val scan = phone.scan { count ->
+            val scan = phone.scan(source.phoneHidden) { count ->
                 _syncState.update { it.copy(phase = "$count tracks") }
             }
             val coversBefore = coverIdsOrNull(dao)
@@ -644,13 +646,14 @@ class LibrarySync(
                 )
                 dao.clearTracks()
                 dao.clearAlbums()
-                dao.upsertAlbums(scan.albums.map { it.copy(liked = it.id in likes.albumIds).toEntity() })
+                dao.upsertAlbums(scan.albums.map { it.copy(liked = it.id in likes.albumIds).toEntity(scan.libraryOf[it.id]) })
                 logReleaseTypes("the phone", scan.albums)
                 dao.upsertTracks(scan.tracks.map { it.copy(liked = it.id in likes.songIds) })
                 dao.replaceLikedArtists(likes.artistNames)
                 likes
             }
             reportDroppedCovers(dao, sourceId, coversBefore)
+            rememberPhoneLibraries(sourceId, scan)
             rereadLists(tracks = true)
             onPhoneScanned(sourceId, scan.tracks.mapTo(HashSet()) { it.id })
             val finishedAt = System.currentTimeMillis()
@@ -671,6 +674,21 @@ class LibrarySync(
         } catch (e: Exception) {
             Log.w("AmpSync", "phone scan failed: ${e.logName()}")
             _syncState.update { it.copy(syncing = false, error = e.message ?: "Couldn't read the music folder") }
+        }
+    }
+
+    /**
+     * The phone's libraries, as the Sources page and the source's own page
+     * list them. A source saved before it had any keeps hidden what the scan
+     * left unread, so it goes on showing what it did.
+     */
+    private suspend fun rememberPhoneLibraries(sourceId: String, scan: PhoneScan) {
+        val source = settings.sources.first().firstOrNull { it.id == sourceId } ?: return
+        if (source.libraries == scan.libraries) return
+        val first = source.libraries.isEmpty()
+        runCatching {
+            settings.setSourceLibraries(sourceId, scan.libraries)
+            if (first) scan.hidden.forEach { settings.setLibraryVisible(sourceId, it, false) }
         }
     }
 
@@ -967,7 +985,7 @@ class LibrarySync(
         _syncState.first { !it.syncing }
         val last = runCatching { settings.lastSyncedMs(source.id) }.getOrNull() ?: 0L
         val overlapped = afterUpload && waited
-        if (!overlapped && !withContext(Dispatchers.IO) { phone.changedSince(last) }) return
+        if (!overlapped && !withContext(Dispatchers.IO) { phone.changedSince(last, source.phoneHidden) }) return
         Log.i("AmpSync", "the phone's files changed since the last scan; reading them again")
         withContext(Dispatchers.Main) { syncInBackground(force = true) }
     }

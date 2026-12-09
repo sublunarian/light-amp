@@ -274,9 +274,11 @@ internal const val ADD_MUSIC_STEPS =
  */
 @Composable
 private fun phoneLibraryEmptyText(empty: Boolean): String? {
-    val onPhone = App.source.collectAsState().value.phoneLibrary != null
+    val source = App.source.collectAsState().value
     val syncing = App.librarySync.syncState.collectAsState().value.syncing
-    return if (onPhone && empty && !syncing) "$ADD_MUSIC_HEADING. $ADD_MUSIC_STEPS" else null
+    val phone = source.phoneLibrary
+    if (phone == null || !empty || syncing) return null
+    return phone.emptyText(source.shownLibraries) ?: "$ADD_MUSIC_HEADING. $ADD_MUSIC_STEPS"
 }
 
 private val ALBUMS_PHASE = Regex("""Albums (\d+)/(\d+)""")
@@ -783,7 +785,7 @@ private fun SimpleLightScreen<*>.genreLines(page: IndexPage): List<IndexEntry> {
 
 /** Whether the source picker has anything to pick: another source, or more than one library of this one. */
 private fun hasChoice(sources: List<MusicSource>): Boolean =
-    sources.size > 1 || sources.any { it.phoneLibrary == null && it.visibleLibraries.size >= 2 }
+    sources.size > 1 || sources.any { it.visibleLibraries.size >= 2 }
 
 private val LIKED_ORDER = listOf(LibraryTab.ARTISTS, LibraryTab.ALBUMS, LibraryTab.SONGS)
 

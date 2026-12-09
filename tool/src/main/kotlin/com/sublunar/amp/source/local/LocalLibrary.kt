@@ -4,6 +4,7 @@ import com.sublunar.amp.data.ToolManagerFolders
 import android.media.MediaMetadataRetriever
 import com.sublunar.amp.log.Log
 import com.sublunar.amp.log.logName
+import com.sublunar.amp.source.AccessOffer
 import com.sublunar.amp.source.PhoneFavorites
 import com.sublunar.amp.source.PhoneLibrary
 import com.sublunar.amp.source.PhonePlaylists
@@ -23,7 +24,8 @@ import com.sublunar.amp.data.Track
 /**
  * The phone's own music: the Music folder a computer fills through Light's
  * Tool Manager (see [ToolManagerFolders]), read straight off the filesystem.
- * It is Amp's own storage, so no permission is needed to read it.
+ * It is Amp's own storage, so no permission is needed to read it. With music
+ * access, Light's Music tool is read too, as a second library ([LightMusicFolder]).
  *
  * There is no MediaStore here: `android.content` is a blocked import for a
  * tool, and the phone's media index never looks at a tool's own files. Tags
@@ -39,6 +41,11 @@ object LocalLibrary : PhoneLibrary {
 
     override val favorites: PhoneFavorites by lazy { FavoritesFile(LocalPlaylists.folder()) }
 
+    override val accessOffer: AccessOffer get() = LightMusicFolder.offer
+
+    override fun emptyText(shown: Set<String>): String? =
+        LightMusicFolder.EMPTY_TEXT.takeIf { shown == setOf(LightMusicFolder.LIGHT_MUSIC.id) }
+
     /**
      * What the phone can actually play, by extension. Not everything with
      * audio in it: `ape`, `wv` and `dsf` have no decoder here, and listing them
@@ -46,7 +53,7 @@ object LocalLibrary : PhoneLibrary {
      * `oga`, `mka` and `m4b` are ordinary Ogg, Matroska and MP4 audio under
      * other names.
      */
-    private val AUDIO_EXTENSIONS = setOf(
+    internal val AUDIO_EXTENSIONS = setOf(
         "mp3", "flac", "m4a", "m4b", "aac", "ogg", "oga", "opus",
         "wav", "wma", "mp4", "mka", "aiff", "aif",
     )
@@ -58,7 +65,9 @@ object LocalLibrary : PhoneLibrary {
         runCatching { roots().sumOf { root -> root.walkTopDown().filter { it.isFile }.sumOf { it.length() } } }.getOrNull()
     }
 
-    override fun changedSince(ms: Long): Boolean = ToolManagerFolders.changedSince(ms)
+    override fun changedSince(ms: Long, hidden: Set<String>?): Boolean =
+        ToolManagerFolders.changedSince(ms) ||
+            (LightMusicFolder.LIGHT_MUSIC.id !in LightMusicFolder.hiddenOrAsBefore(hidden) && LightMusicFolder.changedSince(ms))
 
     /** Set by [attach]: what the last scan read, so the next reads only what changed. */
     @Volatile
@@ -74,12 +83,15 @@ object LocalLibrary : PhoneLibrary {
      * cancellable between files: a few thousand tracks is a few thousand
      * retriever opens when they all have to be read.
      */
-    override suspend fun scan(onProgress: (Int) -> Unit): PhoneScan = withContext(Dispatchers.IO) {
+    override suspend fun scan(hidden: Set<String>?, onProgress: (Int) -> Unit): PhoneScan = withContext(Dispatchers.IO) {
         val startedMs = System.currentTimeMillis()
-        val roots = roots()
+        val left = LightMusicFolder.hiddenOrAsBefore(hidden)
+        val roots = roots().takeIf { LightMusicFolder.AMP.id !in left }.orEmpty()
         val files = mutableListOf<File>()
         roots.forEach { root -> collect(root, 0, files) }
-        Log.i(TAG, "scan: ${roots.size} music folder(s), ${files.size} audio files")
+        val ownFiles = files.size
+        if (LightMusicFolder.LIGHT_MUSIC.id !in left) collect(LightMusicFolder.dir, 0, files)
+        Log.i(TAG, "scan: ${roots.size} music folder(s), $ownFiles audio files, ${files.size - ownFiles} in Light Music")
 
         val store = scanIndex
         val previous = store?.load()
@@ -116,15 +128,16 @@ object LocalLibrary : PhoneLibrary {
             runCatching { retriever.release() }
         }
         store?.save(ScanIndex(fullReadAtMs = known?.fullReadAtMs ?: startedMs, files = entries))
-        val settled = withAlbumArtists(tracks, untagged)
+        val settled = LightMusicFolder.separated(withAlbumArtists(tracks, untagged))
         val albums = albumsFrom(settled, modifiedMs, releaseTypes)
+        val (libraries, libraryOf) = LightMusicFolder.librariesOf(albums)
         Log.i(
             TAG,
             "scan done: ${tracks.size} tracks, ${albums.size} albums in ${System.currentTimeMillis() - startedMs} ms, " +
                 "$opened file(s) read${if (readAll) " (all)" else ""}" +
                 if (unreadable.isEmpty()) "" else "; unreadable: " + unreadable.entries.joinToString { "${it.value} ${it.key}" },
         )
-        PhoneScan(settled, albums)
+        PhoneScan(settled, albums, libraries, libraryOf, left)
     }
 
     private fun collect(dir: File, depth: Int, into: MutableList<File>) {

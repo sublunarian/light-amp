@@ -2,6 +2,7 @@ package com.sublunar.amp.source
 
 import com.sublunar.amp.data.Album
 import com.sublunar.amp.data.Playlist
+import com.sublunar.amp.data.SourceLibrary
 import com.sublunar.amp.data.Track
 import java.io.File
 
@@ -23,11 +24,18 @@ interface PhoneLibrary {
     /** What the folder takes up on the phone, everything in it; null where it can't be read. */
     suspend fun bytesUsed(): Long?
 
-    /** Whether files came, went or changed after [ms], so a scan would find something new. Touches the disk. */
-    fun changedSince(ms: Long): Boolean
+    /**
+     * Whether files came, went or changed after [ms], so a scan would find
+     * something new, in the libraries not [hidden] (see [scan]). Touches the disk.
+     */
+    fun changedSince(ms: Long, hidden: Set<String>?): Boolean
 
-    /** Every track and album in the folder, with [onProgress] told the count as it goes. */
-    suspend fun scan(onProgress: (Int) -> Unit): PhoneScan
+    /**
+     * Every track and album in the folders of the libraries not [hidden], with
+     * [onProgress] told the count as it goes. Null [hidden]: a source saved
+     * before it had libraries, read as it was then.
+     */
+    suspend fun scan(hidden: Set<String>?, onProgress: (Int) -> Unit): PhoneScan
 
     /** Where [scan] may keep what it remembers between scans, in the app's own storage. Called at boot. */
     fun attach(filesDir: File) {}
@@ -40,6 +48,42 @@ interface PhoneLibrary {
 
     /** What is liked here, kept in a file that can leave the phone with the music. */
     val favorites: PhoneFavorites
+
+    /** More music this library could read with a permission it lacks, or null where there is none. */
+    val accessOffer: AccessOffer? get() = null
+
+    /** What an empty list says when only [shown] libraries are browsed, or null for the usual add-music steps. */
+    fun emptyText(shown: Set<String>): String? = null
+}
+
+/**
+ * A library of the phone's that needs a permission to read: Light Music,
+ * for Local Music. Asked for when it is chosen, as the source is added or
+ * later on the source's own page.
+ */
+interface AccessOffer {
+    /** The library it lets in. */
+    val libraryId: String
+
+    /** The permission LightOS is asked for. */
+    val permission: String
+
+    /** Whether to ask: the music can't be read yet and LightOS hasn't ruled it out. Touches the disk and LightOS. */
+    suspend fun wanted(): Boolean
+
+    /** Back from LightOS's prompt: what came of it. */
+    suspend fun answered(): AccessAnswer
+}
+
+enum class AccessAnswer {
+    /** The music can be read now. */
+    READABLE,
+
+    /** LightOS says no. */
+    DENIED,
+
+    /** Nothing to read, and no "no" either: an empty folder, or a LightOS that doesn't say. */
+    UNSEEN,
 }
 
 /** The songs, albums and artists liked on this phone. */
@@ -65,8 +109,17 @@ interface PhoneFavorites {
     suspend fun setArtist(name: String, liked: Boolean): Boolean
 }
 
-/** What a scan of the phone's music folder found. */
-data class PhoneScan(val tracks: List<Track>, val albums: List<Album>)
+/**
+ * What a scan of the phone's music folders found: the libraries there are,
+ * which each album is in, by album id, and which were [hidden] and not read.
+ */
+data class PhoneScan(
+    val tracks: List<Track>,
+    val albums: List<Album>,
+    val libraries: List<SourceLibrary> = emptyList(),
+    val libraryOf: Map<String, String> = emptyMap(),
+    val hidden: Set<String> = emptySet(),
+)
 
 /**
  * Playlists that are files on this phone. Each change answers whether it

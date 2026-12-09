@@ -25,7 +25,13 @@ object LocalProvider : SourceProvider {
     /** The id the phone's own music always has — there can only be one. */
     const val SOURCE_ID = "local"
 
-    fun newSource(): MusicSource = MusicSource(id = SOURCE_ID, kind = SourceKind.LOCAL, name = "Local Music")
+    fun newSource(hidden: Set<String> = setOf(LightMusicFolder.LIGHT_MUSIC.id)): MusicSource = MusicSource(
+        id = SOURCE_ID,
+        kind = SourceKind.LOCAL,
+        name = "Local Music",
+        libraries = listOf(LightMusicFolder.AMP, LightMusicFolder.LIGHT_MUSIC),
+        hiddenLibraryIds = hidden.toList(),
+    )
 
     /** The phone's own music is never transcoded at all. */
     override val streamFormats: List<StreamFormat> get() = emptyList()
@@ -36,7 +42,8 @@ object LocalProvider : SourceProvider {
      * when the audio is already here. Playlists are the phone's own m3u8 files,
      * which can start empty, and likes are kept in a file beside them. The
      * original download reads as possible only because there is nothing to
-     * narrow: no screen offers a download here.
+     * narrow: no screen offers a download here. Libraries are Amp's own folder
+     * and Light's Music tool (see [LightMusicFolder]), once that can be read.
      */
     override fun capabilities(features: ServerFeatures?) = SourceCapabilities(
         likes = true,
@@ -45,7 +52,7 @@ object LocalProvider : SourceProvider {
         downloads = false,
         originalDownload = true,
         serverScan = false,
-        libraries = false,
+        libraries = true,
         releaseTypes = true,
         popularSongs = false,
         artistPhotos = false,
@@ -64,7 +71,7 @@ private object LocalUi : SourceUi {
     override val addEntries = listOf(
         AddEntry(
             "Local Music",
-            AddAction.AddAtOnce(source = { LocalProvider.newSource() }, after = { LocalMusicIntroScreen(it) }),
+            AddAction.OpenScreen { LocalMusicChoiceScreen(it) },
             singleton = true,
             selfHosted = false,
         ),
