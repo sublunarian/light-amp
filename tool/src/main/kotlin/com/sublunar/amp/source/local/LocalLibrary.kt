@@ -171,15 +171,17 @@ object LocalLibrary : PhoneLibrary {
     ): Read? = runCatching {
         retriever.setDataSource(file.absolutePath)
         fun tag(key: Int): String = repaired(retriever.extractMetadata(key)?.trim().orEmpty())
-        // A file with no tags at all is still music: the name is what the Light
-        // app shows for it, and the folder is as good an album as any.
-        val title = tag(MediaMetadataRetriever.METADATA_KEY_TITLE).ifBlank { file.nameWithoutExtension }
-        val album = tag(MediaMetadataRetriever.METADATA_KEY_ALBUM).ifBlank { file.parentFile?.name.orEmpty() }
-        val artist = tag(MediaMetadataRetriever.METADATA_KEY_ARTIST).ifBlank { UNKNOWN_ARTIST }
         // ReplayGain and the release type are custom tags, which the retriever can't see.
         val custom = CustomTags.read(file)
+        // An MP3's text frame as CustomTags decodes it, else the retriever's value.
+        fun text(key: Int, frameId: String): String = CustomTags.id3Text(custom, frameId) ?: tag(key)
+        // A file with no tags at all is still music: the name is what the Light
+        // app shows for it, and the folder is as good an album as any.
+        val title = text(MediaMetadataRetriever.METADATA_KEY_TITLE, "TIT2").ifBlank { file.nameWithoutExtension }
+        val album = text(MediaMetadataRetriever.METADATA_KEY_ALBUM, "TALB").ifBlank { file.parentFile?.name.orEmpty() }
+        val artist = text(MediaMetadataRetriever.METADATA_KEY_ARTIST, "TPE1").ifBlank { UNKNOWN_ARTIST }
         val compilation = CustomTags.isCompilation(custom, tag(MediaMetadataRetriever.METADATA_KEY_COMPILATION) == "1")
-        val taggedAlbumArtist = tag(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST)
+        val taggedAlbumArtist = text(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST, "TPE2")
         val albumArtist = albumArtistOf(taggedAlbumArtist, artist, compilation)
         val releaseType = CustomTags.releaseType(custom, compilation)
         val track = Track(
@@ -205,7 +207,7 @@ object LocalLibrary : PhoneLibrary {
             playCount = 0,
             lastPlayedMs = 0L,
             genre = tag(MediaMetadataRetriever.METADATA_KEY_GENRE),
-            composer = tag(MediaMetadataRetriever.METADATA_KEY_COMPOSER),
+            composer = text(MediaMetadataRetriever.METADATA_KEY_COMPOSER, "TCOM"),
             gainDb = CustomTags.gainDb(custom),
         )
         Read(track, releaseType, albumArtistTagged = taggedAlbumArtist.isNotBlank())
