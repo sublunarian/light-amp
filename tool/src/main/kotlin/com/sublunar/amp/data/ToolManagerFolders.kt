@@ -73,7 +73,7 @@ object ToolManagerFolders {
     }
 
     /**
-     * The login in a form's answers, or null without a username and a password.
+     * The username and password in a form's answers, or null without both.
      * Bandcamp's generated credentials never contain spaces, and copying them
      * from its site picks up a leading one that is hard to see.
      */
@@ -82,24 +82,13 @@ object ToolManagerFolders {
             .responses.associate { it.item.id to it.response }
         val username = answers[USERNAME].orEmpty().withoutSpaces()
         val password = answers[PASSWORD].orEmpty().withoutSpaces()
-        if (username.isEmpty() || password.isEmpty()) return null
-        return SentLogin(
-            username,
-            password,
-            name = answers[NAME]?.trim()?.ifEmpty { null },
-            address = answers[ADDRESS]?.withoutSpaces()?.ifEmpty { null },
-        )
+        return if (username.isEmpty() || password.isEmpty()) null else SentLogin(username, password)
     }
 
     private val FORM_JSON = Json { ignoreUnknownKeys = true }
-    private const val NAME = "name"
-    private const val ADDRESS = "address"
     private const val USERNAME = "username"
     private const val PASSWORD = "password"
     private const val TAG = "AmpSync"
-
-    /** Bandcamp's Subsonic server, the same for every account. */
-    const val BANDCAMP_ADDRESS = "https://bandcamp.com/api/subsonic"
 
     /** Outside [shared], so the Tool Manager never lists it: playlists from `Music/Amp` were moved once. */
     val playlistsMovedMarker: File? get() = shared?.parentFile?.let { File(it, "playlists-moved") }
@@ -151,15 +140,11 @@ object ToolManagerFolders {
             ),
             // Never backed up: it holds a password until Amp reads it.
             ClientLeafNode(
-                // In the order and words of Add Bandcamp in Amp, so the same
-                // credentials go in. A form field can't start filled in, so the
-                // defaults show greyed out, and a field left empty takes them.
+                // In the words of Add Bandcamp in Amp, so the same credentials go in.
                 spec = FormSpec(
                     label = "Add Bandcamp",
                     path = BANDCAMP_LOGIN,
                     items = listOf(
-                        FormItem(id = NAME, label = "Name", hint = "Bandcamp", hidden = false, required = false),
-                        FormItem(id = ADDRESS, label = "Address", hint = BANDCAMP_ADDRESS, hidden = false, required = false),
                         FormItem(id = USERNAME, label = "Username", hint = "", hidden = false, required = true),
                         FormItem(id = PASSWORD, label = "Password", hint = "", hidden = true, required = true),
                     ),

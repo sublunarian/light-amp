@@ -10,7 +10,6 @@ import com.sublunar.amp.App
 import com.sublunar.amp.data.MusicSource
 import com.sublunar.amp.data.SentLogin
 import com.sublunar.amp.data.ToolManagerFolders
-import com.sublunar.amp.data.ToolManagerFolders.BANDCAMP_ADDRESS
 import com.sublunar.amp.data.withoutSpaces
 import com.sublunar.amp.source.SignInOutcome
 import com.sublunar.amp.source.firstAnsweringSpelling
@@ -68,7 +67,7 @@ class ServerScreen(
     // server twice.
     private var saving by mutableStateOf(false)
 
-    /** Sources there when this page opened: a Bandcamp one appearing since came from the Dashboard. */
+    /** Sources there when this page opened: one appearing since came from the Dashboard. */
     private val idsAtOpen = App.settings.sources.value.map { it.id }.toSet()
 
     /** Set once this page has been popped, so an answer arriving late can't act on another. */
@@ -225,8 +224,6 @@ class ServerScreen(
 
     /** Fills the username and password from a login sent through the Tool Manager. */
     private fun fillFromComputer(login: SentLogin) {
-        login.name?.let { nickname = it }
-        login.address?.let { url = it }
         user = login.username
         newPass = login.password
         status = "Username and password filled in. Tap Save."
@@ -276,33 +273,28 @@ class ServerScreen(
     }
 
     /** [editing] takes the address and login [checked] answered at; what it says on the form. */
-    private suspend fun saveEdit(editing: MusicSource, checked: MusicSource): String =
-        if (takeCheckedLogin(editing, checked)) "Saved — reloading library" else "Saved"
-}
-
-/**
- * [editing] takes the address and login [checked] answered at. True when that
- * emptied the library to fetch again: a different address or account may mean
- * a different library, so the cached rows can't be trusted; the same server
- * with a new password can. The cache is the active source's: another source's
- * is left alone. http:// becoming https:// on the same address is the same
- * server (see securedBase).
- */
-internal suspend fun takeCheckedLogin(editing: MusicSource, checked: MusicSource): Boolean {
-    val sameAddress = editing.baseUrl.substringAfter("://")
-        .equals(checked.baseUrl.substringAfter("://"), ignoreCase = true)
-    val movedServer = !sameAddress || editing.username != checked.username
-    val reload = movedServer && App.source.value.id == editing.id
-    if (reload) {
-        App.playback.stop()
-        App.clearLibraryCache()
+    private suspend fun saveEdit(editing: MusicSource, checked: MusicSource): String {
+        // A different address or account may mean a different library, so the
+        // cached rows can't be trusted; the same server with a new password
+        // can. The cache is the active source's: another source's is left alone.
+        // http:// becoming https:// on the same address is the same server (see securedBase).
+        val sameAddress = editing.baseUrl.substringAfter("://")
+            .equals(checked.baseUrl.substringAfter("://"), ignoreCase = true)
+        val movedServer = !sameAddress || editing.username != checked.username
+        val reload = movedServer && App.source.value.id == editing.id
+        if (reload) {
+            App.playback.stop()
+            App.clearLibraryCache()
+        }
+        App.settings.saveSource(
+            editing.copy(baseUrl = checked.baseUrl, username = checked.username, password = checked.password),
+        )
+        return if (reload) "Saved — reloading library" else "Saved"
     }
-    App.settings.saveSource(
-        editing.copy(baseUrl = checked.baseUrl, username = checked.username, password = checked.password),
-    )
-    return reload
 }
 
+/** Bandcamp's Subsonic server — the same for every account. */
+internal const val BANDCAMP_ADDRESS = "https://bandcamp.com/api/subsonic"
 
 /** Whether a source's stored [address] is Bandcamp's, however it was typed when it was added. */
 internal fun isBandcampAddress(address: String): Boolean =
