@@ -76,7 +76,7 @@ interface AccessOffer {
     /** The permission LightOS is asked for. */
     val permission: String
 
-    /** The line an empty library offers it with, while it is hidden. */
+    /** What an empty library says of it while it is off: where to turn it on. */
     val invitation: String
 
     /** Whether to ask: the music can't be read yet and LightOS hasn't ruled it out. Touches the disk and LightOS. */

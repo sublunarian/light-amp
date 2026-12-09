@@ -75,7 +75,7 @@ object LightMusicFolder {
     val offer: AccessOffer = object : AccessOffer {
         override val libraryId = LIGHT_MUSIC.id
         override val permission = PERMISSION
-        override val invitation = "Play songs from Light Music instead"
+        override val invitation = "Or turn on Light Music in Settings > Sources > Local Music > Library."
 
         override suspend fun wanted(): Boolean =
             !songsVisible() && lightOsAnswer() != LightServiceMethod.GetPermission.Result.BlockedByServer

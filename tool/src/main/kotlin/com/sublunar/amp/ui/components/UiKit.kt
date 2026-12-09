@@ -439,34 +439,16 @@ fun CenteredNote(text: String) {
     }
 }
 
-/** What an empty page says, and a tap it offers beneath, if any: see [EmptyState]. */
-class EmptyPage(val text: String, val action: String? = null, val onAction: () -> Unit = {})
-
 @Composable
-fun EmptyState(text: String) = EmptyState(EmptyPage(text))
-
-/** The page's piece, dim in the middle; its action beneath at full strength, a line to tap. */
-@Composable
-fun EmptyState(page: EmptyPage) {
+fun EmptyState(text: String) {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            AppText(
-                page.text,
-                pxSp(LightType.COPY_PX),
-                lineHeight = pxSp(LightType.COPY_LINE_PX),
-                dim = true,
-                align = TextAlign.Center,
-            )
-            page.action?.let { action ->
-                AppText(
-                    action,
-                    pxSp(LightType.COPY_PX),
-                    modifier = Modifier.appClickable(onClick = page.onAction).padding(vertical = px(40)),
-                    lineHeight = pxSp(LightType.COPY_LINE_PX),
-                    align = TextAlign.Center,
-                )
-            }
-        }
+        AppText(
+            text,
+            pxSp(LightType.COPY_PX),
+            lineHeight = pxSp(LightType.COPY_LINE_PX),
+            dim = true,
+            align = TextAlign.Center,
+        )
     }
 }
 
