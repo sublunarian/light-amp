@@ -87,6 +87,28 @@ object CustomTags {
     fun id3Text(tags: Map<String, String>, frameId: String): String? =
         tags[ID3_TEXT_KEY + frameId]?.takeIf { it.isNotBlank() }
 
+    /**
+     * The standard tags whose text the platform can garble: it guesses one
+     * charset for a file's title, album, artist and composer together, and a
+     * short or mixed-language set gets guessed as windows-1252 or GB18030 even
+     * when every container states its encoding (#37).
+     */
+    enum class TextTag(val id3Frame: String, val vorbisKeys: List<String>, val mp4Atom: String) {
+        TITLE("TIT2", listOf("TITLE"), "\u00A9nam"),
+        ALBUM("TALB", listOf("ALBUM"), "\u00A9alb"),
+        ARTIST("TPE1", listOf("ARTIST"), "\u00A9ART"),
+        ALBUM_ARTIST("TPE2", listOf("ALBUMARTIST", "ALBUM ARTIST"), "aART"),
+        COMPOSER("TCOM", listOf("COMPOSER"), "\u00A9wrt"),
+    }
+
+    /**
+     * [tag] as the file itself states it, in whatever container: an ID3 text
+     * frame, a Vorbis comment, an MP4 text atom. Null when the file has none,
+     * which leaves it to the platform.
+     */
+    fun text(tags: Map<String, String>, tag: TextTag): String? =
+        id3Text(tags, tag.id3Frame) ?: tags[TEXT_KEY + tag.name]?.trim()?.takeIf { it.isNotBlank() }
+
     /** Lyrics tagged into the file, timed (LRC) or plain, which the platform never reads. */
     fun lyrics(tags: Map<String, String>): String? =
         LYRICS_KEYS.firstNotNullOfOrNull { key -> tags[key]?.takeIf { it.isNotBlank() } }
@@ -144,6 +166,9 @@ object CustomTags {
             p += len
             val eq = entry.indexOf('=')
             if (eq > 0) out[entry.substring(0, eq).uppercase()] = entry.substring(eq + 1)
+        }
+        TextTag.entries.forEach { tag ->
+            tag.vorbisKeys.firstNotNullOfOrNull { out[it] }?.let { out[TEXT_KEY + tag.name] = it }
         }
         return out
     }
@@ -337,7 +362,8 @@ object CustomTags {
 
     /**
      * Walk down to `moov/udta/meta/ilst` and read the `----` freeform atoms,
-     * which is where iTunes-style tags — ReplayGain among them — are kept.
+     * which is where iTunes-style tags — ReplayGain among them — are kept, and
+     * the standard text atoms of [TextTag].
      */
     private fun readMp4(raf: RandomAccessFile): Map<String, String> {
         val ilst = descend(raf, 0, raf.length(), listOf("moov", "udta", "meta", "ilst"))
@@ -349,6 +375,9 @@ object CustomTags {
             val (size, type, body) = atom(raf, pos) ?: break
             if (type == "----") {
                 freeform(raf, body, pos + size)?.let { (k, v) -> out[k.uppercase()] = v }
+            }
+            TextTag.entries.firstOrNull { it.mp4Atom == type }?.let { tag ->
+                utf8Data(raf, body, pos + size)?.let { out[TEXT_KEY + tag.name] = it }
             }
             if (size <= 0) break
             pos += size
@@ -377,6 +406,21 @@ object CustomTags {
         return (name ?: return null) to (value ?: return null)
     }
 
+    /**
+     * The text of a standard atom's `data` child: 4 bytes of version and type,
+     * 4 of locale, then the value. Only type 1, UTF-8, is text.
+     */
+    private fun utf8Data(raf: RandomAccessFile, from: Long, end: Long): String? {
+        val (size, type, body) = atom(raf, from) ?: return null
+        if (type != "data" || from + size > end) return null
+        val length = (from + size - body).toInt()
+        if (length < MP4_DATA_HEADER || length > MAX_ATOM_BYTES) return null
+        raf.seek(body)
+        val header = ByteArray(MP4_DATA_HEADER)
+        if (raf.read(header) != MP4_DATA_HEADER || be32(header, 0) != MP4_UTF8) return null
+        return readText(raf, body + MP4_DATA_HEADER, length - MP4_DATA_HEADER)
+    }
+
     private fun descend(
         raf: RandomAccessFile,
         from: Long,
@@ -403,7 +447,8 @@ object CustomTags {
         raf.seek(at)
         val header = ByteArray(ATOM_HEADER.toInt())
         if (raf.read(header) != ATOM_HEADER.toInt()) return null
-        val type = String(header, 4, 4, Charsets.US_ASCII)
+        // Latin-1, because the standard tag atoms start with © (0xA9).
+        val type = String(header, 4, 4, Charsets.ISO_8859_1)
         var size = be32(header, 0).toLong() and 0xFFFFFFFFL
         var body = at + ATOM_HEADER
         // A size of 1 means the real, 64-bit size follows the type.
@@ -533,6 +578,8 @@ object CustomTags {
     private const val ID3_UTF8 = 3
     private const val ATOM_HEADER = 8L
     private const val MAX_ATOM_BYTES = 64 * 1024
+    private const val MP4_DATA_HEADER = 8
+    private const val MP4_UTF8 = 1
 
     /** Where a release type is written, by tool and container — see [releaseType]. */
     private val RELEASE_TYPE_KEYS = listOf("RELEASETYPE", "MUSICBRAINZ_ALBUMTYPE", "MUSICBRAINZ ALBUM TYPE")
@@ -544,4 +591,7 @@ object CustomTags {
 
     /** Prefix of the text frames' keys in [read]'s map. */
     private const val ID3_TEXT_KEY = "ID3 TEXT FRAME "
+
+    /** Prefix of the Vorbis and MP4 [TextTag] values in [read]'s map. */
+    private const val TEXT_KEY = "STANDARD TEXT "
 }
