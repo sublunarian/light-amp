@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.7
+
+### Fixed
+
+- Local Music shows names with accents, like ü, é or ş, correctly instead of
+  garbled characters, and those albums no longer split up.
+
 ## 1.0.6
 
 ### Fixed
