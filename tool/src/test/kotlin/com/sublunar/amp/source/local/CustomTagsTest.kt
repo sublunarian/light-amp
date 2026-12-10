@@ -268,4 +268,156 @@ class CustomTagsTest {
         assertEquals("Plain words", CustomTags.lyrics(CustomTags.read(write("l2.ogg", oggVorbis("UNSYNCEDLYRICS=Plain words")))))
         assertNull(CustomTags.lyrics(CustomTags.read(write("l3.flac", flac("TITLE=Instrumental")))))
     }
+
+    // --- ID3 text frames ------------------------------------------------------
+
+    /** One ID3v2 frame: [body] is the encoding byte and the text. */
+    private class Frame(val id: String, val body: ByteArray, val formatFlags: Int = 0)
+
+    private fun frame(id: String, encoding: Int, bytes: ByteArray) = Frame(id, byteArrayOf(encoding.toByte()) + bytes)
+
+    /** UTF-16 with a little-endian BOM. */
+    private fun utf16(text: String) = byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + text.toByteArray(Charsets.UTF_16LE)
+
+    private fun id3(vararg frames: Frame, major: Int = 4, tagFlags: Int = 0): ByteArray {
+        val out = ByteArrayOutputStream()
+        frames.forEach {
+            out.write(it.id.toByteArray())
+            out.write(if (major >= 4) syncSafe(it.body.size) else be32(it.body.size))
+            out.write(byteArrayOf(0, it.formatFlags.toByte()))
+            out.write(it.body)
+        }
+        val tag = out.toByteArray()
+        return "ID3".toByteArray() + byteArrayOf(major.toByte(), 0, tagFlags.toByte()) + syncSafe(tag.size) + tag + byteArrayOf(0xFF.toByte())
+    }
+
+    private fun id3Text(bytes: ByteArray, frameId: String) = CustomTags.id3Text(CustomTags.read(write("t.mp3", bytes)), frameId)
+
+    @Test
+    fun `text frames are read in the encoding each declares`() {
+        val tags = CustomTags.read(
+            write(
+                "t1.mp3",
+                id3(
+                    frame("TIT2", 1, utf16("Şehnaz Longa")),
+                    frame("TALB", 1, utf16("Café İstanbul: Sirtolar ve Longalar")),
+                    frame("TPE1", 1, utf16("Göksel Baktagir")),
+                    major = 3,
+                ),
+            ),
+        )
+        assertEquals("Şehnaz Longa", CustomTags.id3Text(tags, "TIT2"))
+        assertEquals("Café İstanbul: Sirtolar ve Longalar", CustomTags.id3Text(tags, "TALB"))
+        assertEquals("Göksel Baktagir", CustomTags.id3Text(tags, "TPE1"))
+        assertEquals("Βασίλης Τσιτσάνης", id3Text(id3(frame("TPE1", 3, "Βασίλης Τσιτσάνης".toByteArray())), "TPE1"))
+        assertEquals("Μερακλίδικος", id3Text(id3(frame("TIT2", 2, "Μερακλίδικος".toByteArray(Charsets.UTF_16BE))), "TIT2"))
+    }
+
+    @Test
+    fun `Latin-1 text frames are Latin-1 unless their bytes are UTF-8`() {
+        assertEquals("Kaïmaklis", id3Text(id3(frame("TPE2", 0, "Kaïmaklis".toByteArray(Charsets.ISO_8859_1))), "TPE2"))
+        assertEquals("Küssen Verboten", id3Text(id3(frame("TIT2", 0, "Küssen Verboten".toByteArray())), "TIT2"))
+    }
+
+    @Test
+    fun `a text frame gives its first value`() {
+        assertEquals("Aynur", id3Text(id3(frame("TPE1", 3, "Aynur\u0000Kalan".toByteArray())), "TPE1"))
+        assertEquals("Aynur", id3Text(id3(frame("TPE1", 1, utf16("Aynur") + byteArrayOf(0, 0) + utf16("Kalan"))), "TPE1"))
+    }
+
+    @Test
+    fun `text the parser can't read plainly is left to the platform`() {
+        val title = frame("TIT2", 3, "Title".toByteArray())
+        assertEquals("Title", id3Text(id3(title), "TIT2"))
+        // Unsynchronised tag, a compressed frame, an empty frame, an unknown encoding.
+        assertNull(id3Text(id3(title, tagFlags = 0x80), "TIT2"))
+        assertNull(id3Text(id3(Frame("TIT2", title.body, formatFlags = 0x08)), "TIT2"))
+        assertNull(id3Text(id3(frame("TIT2", 1, utf16(""))), "TIT2"))
+        assertNull(id3Text(id3(frame("TIT2", 7, "Title".toByteArray())), "TIT2"))
+        // TCON is not decoded.
+        assertNull(id3Text(id3(frame("TCON", 3, "(17)".toByteArray())), "TCON"))
+    }
+
+    @Test
+    fun `text frames sit beside TXXX frames without displacing them`() {
+        val tags = CustomTags.read(
+            write("t2.mp3", id3(frame("TIT2", 3, "Uşşak Sirto".toByteArray()), frame("TXXX", 3, "replaygain_track_gain\u00000.38 dB".toByteArray()))),
+        )
+        assertEquals("Uşşak Sirto", CustomTags.id3Text(tags, "TIT2"))
+        assertEquals(0.38f, CustomTags.gainDb(tags)!!, 0.001f)
+    }
+
+    // --- text in every container -----------------------------------------------
+
+    /** An MP4 whose `ilst` holds standard text atoms (name to data type and value), then [extra] items. */
+    private fun mp4Text(vararg atoms: Pair<String, Pair<Int, String>>, extra: ByteArray = ByteArray(0)): ByteArray {
+        val items = atoms.fold(ByteArray(0)) { all, (name, typed) ->
+            val (type, value) = typed
+            val data = atom("data", be32(type) + byteArrayOf(0, 0, 0, 0) + value.toByteArray())
+            all + be32(data.size + 8) + name.toByteArray(Charsets.ISO_8859_1) + data
+        }
+        val meta = atom("meta", byteArrayOf(0, 0, 0, 0) + atom("ilst", items + extra))
+        return atom("ftyp", "M4A ".toByteArray()) + atom("moov", atom("udta", meta))
+    }
+
+    private fun text(name: String, bytes: ByteArray, tag: CustomTags.TextTag) =
+        CustomTags.text(CustomTags.read(write(name, bytes)), tag)
+
+    @Test
+    fun `Vorbis comments give the standard text`() {
+        val tags = CustomTags.read(
+            write("v.flac", flac("TITLE=Du mußt ein Schwein sein", "ALBUM=Küssen Verboten", "ARTIST=Die Prinzen", "ALBUMARTIST=Die Prinzen", "COMPOSER=Tobias Künzel")),
+        )
+        assertEquals("Du mußt ein Schwein sein", CustomTags.text(tags, CustomTags.TextTag.TITLE))
+        assertEquals("Küssen Verboten", CustomTags.text(tags, CustomTags.TextTag.ALBUM))
+        assertEquals("Die Prinzen", CustomTags.text(tags, CustomTags.TextTag.ARTIST))
+        assertEquals("Die Prinzen", CustomTags.text(tags, CustomTags.TextTag.ALBUM_ARTIST))
+        assertEquals("Tobias Künzel", CustomTags.text(tags, CustomTags.TextTag.COMPOSER))
+        assertEquals("Jóga", text("v.opus", opus("TITLE=Jóga"), CustomTags.TextTag.TITLE))
+        assertEquals("Björk", text("v.ogg", oggVorbis("ALBUM ARTIST=Björk"), CustomTags.TextTag.ALBUM_ARTIST))
+        assertNull(text("v2.flac", flac("GENRE=Pop"), CustomTags.TextTag.TITLE))
+    }
+
+    @Test
+    fun `MP4 text atoms give the standard text`() {
+        val tags = CustomTags.read(
+            write(
+                "t.m4a",
+                mp4Text(
+                    "\u00A9nam" to (1 to "Du mußt ein Schwein sein"),
+                    "\u00A9alb" to (1 to "Küssen Verboten"),
+                    "\u00A9ART" to (1 to "Die Prinzen"),
+                    "aART" to (1 to "Die Prinzen"),
+                    "\u00A9wrt" to (1 to "Tobias Künzel"),
+                ),
+            ),
+        )
+        assertEquals("Du mußt ein Schwein sein", CustomTags.text(tags, CustomTags.TextTag.TITLE))
+        assertEquals("Küssen Verboten", CustomTags.text(tags, CustomTags.TextTag.ALBUM))
+        assertEquals("Die Prinzen", CustomTags.text(tags, CustomTags.TextTag.ARTIST))
+        assertEquals("Die Prinzen", CustomTags.text(tags, CustomTags.TextTag.ALBUM_ARTIST))
+        assertEquals("Tobias Künzel", CustomTags.text(tags, CustomTags.TextTag.COMPOSER))
+        // Data that isn't typed as UTF-8 text is left to the platform.
+        assertNull(text("t2.m4a", mp4Text("\u00A9nam" to (21 to "1")), CustomTags.TextTag.TITLE))
+    }
+
+    @Test
+    fun `MP4 text atoms sit beside freeform ones`() {
+        val freeform = atom(
+            "----",
+            atom("mean", byteArrayOf(0, 0, 0, 0) + "com.apple.iTunes".toByteArray()) +
+                atom("name", byteArrayOf(0, 0, 0, 0) + "replaygain_track_gain".toByteArray()) +
+                atom("data", byteArrayOf(0, 0, 0, 1, 0, 0, 0, 0) + "-3.00 dB".toByteArray()),
+        )
+        val tags = CustomTags.read(write("t3.m4a", mp4Text("\u00A9nam" to (1 to "Süße Träume"), extra = freeform)))
+        assertEquals(-3f, CustomTags.gainDb(tags)!!, 0.001f)
+        assertEquals("Süße Träume", CustomTags.text(tags, CustomTags.TextTag.TITLE))
+    }
+
+    @Test
+    fun `an MP3 gives its text frames as the standard text`() {
+        val bytes = id3(frame("TIT2", 0, "Jóga".toByteArray(Charsets.ISO_8859_1)), frame("TPE2", 3, "Björk".toByteArray()))
+        assertEquals("Jóga", text("t5.mp3", bytes, CustomTags.TextTag.TITLE))
+        assertEquals("Björk", text("t6.mp3", bytes, CustomTags.TextTag.ALBUM_ARTIST))
+    }
 }
