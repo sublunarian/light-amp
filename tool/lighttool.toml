@@ -1,8 +1,8 @@
 [tool]
 id = "com.sublunar.amp"
 label = "Amp"
-versionCode = 35
-versionName = "1.0.7"
+versionCode = 36
+versionName = "1.0.8"
 orientation = "portrait"
 permissions = [
     "android.permission.INTERNET",

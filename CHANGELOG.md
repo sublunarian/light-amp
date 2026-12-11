@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.8
+
+### Changed
+
+- Downloads play right away when your server is down.
+- Music from Downloaded always plays your downloaded copy.
+- Clearer server errors.
+
+### Fixed
+
+- Local Music rescans your files once, to fix names garbled before the last
+  update.
+
 ## 1.0.7
 
 ### Fixed
