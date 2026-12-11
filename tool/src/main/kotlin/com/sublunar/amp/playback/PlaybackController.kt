@@ -1207,8 +1207,19 @@ class PlaybackController(
      * [startIndex]; see [queueName]. The queue is a copy, never the caller's
      * list or a view of it: a sublist kept as the queue kept the whole sorted
      * library it came from alive after the library had moved on.
+     *
+     * [pickedRow]: [startIndex] is a song the user tapped, which is started
+     * even when it can only wait. Otherwise (Play, Shuffle) the queue starts on
+     * the first song from there that can play now, so a whole list played with
+     * the server away doesn't open on one that waits.
      */
-    fun playQueue(tracks: List<Track>, startIndex: Int = 0, name: String? = null, fromDownloads: Boolean = false) {
+    fun playQueue(
+        tracks: List<Track>,
+        startIndex: Int = 0,
+        name: String? = null,
+        fromDownloads: Boolean = false,
+        pickedRow: Boolean = false,
+    ) {
         if (tracks.isEmpty()) return
         // A tap on the row that is still starting is left alone: a rebuild
         // throws away what has buffered and asks for a new stream (on Plex a new
@@ -1232,7 +1243,7 @@ class PlaybackController(
         _queueName.value = name
         sources.downloadsOnly = fromDownloads
         reports.newQueue()
-        val start = startIndex.coerceIn(0, tracks.lastIndex)
+        val start = startIndex.coerceIn(0, tracks.lastIndex).let { if (pickedRow) it else firstPlayableFrom(tracks, it) }
         if (_shuffle.value) {
             // The tapped one first. The list as it was is the order to go back
             // to when shuffle is switched off; set after setQueue, which clears
@@ -1866,6 +1877,13 @@ class PlaybackController(
         rebuildQueueAt(p, tracks, next, 0L)
         markStarting(next)
         p.play()
+    }
+
+    /** [from], or the first song after it that can play now, wrapping round; [from] when none can. */
+    private fun firstPlayableFrom(tracks: List<Track>, from: Int): Int {
+        val rules = App.rulesNow()
+        val order = (from until tracks.size).asSequence() + (0 until from).asSequence()
+        return order.firstOrNull { sources.isPlayable(tracks[it], rules) } ?: from
     }
 
     /** The next queue position after [from] whose track can play; wraps only under repeat-queue. */

@@ -406,32 +406,52 @@ object App {
     }
 
     /**
-     * True when the library should show only what is on the phone: nothing
-     * else can be played right now (the mode's rule, no link, or a server not
-     * answering). Never for the phone's own music, which is all here and none
-     * of it a download: narrowed to downloads, it would go blank offline.
+     * True when only what is on the phone can be had from the server's
+     * library right now: the mode's rule, no link, or a server not answering.
+     * Asking the server waits on it (playlists, an album's songs), and playlist
+     * edits are kept for later. Never for the phone's own music, which is all
+     * here and none of it a download.
      */
-    @OptIn(FlowPreview::class)
     val offlineOnly: Flow<Boolean> by lazy {
-        // Two speeds. The mode forbidding streams is the user's choice, and the
-        // lists follow it at once. A lost link or a silent server is a blip
-        // until it lasts: Wi-Fi drops for seconds at a time and a ping is often
-        // missed on poor reception, and the lists would empty to downloads and
-        // back. Playback still reacts at once; only the lists wait.
-        fun Flow<Boolean>.settled() = distinctUntilChanged().debounce { gone -> if (gone) OFFLINE_SETTLE_MS else 0L }
-        val linkForbids = combine(
-            rules.map { !it.connected }.settled(),
-            rules.map { !it.unmetered }.settled(),
-            rules.map { it.mode == DataMode.WIFI_ONLY }.distinctUntilChanged(),
-        ) { down, offWifi, wifiOnly -> down || (wifiOnly && offWifi) }
         combine(
             source.map { !it.hasServer }.distinctUntilChanged(),
-            linkForbids,
+            linkForbidsStreams(),
             rules.map { !it.serverReachable }.settled(),
         ) { local, link, server -> !local && (link || server) }.distinctUntilChanged()
     }
 
-    /** How long the link must stay lost, or the server silent, before the lists narrow to downloads. */
+    /**
+     * True when the library's lists show only what is downloaded: no link, or
+     * Wi-Fi Only off Wi-Fi. Not for a server that isn't answering: the lists
+     * stay whole, downloads play from the phone, the rest waits for the server,
+     * and Downloaded is the view of what is on the phone.
+     */
+    val listsNarrowed: Flow<Boolean> by lazy {
+        combine(
+            source.map { !it.hasServer }.distinctUntilChanged(),
+            linkForbidsStreams(),
+        ) { local, link -> !local && link }.distinctUntilChanged()
+    }
+
+    /**
+     * No link, or Wi-Fi Only off Wi-Fi. Two speeds: the mode forbidding streams
+     * is the user's choice, and the lists follow it at once. A lost link is a
+     * blip until it lasts: Wi-Fi drops for seconds at a time, and the lists
+     * would empty to downloads and back. Playback still reacts at once; only
+     * the lists wait.
+     */
+    private fun linkForbidsStreams(): Flow<Boolean> = combine(
+        rules.map { !it.connected }.settled(),
+        rules.map { !it.unmetered }.settled(),
+        rules.map { it.mode == DataMode.WIFI_ONLY }.distinctUntilChanged(),
+    ) { down, offWifi, wifiOnly -> down || (wifiOnly && offWifi) }
+
+    /** A loss that has lasted [OFFLINE_SETTLE_MS]; a return at once. A silent server waits the same, a ping often missed on poor reception. */
+    @OptIn(FlowPreview::class)
+    private fun Flow<Boolean>.settled(): Flow<Boolean> =
+        distinctUntilChanged().debounce { gone -> if (gone) OFFLINE_SETTLE_MS else 0L }
+
+    /** How long the link must stay lost, or the server silent, before Amp takes it as gone. */
     private const val OFFLINE_SETTLE_MS = 20_000L
 
     /**
@@ -643,6 +663,7 @@ object App {
                 libraryId = settings.libraryId,
                 libraries = settings.librarySelection,
                 offlineOnly = offlineOnly,
+                listsNarrowed = listsNarrowed,
                 metadataAllowed = ::metadataAllowed,
                 pending = pending,
                 tell = ::tell,

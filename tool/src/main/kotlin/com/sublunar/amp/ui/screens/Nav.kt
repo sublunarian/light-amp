@@ -326,7 +326,7 @@ sealed interface Parent {
  */
 fun SimpleLightScreen<*>.playFromRow(tracks: List<Track>, index: Int, fromDownloads: Boolean = false) {
     if (App.playback.currentTrack.value?.id != tracks.getOrNull(index)?.id) {
-        App.playback.playQueue(tracks, index, fromDownloads = fromDownloads)
+        App.playback.playQueue(tracks, index, fromDownloads = fromDownloads, pickedRow = true)
     }
     go { NowPlayingScreen(it) }
 }

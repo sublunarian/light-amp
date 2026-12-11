@@ -90,8 +90,10 @@ class LibraryRepository(
     private val libraryId: Flow<String?>,
     /** The libraries chosen, or null for all — what the lists show. */
     libraries: Flow<Set<String>?>,
-    /** True when only downloaded media should be visible (offline / Wi-Fi only). */
+    /** True when only downloaded media can be had from the server's library — see App.offlineOnly. */
     offlineOnly: Flow<Boolean>,
+    /** True when the lists show only downloaded media — see App.listsNarrowed. */
+    listsNarrowed: Flow<Boolean> = offlineOnly,
     /** Whether the server may be spoken to at all — see App.metadataAllowed. */
     private val metadataAllowed: () -> Boolean,
     /** Where likes and ratings go when the server can't be told about them. */
@@ -201,6 +203,10 @@ class LibraryRepository(
 
     internal val offline: StateFlow<Boolean> =
         offlineOnly.stateIn(scope, SharingStarted.Eagerly, false)
+
+    /** The lists narrowed to downloads — see App.listsNarrowed. */
+    internal val narrowed: StateFlow<Boolean> =
+        listsNarrowed.stateIn(scope, SharingStarted.Eagerly, false)
 
     init {
         // Sweep every library as it is opened, not only when a sync succeeds: a
@@ -330,17 +336,18 @@ class LibraryRepository(
         }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     /**
-     * The library as the UI should see it: offline, narrowed to what's playable,
+     * The library as the UI should see it: with no link, or off Wi-Fi in Wi-Fi
+     * Only, narrowed to what's downloaded ([narrowed]),
      * so browsing, search and queue-building all follow without each screen checking.
      */
     val tracks: StateFlow<List<Track>> =
-        combine(fullTracks, downloadedTrackIds, offline) { list, downloaded, offlineOnlyNow ->
-            if (offlineOnlyNow) list.filter { it.id in downloaded } else list
+        combine(fullTracks, downloadedTrackIds, narrowed) { list, downloaded, narrowedNow ->
+            if (narrowedNow) list.filter { it.id in downloaded } else list
         }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     val albums: StateFlow<List<Album>> =
-        combine(allAlbums, tracks, offline) { list, visible, offlineOnlyNow ->
-            if (!offlineOnlyNow) {
+        combine(allAlbums, tracks, narrowed) { list, visible, narrowedNow ->
+            if (!narrowedNow) {
                 list
             } else {
                 val ids = visible.mapNotNull { it.albumId }.toSet()
@@ -652,9 +659,9 @@ class LibraryRepository(
         return narrowedToDownloads(merged).sortedWith(TRACK_ORDER)
     }
 
-    /** What of these will actually play, offline (as [tracks] narrows); all of them otherwise. */
+    /** What of these are downloaded, while [tracks] narrows to them; all of them otherwise. */
     private fun narrowedToDownloads(tracks: List<Track>): List<Track> {
-        if (!offline.value) return tracks
+        if (!narrowed.value) return tracks
         val downloaded = downloadedTrackIds.value
         return tracks.filter { it.id in downloaded }
     }

@@ -204,19 +204,19 @@ class LibraryPlaylists(
     /**
      * The playlists as the UI should see them: every one, whichever library is
      * chosen — a playlist is something you made, and one that vanished or shrank
-     * on a library switch would read as lost — narrowed only offline, as the
-     * other three lists are.
+     * on a library switch would read as lost — narrowed only as the other
+     * three lists are (LibraryRepository.narrowed).
      *
      * A playlist whose membership isn't known stays visible: an empty
      * [Playlist.trackIds] means "not asked yet" far more often than "empty", and
      * hiding those would hide downloaded, playable playlists.
      */
     val playlists: StateFlow<List<Playlist>> =
-        combine(_playlists, membership, library.downloadedTrackIds, library.offline) {
-                list, known, downloaded, offlineOnlyNow ->
+        combine(_playlists, membership, library.downloadedTrackIds, library.narrowed) {
+                list, known, downloaded, narrowedNow ->
             list.filter { playlist ->
                 val ids = known[playlist.id] ?: playlist.trackIds
-                !offlineOnlyNow || ids.isEmpty() || ids.any { it in downloaded }
+                !narrowedNow || ids.isEmpty() || ids.any { it in downloaded }
             }
         }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
