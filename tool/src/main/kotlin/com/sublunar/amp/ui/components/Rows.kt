@@ -471,7 +471,8 @@ fun PlayAllRow(
     tallList: Boolean = false,
     /** See [TrackRow]. */
     artworkHidden: Boolean = App.hideListArtwork.collectAsState().value,
-    onClick: () -> Unit,
+    /** Null for a row that only says something. */
+    onClick: (() -> Unit)?,
 ) {
     val type = ROW_TYPE
     val tall = tallList && headsList && !artworkHidden
@@ -485,7 +486,7 @@ fun PlayAllRow(
         modifier = Modifier
             .fillMaxWidth()
             .height(px(heightPx))
-            .appClickable(onClick = onClick),
+            .then(if (onClick != null) Modifier.appClickable(onClick = onClick) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Starts where the covers start: a line of the list, not a row with an

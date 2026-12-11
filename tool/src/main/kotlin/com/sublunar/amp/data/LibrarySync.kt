@@ -40,6 +40,8 @@ data class SyncState(
     val syncing: Boolean = false,
     val phase: String = "",
     val error: String? = null,
+    /** The way out of [error] is in Settings: a login to give again, a library to choose again. */
+    val errorInSettings: Boolean = false,
     val lastSyncedMs: Long = 0L,
 )
 
@@ -406,7 +408,9 @@ class LibrarySync(
                     return
                 }
             }
-            _syncState.update { it.copy(syncing = false, error = syncErrorMessage(e)) }
+            _syncState.update {
+                it.copy(syncing = false, error = syncErrorMessage(e), errorInSettings = syncErrorFixedInSettings(e))
+            }
             onSyncFailed(isAuthFailure(e))
             rememberLibraries(source, folders)
         } finally {
@@ -672,7 +676,9 @@ class LibrarySync(
             throw e
         } catch (e: Exception) {
             Log.w("AmpSync", "phone scan failed: ${e.logName()}")
-            _syncState.update { it.copy(syncing = false, error = e.message ?: "Couldn't read the music folder") }
+            _syncState.update {
+                it.copy(syncing = false, error = e.message ?: "Couldn't read the music folder", errorInSettings = false)
+            }
         }
     }
 

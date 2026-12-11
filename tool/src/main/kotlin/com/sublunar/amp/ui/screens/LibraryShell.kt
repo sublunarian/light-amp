@@ -245,7 +245,8 @@ internal fun downloadedTitle(title: String, downloaded: Boolean): (@Composable (
  *
  * - Why the last sync gave up. A refused login leaves the cached rows in place,
  *   so this may sit above a library that looks fine and is no longer being
- *   updated. Tapping goes to Settings, the way to the source that needs fixing.
+ *   updated. Where the fix is in Settings, tapping goes there; a server that
+ *   is down only says so.
  * - What the sync is doing, while the list it is filling is still [empty]: a
  *   first sync of a large library takes minutes.
  *
@@ -257,7 +258,11 @@ private fun SimpleLightScreen<*>.libraryNotices(empty: Boolean): List<@Composabl
     val sync = App.librarySync.syncState.collectAsState().value
     val error = sync.error
     return buildList<@Composable () -> Unit> {
-        if (!error.isNullOrBlank()) add { PlayAllRow(AppIcons.CloudOff, error) { go { SettingsScreen(it) } } }
+        if (!error.isNullOrBlank()) {
+            // A tap leads only where the fix is: a server that is down has nothing to change in Settings.
+            val toSettings: (() -> Unit)? = if (sync.errorInSettings) ({ go { SettingsScreen(it) } }) else null
+            add { PlayAllRow(AppIcons.CloudOff, error, onClick = toSettings) }
+        }
         if (empty && sync.syncing) add { SectionLabel(syncProgressText(sync.phase)) }
     }
 }

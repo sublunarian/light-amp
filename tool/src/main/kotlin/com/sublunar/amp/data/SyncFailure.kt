@@ -35,4 +35,10 @@ internal fun syncErrorMessage(e: Exception): String {
     }
 }
 
+/** Whether the way out of [e] is in Settings: a refused login, or a library the server no longer has. */
+internal fun syncErrorFixedInSettings(e: Exception): Boolean {
+    val failure = e as? ServerException ?: return false
+    return failure.refusedLogin || failure.status in listOf(401, 403, 404)
+}
+
 private const val LOGIN_REFUSED = "The server refused the login. Sign in again in Sources."
