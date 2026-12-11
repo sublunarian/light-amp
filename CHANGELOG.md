@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.9
+
+### Fixed
+
+- Local Music's one-time rescan now actually runs, so names garbled before
+  1.0.7 come right without re-uploading.
+
 ## 1.0.8
 
 ### Changed
