@@ -115,7 +115,7 @@ internal fun serverDownWords(status: Int?): String? = when (status) {
     // A proxy in front answered, the server behind it didn't: a gateway's
     // 502, 503 and 504 (a stopped container behind nginx or Caddy), and
     // Cloudflare's own codes.
-    502, 503, 504, in 520..529 -> "Your server isn't responding ($status)"
+    502, 503, 504, in 520..529 -> "Server isn't responding ($status)"
     in 500..599 -> "The server had an error ($status)"
     else -> null
 }

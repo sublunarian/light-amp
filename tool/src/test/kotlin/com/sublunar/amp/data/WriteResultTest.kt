@@ -27,8 +27,8 @@ class WriteResultTest {
 
     @Test
     fun `a 5xx is the server not answering, with a gateway's own codes told apart`() {
-        assertEquals("Your server isn't responding (502)", unreachable(SubsonicException("Server returned HTTP 502.", status = 502)))
-        assertEquals("Your server isn't responding (521)", unreachable(PlexException("Plex says 521 for /:/rate", 521)))
+        assertEquals("Server isn't responding (502)", unreachable(SubsonicException("Server returned HTTP 502.", status = 502)))
+        assertEquals("Server isn't responding (521)", unreachable(PlexException("Plex says 521 for /:/rate", 521)))
         assertEquals("The server had an error (500)", unreachable(JellyfinException("Jellyfin says 500 for /Items/x", 500)))
     }
 
@@ -98,7 +98,7 @@ class WriteResultTest {
         // A page is unreachable before its status is read.
         assertEquals(UNREACHABLE, unreachable(SubsonicException("Server returned HTTP 502.", status = 502, notJson = true)))
         assertEquals("The server doesn't allow that", refused(SubsonicException("Server returned HTTP 403.", status = 403)))
-        assertEquals("Your server isn't responding (529)", unreachable(PlexException("Plex says 529 for /:/rate", 529)))
+        assertEquals("Server isn't responding (529)", unreachable(PlexException("Plex says 529 for /:/rate", 529)))
         // A status outside the ranges is no reading of its own: the message stands, when it fits.
         assertEquals("Jellyfin says 302 for /x", refused(JellyfinException("Jellyfin says 302 for /x", 302)))
         assertEquals("short", refused(PlexException("short")))

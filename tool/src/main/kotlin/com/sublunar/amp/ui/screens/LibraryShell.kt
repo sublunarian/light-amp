@@ -261,7 +261,7 @@ private fun SimpleLightScreen<*>.libraryNotices(empty: Boolean): List<@Composabl
         if (!error.isNullOrBlank()) {
             // A tap leads only where the fix is: a server that is down has nothing to change in Settings.
             val toSettings: (() -> Unit)? = if (sync.errorInSettings) ({ go { SettingsScreen(it) } }) else null
-            add { PlayAllRow(AppIcons.CloudOff, error, onClick = toSettings) }
+            add { PlayAllRow(AppIcons.CloudOff, error, wraps = true, onClick = toSettings) }
         }
         if (empty && sync.syncing) add { SectionLabel(syncProgressText(sync.phase)) }
     }

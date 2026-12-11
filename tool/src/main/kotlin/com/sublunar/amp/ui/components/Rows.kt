@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -471,6 +472,8 @@ fun PlayAllRow(
     tallList: Boolean = false,
     /** See [TrackRow]. */
     artworkHidden: Boolean = App.hideListArtwork.collectAsState().value,
+    /** A message rather than a verb: a long one wraps onto more lines, the row growing, rather than being cut off. */
+    wraps: Boolean = false,
     /** Null for a row that only says something. */
     onClick: (() -> Unit)?,
 ) {
@@ -485,16 +488,22 @@ fun PlayAllRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(px(heightPx))
+            .then(if (wraps) Modifier.heightIn(min = px(heightPx)).padding(vertical = px(WRAPPED_ROW_PAD_PX)) else Modifier.height(px(heightPx)))
             .then(if (onClick != null) Modifier.appClickable(onClick = onClick) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Starts where the covers start: a line of the list, not a row with an
         // empty sleeve.
         Spacer(Modifier.width(px(LIST_LEAD_PX)))
-        ActionButton(icon, label, inCoverBox = headsList && !artworkHidden, tall = tall)
+        ActionButton(icon, label, inCoverBox = headsList && !artworkHidden, tall = tall, maxLines = if (wraps) MAX_WRAPPED_LINES else 1)
     }
 }
+
+/** Air above and below a wrapped [PlayAllRow]'s lines; one line still sits in the row's usual height. */
+private const val WRAPPED_ROW_PAD_PX = 21
+
+/** As many lines as the longest notice needs. */
+private const val MAX_WRAPPED_LINES = 3
 
 /** The Shuffle row heading a list of covers. */
 @Composable
@@ -575,6 +584,7 @@ private fun ActionButton(
     tall: Boolean = false,
     /** The glyph within its box, which stays the same so the labels keep their line. */
     iconPx: Int = ROW_ACTION_ICON_PX,
+    maxLines: Int = 1,
 ) {
     val boxPx = if (!inCoverBox) ROW_ACTION_ICON_PX else if (tall) TALL_ROW_ART_PX else ROW_ART_PX
     Box(Modifier.size(px(boxPx)), contentAlignment = Alignment.Center) {
@@ -582,7 +592,7 @@ private fun ActionButton(
     }
     Spacer(Modifier.width(px(ROW_GAP_PX)))
     // Not TextRole.Button: Bold at 0.15em shouts on a full-width row label.
-    RowTitle(label, type = ROW_TYPE)
+    RowTitle(label, maxLines = maxLines, type = ROW_TYPE)
 }
 
 /**
