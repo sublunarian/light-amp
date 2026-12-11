@@ -322,9 +322,12 @@ sealed interface Parent {
 /**
  * A song's row tapped: [tracks] start playing from [index] and the player opens.
  * The song already playing just opens the player, rather than starting over.
+ * [fromDownloads]: a list under Downloaded or narrowed to downloads, whose songs play their downloads.
  */
-fun SimpleLightScreen<*>.playFromRow(tracks: List<Track>, index: Int) {
-    if (App.playback.currentTrack.value?.id != tracks.getOrNull(index)?.id) App.playback.playQueue(tracks, index)
+fun SimpleLightScreen<*>.playFromRow(tracks: List<Track>, index: Int, fromDownloads: Boolean = false) {
+    if (App.playback.currentTrack.value?.id != tracks.getOrNull(index)?.id) {
+        App.playback.playQueue(tracks, index, fromDownloads = fromDownloads)
+    }
     go { NowPlayingScreen(it) }
 }
 

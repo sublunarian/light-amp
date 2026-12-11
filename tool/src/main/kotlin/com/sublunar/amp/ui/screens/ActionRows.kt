@@ -32,12 +32,14 @@ fun SimpleLightScreen<Unit>.PlayRows(
     onPlay: () -> Unit = {},
     /** False for Shuffle alone. */
     play: Boolean = true,
+    /** Opened under Downloaded or from a list narrowed to downloads: the songs play their downloads. */
+    fromDownloads: Boolean = false,
 ) {
     if (play) {
         TextRow(title = "Play") {
             if (tracks.isNotEmpty()) {
                 onPlay()
-                App.playback.playQueue(tracks, 0, name = queueName)
+                App.playback.playQueue(tracks, 0, name = queueName, fromDownloads = fromDownloads)
                 replaceWithPlayer()
             }
         }
@@ -45,7 +47,7 @@ fun SimpleLightScreen<Unit>.PlayRows(
     TextRow(title = "Shuffle") {
         if (tracks.isNotEmpty()) {
             onPlay()
-            App.playback.playQueue(shuffled(tracks), 0, name = queueName)
+            App.playback.playQueue(shuffled(tracks), 0, name = queueName, fromDownloads = fromDownloads)
             replaceWithPlayer()
         }
     }

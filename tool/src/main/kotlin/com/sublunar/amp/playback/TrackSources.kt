@@ -53,6 +53,13 @@ internal class TrackSources(
             field = value
         }
 
+    /**
+     * The queue was started from Downloaded, or from a list narrowed to
+     * downloads: every song with a download plays it, however much better the
+     * stream would be. Playing from there is a choice of the copy on the phone.
+     */
+    var downloadsOnly = false
+
     /** The track fallBackOffline last picked up, so it tries each one once — see [firstRetryOf]. */
     private var retriedTrackId: String? = null
 
@@ -200,9 +207,10 @@ internal class TrackSources(
 
     /**
      * Where to play a track from. A download wins, and is passed over only
-     * when the chosen streaming format is better than the copy and the bytes
-     * are free: an unmetered link, whatever the mode. Even Unrestricted plays
-     * a download from its file.
+     * when the chosen streaming format is better than the copy, the bytes are
+     * free (an unmetered link, whatever the mode) and the server can be heard.
+     * Even Unrestricted plays a download from its file, and so does a queue
+     * started from Downloaded — see [downloadsOnly].
      */
     fun source(track: Track): LightAudioSource {
         // A phone file is the file, always: no stream to prefer, no server to
@@ -212,7 +220,9 @@ internal class TrackSources(
         val local = localFiles[track.id]
         if (local != null) {
             val (file, downloadedFormat) = local
-            val preferStream = !forceOffline && track.id !in streamFailed && App.rules.value.unmetered &&
+            val rules = App.rules.value
+            val preferStream = !downloadsOnly && !forceOffline && track.id !in streamFailed &&
+                rules.unmetered && rules.mayStream &&
                 effectiveFormat(track).qualityRank > downloadedFormat.qualityRank
             if (!preferStream) return LightAudioSource.FileSource(file)
         }

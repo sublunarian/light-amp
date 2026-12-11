@@ -250,7 +250,7 @@ class AlbumDetailScreen(
                                     if (selection.active) {
                                         selection.toggle(track.id)
                                     } else {
-                                        playFromRow(list, index)
+                                        playFromRow(list, index, fromDownloads = downloaded)
                                     }
                                 },
                                 onLongClick = {
@@ -429,7 +429,7 @@ class AlbumDetailScreen(
 
     /** From the top, even where its first song is playing, which a tap on its row would only open. */
     private fun playWhole(songs: List<Track>) {
-        App.playback.playQueue(songs, 0)
+        App.playback.playQueue(songs, 0, fromDownloads = downloaded)
         go { NowPlayingScreen(it) }
     }
 

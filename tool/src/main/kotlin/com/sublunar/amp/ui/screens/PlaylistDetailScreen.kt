@@ -74,6 +74,8 @@ class PlaylistDetailScreen(
     private val playlistName: String,
     /** Opened by a menu's Edit: already in edit mode. */
     private val startInEdit: Boolean = false,
+    /** Opened from a list narrowed to downloads: its songs play their downloads. */
+    private val fromDownloads: Boolean = false,
 ) : AmpScreen<Unit>(sealed) {
 
     // Held on the screen instance (the SDK disposes the composition under a pushed
@@ -289,7 +291,7 @@ class PlaylistDetailScreen(
                     item {
                         ShuffleRow {
                             notePlaylistPlayed(playlistId)
-                            App.playback.playQueue(shuffled(list.map { it.track }), 0)
+                            App.playback.playQueue(shuffled(list.map { it.track }), 0, fromDownloads = fromDownloads)
                             go { NowPlayingScreen(it) }
                         }
                     }
@@ -317,7 +319,7 @@ class PlaylistDetailScreen(
                                     selection.toggle(entry.key)
                                 } else {
                                     notePlaylistPlayed(playlistId)
-                                    playFromRow(list.map { it.track }, index)
+                                    playFromRow(list.map { it.track }, index, fromDownloads = fromDownloads)
                                 }
                             },
                             onLongClick = {

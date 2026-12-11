@@ -20,6 +20,8 @@ class PlaylistActionsScreen(
     sealed: SealedLightActivity,
     private val playlistId: String,
     private val playlistName: String,
+    /** Opened from a list narrowed to downloads: its songs play their downloads. */
+    private val downloaded: Boolean = false,
 ) : AmpScreen<Unit>(sealed) {
 
     @Composable
@@ -50,13 +52,13 @@ class PlaylistActionsScreen(
                 return@ListScreen
             }
             ActionList {
-                PlayRows(list, onPlay = { notePlaylistPlayed(playlistId) })
+                PlayRows(list, onPlay = { notePlaylistPlayed(playlistId) }, fromDownloads = downloaded)
                 QueueRows(list)
                 DownloadRows(source, list, "Download Playlist")
                 // Its page, already editing, in this menu's place.
                 TextRow(title = "Edit") {
                     goBack()
-                    go { PlaylistDetailScreen(it, playlistId, name, startInEdit = true) }
+                    go { PlaylistDetailScreen(it, playlistId, name, startInEdit = true, fromDownloads = downloaded) }
                 }
                 RenameAndDeleteRows(playlistId, name, onDeleted = { goBack() })
             }

@@ -31,7 +31,7 @@ class GenreActionsScreen(
         }
         ListScreen(onBack = { goBack() }, title = genre, subtitle = "Genre", headingRows = true, sevenRows = true) {
             ActionList {
-                PlayRows(songs, queueName = genre)
+                PlayRows(songs, queueName = genre, fromDownloads = downloadedOnly)
                 QueueRows(songs)
             }
         }

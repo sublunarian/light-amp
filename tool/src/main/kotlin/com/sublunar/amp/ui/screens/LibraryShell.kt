@@ -241,7 +241,7 @@ internal fun downloadedTitle(title: String, downloaded: Boolean): (@Composable (
     if (downloaded) ({ TitleCard(title, HomeCategory.DOWNLOADED.title) }) else null
 
 /**
- * The rows a tab list shows above its content when something needs saying:
+ * The rows a tab list shows first, above Shuffle, when something needs saying:
  *
  * - Why the last sync gave up. A refused login leaves the cached rows in place,
  *   so this may sit above a library that looks fine and is no longer being
@@ -324,10 +324,10 @@ private fun SimpleLightScreen<*>.AlbumsTab(header: Boolean = true) {
                     onLongPress = { album -> go { AlbumActionsScreen(it, album.id, downloaded = downloaded) } },
                     state = gridState,
                 ) {
+                    notices.forEach { notice -> item(span = { GridItemSpan(maxLineSpan) }) { notice() } }
                     if (actionRows > 0) {
                         item(span = { GridItemSpan(maxLineSpan) }) { RandomAlbumRow(rows, downloaded, tall = false) }
                     }
-                    notices.forEach { notice -> item(span = { GridItemSpan(maxLineSpan) }) { notice() } }
                 }
                 emptyText?.let { EmptyState(it) }
             }
@@ -343,8 +343,8 @@ private fun SimpleLightScreen<*>.AlbumsTab(header: Boolean = true) {
                 reversed = reversed,
                 emptyText = emptyText,
             ) {
-                if (actionRows > 0) item { RandomAlbumRow(rows, downloaded, tall = true) }
                 notices.forEach { notice -> item { notice() } }
+                if (actionRows > 0) item { RandomAlbumRow(rows, downloaded, tall = true) }
                 items(sorted.size, key = { rows[it]?.id ?: it }) { i ->
                     val album = rows[i] ?: return@items
                     TrackRow(
@@ -380,7 +380,7 @@ private fun SimpleLightScreen<*>.RandomAlbumRow(albums: LatestList<Album>, downl
             val queue = App.library.albumQueue(album.id).among(onPhone)
             if (queue.isEmpty()) return@launch
             withContext(Dispatchers.Main) {
-                App.playback.playQueue(queue, 0)
+                App.playback.playQueue(queue, 0, fromDownloads = downloaded)
                 go { NowPlayingScreen(it) }
             }
         }
@@ -464,13 +464,13 @@ private fun SimpleLightScreen<*>.SongsTab(header: Boolean = true) {
             emptyText = emptyText,
         ) {
             if (!selection.active) {
+                notices.forEach { notice -> item { notice() } }
                 if (actionRows > 0) item {
                     ShuffleRow {
-                        App.playback.playQueue(shuffled(rows.items), 0)
+                        App.playback.playQueue(shuffled(rows.items), 0, fromDownloads = view.narrowing.downloaded)
                         go { NowPlayingScreen(it) }
                     }
                 }
-                notices.forEach { notice -> item { notice() } }
             }
             // Read through [rows], never captured — see LatestList.
             items(sorted.size, key = { rows[it]?.id ?: it }) { i ->
@@ -488,7 +488,7 @@ private fun SimpleLightScreen<*>.SongsTab(header: Boolean = true) {
                         } else {
                             val list = rows.items
                             val index = list.indexOfFirst { it.id == track.id }
-                            playFromRow(list, index.coerceAtLeast(0))
+                            playFromRow(list, index.coerceAtLeast(0), fromDownloads = view.narrowing.downloaded)
                         }
                     },
                     onLongClick = {
@@ -582,8 +582,8 @@ private fun SimpleLightScreen<*>.PlaylistsTab(header: Boolean = true) {
                     coverArtId = playlist.coverArtId,
                     fallback = AppIcons.QueueMusic,
                     downloaded = playlist.id in downloadedPlaylists,
-                    onClick = { go { PlaylistDetailScreen(it, playlist.id, playlist.name) } },
-                    onLongClick = { go { PlaylistActionsScreen(it, playlist.id, playlist.name) } },
+                    onClick = { go { PlaylistDetailScreen(it, playlist.id, playlist.name, fromDownloads = view.narrowing.downloaded) } },
+                    onLongClick = { go { PlaylistActionsScreen(it, playlist.id, playlist.name, downloaded = view.narrowing.downloaded) } },
                 )
             }
         }

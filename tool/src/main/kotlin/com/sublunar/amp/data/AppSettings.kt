@@ -690,7 +690,7 @@ class AppSettings(
         val p = dataStore.data.first()
         val ids = savedIds(p)
         if (ids.isEmpty()) return null
-        return SavedQueue(ids, ids.getOrNull(p[SAVED_INDEX] ?: 0), p[SAVED_POSITION] ?: 0L)
+        return SavedQueue(ids, ids.getOrNull(p[SAVED_INDEX] ?: 0), p[SAVED_POSITION] ?: 0L, p[SAVED_FROM_DOWNLOADS] ?: false)
     }
 
     private fun savedIds(p: Preferences): List<String> =
@@ -703,11 +703,12 @@ class AppSettings(
      * savedRows), [index] pointing into it; the cap here only keeps the first
      * that many, so a longer list would lose the index.
      */
-    suspend fun saveQueue(ids: List<String>, index: Int, positionMs: Long) {
+    suspend fun saveQueue(ids: List<String>, index: Int, positionMs: Long, fromDownloads: Boolean = false) {
         dataStore.edit { p ->
             p[SAVED_QUEUE] = ids.take(MAX_SAVED_QUEUE).joinToString(",")
             p[SAVED_INDEX] = index
             p[SAVED_POSITION] = positionMs
+            p[SAVED_FROM_DOWNLOADS] = fromDownloads
         }
     }
 
@@ -830,6 +831,7 @@ class AppSettings(
         private val SAVED_QUEUE = stringPreferencesKey("state.queueIds")
         private val SAVED_INDEX = intPreferencesKey("state.queueIndex")
         private val SAVED_POSITION = longPreferencesKey("state.positionMs")
+        private val SAVED_FROM_DOWNLOADS = booleanPreferencesKey("state.queueFromDownloads")
 
         /** How many queue ids are saved for the next launch: plenty for an album or a long playlist. */
         const val MAX_SAVED_QUEUE = 1000

@@ -19,6 +19,8 @@ data class SavedQueue(
     val trackIds: List<String>,
     val currentId: String?,
     val positionMs: Long,
+    /** Started from Downloaded: its songs play their downloads — see TrackSources.downloadsOnly. The phone's own only. */
+    val fromDownloads: Boolean = false,
 )
 
 /**

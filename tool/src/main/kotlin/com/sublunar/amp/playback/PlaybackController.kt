@@ -1095,7 +1095,7 @@ class PlaybackController(
         if (tracks.isEmpty()) return
         val at = _index.value
         val kept = savedRows(tracks.size, at)
-        settings.saveQueue(tracks.slice(kept).map { it.id }, at - kept.first, _positionMs.value)
+        settings.saveQueue(tracks.slice(kept).map { it.id }, at - kept.first, _positionMs.value, sources.downloadsOnly)
         reports.pushQueue(tracks, force = final)
     }
 
@@ -1154,6 +1154,7 @@ class PlaybackController(
             queueBuilt(tracks.size, "restored from the $from, ${saved.trackIds.size} saved, idx=$index at=$position")
             _queue.value = tracks
             preShuffleOrder = null
+            sources.downloadsOnly = saved.fromDownloads
             // The track the user left on: if it can't be had now it waits here
             // rather than being skipped. The position goes in with the rebuild,
             // as a seek this early would clamp to 0.
@@ -1207,7 +1208,7 @@ class PlaybackController(
      * list or a view of it: a sublist kept as the queue kept the whole sorted
      * library it came from alive after the library had moved on.
      */
-    fun playQueue(tracks: List<Track>, startIndex: Int = 0, name: String? = null) {
+    fun playQueue(tracks: List<Track>, startIndex: Int = 0, name: String? = null, fromDownloads: Boolean = false) {
         if (tracks.isEmpty()) return
         // A tap on the row that is still starting is left alone: a rebuild
         // throws away what has buffered and asks for a new stream (on Plex a new
@@ -1218,7 +1219,7 @@ class PlaybackController(
             val at = _index.value
             // The same list, not just the same song: two lists can be the same
             // length, so the name and the rows either side are compared too.
-            if (name == _queueName.value &&
+            if (name == _queueName.value && fromDownloads == sources.downloadsOnly &&
                 tracks.getOrNull(startIndex)?.id == playing.getOrNull(at)?.id &&
                 tracks.getOrNull(startIndex + 1)?.id == playing.getOrNull(at + 1)?.id &&
                 tracks.getOrNull(startIndex - 1)?.id == playing.getOrNull(at - 1)?.id &&
@@ -1229,6 +1230,7 @@ class PlaybackController(
             }
         }
         _queueName.value = name
+        sources.downloadsOnly = fromDownloads
         reports.newQueue()
         val start = startIndex.coerceIn(0, tracks.lastIndex)
         if (_shuffle.value) {
@@ -1515,6 +1517,10 @@ class PlaybackController(
             )
         }
         hasPlayed = true
+        // Sound is coming out, so nothing is parked: a park left over from
+        // before a fallback to the download showed "Waiting for server" and a
+        // play button over music that plays.
+        _waitingFor.value = null
         // The pick has been honoured: from here on, whatever happens to this
         // track happened to playback, not to a request — see blockedAtCurrent.
         pickedIndex = -1

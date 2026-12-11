@@ -131,6 +131,7 @@ class SettingsKeysTest {
                 "state.queueIds" to "t1,t2",
                 "state.queueIndex" to 1,
                 "state.positionMs" to 42_000L,
+                "state.queueFromDownloads" to false,
                 "state.pendingActions" to "[]",
                 "state.lastSynced.src-1" to "5",
                 "state.songCheck.src-1" to """{"mark":"m"}""",

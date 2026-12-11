@@ -63,7 +63,7 @@ class AlbumActionsScreen(
                     }
                 }
                 // The album's own page plays from its first track already.
-                PlayRows(list, play = !fromAlbumPage)
+                PlayRows(list, play = !fromAlbumPage, fromDownloads = downloaded)
                 QueueRows(list)
                 if (list.isNotEmpty()) AddToPlaylistRow(list.map { it.id }) { goBack() }
                 DownloadRows(source, whole, "Download Album")

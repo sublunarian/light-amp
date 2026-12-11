@@ -128,7 +128,7 @@ class ArtistDetailScreen(
                 // A preview of what the artist is known for, not a list to keep: no download marks.
                 downloaded = false,
                 artworkHidden = true,
-                onClick = { playFromRow(popular, index) },
+                onClick = { playFromRow(popular, index, fromDownloads = downloaded) },
                 onLongClick = { openTrackActions(track.id, null, onArtistPage = name, downloaded = downloaded) },
                 number = index + 1,
                 numberOnLine = true,
@@ -201,7 +201,7 @@ class ArtistDetailScreen(
 
     private fun playAll(songs: List<Track>) {
         if (songs.isEmpty()) return
-        App.playback.playQueue(songs, 0, name = name)
+        App.playback.playQueue(songs, 0, name = name, fromDownloads = downloaded)
         go { NowPlayingScreen(it) }
     }
 
@@ -447,7 +447,7 @@ class ArtistActionsScreen(
                         goBack()
                     }
                 }
-                PlayRows(artistTracks, queueName = name)
+                PlayRows(artistTracks, queueName = name, fromDownloads = downloaded)
                 QueueRows(artistTracks)
                 if (artistTracks.isNotEmpty()) AddToPlaylistRow(artistTracks.map { it.id }) { goBack() }
                 DownloadRows(source, theirs, "Download All Albums")
@@ -542,7 +542,7 @@ class ArtistPopularScreen(
                     if (!selection.active) {
                         item {
                             ShuffleRow {
-                                App.playback.playQueue(shuffled(songs), 0)
+                                App.playback.playQueue(shuffled(songs), 0, fromDownloads = downloaded)
                                 go { NowPlayingScreen(it) }
                             }
                         }
@@ -559,7 +559,7 @@ class ArtistPopularScreen(
                                 if (selection.active) {
                                     selection.toggle(track.id)
                                 } else {
-                                    playFromRow(songs, index)
+                                    playFromRow(songs, index, fromDownloads = downloaded)
                                 }
                             },
                             onLongClick = {
@@ -692,7 +692,7 @@ class GroupPlayScreen(
                 .sortedWith(compareBy({ place[it.albumId] }, { it.discNumber ?: 0 }, { it.trackNumber ?: 0 }))
         }
         ListScreen(onBack = { goBack() }, title = heading, subtitle = artist, headingRows = true) {
-            ActionList { PlayRows(songs, queueName = "$artist · $heading") }
+            ActionList { PlayRows(songs, queueName = "$artist · $heading", fromDownloads = downloaded) }
         }
     }
 }
