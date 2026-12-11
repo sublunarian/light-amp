@@ -21,7 +21,9 @@ import kotlinx.serialization.json.Json
  */
 @Serializable
 internal data class ScanIndex(
-    val version: Int = VERSION,
+    // No default, so it is always written: a property equal to its default is
+    // left out of the JSON, and a missing version would load as the current one.
+    val version: Int,
     val fullReadAtMs: Long = 0L,
     val files: Map<String, Entry> = emptyMap(),
 ) {
@@ -108,7 +110,8 @@ internal data class ScanIndex(
         /**
          * Raised when what an entry holds, or how a file is read, changes, so an
          * old index is read as none. 4: text tags read as each file states its
-         * encoding (#37), missed when that shipped in 1.0.7.
+         * encoding (#37). Indexes saved before 1.0.9 hold no version at all, so
+         * they read as none too.
          */
         const val VERSION = 4
         const val FULL_READ_EVERY_MS = 7L * 24 * 60 * 60 * 1000

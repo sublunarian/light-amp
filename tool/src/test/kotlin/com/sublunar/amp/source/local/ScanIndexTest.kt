@@ -35,6 +35,7 @@ class ScanIndexTest {
     )
 
     private val index = ScanIndex(
+        ScanIndex.VERSION,
         fullReadAtMs = 1_000L,
         files = mapOf(path to ScanIndex.Entry.of(track, ReleaseType.EP, size = 500L, modifiedMs = 42L)),
     )
@@ -55,7 +56,7 @@ class ScanIndexTest {
 
     @Test
     fun `a file whose date can't be read is read again`() {
-        val undated = ScanIndex(files = mapOf(path to ScanIndex.Entry.of(track, ReleaseType.ALBUM, 500L, 0L)))
+        val undated = ScanIndex(ScanIndex.VERSION, files = mapOf(path to ScanIndex.Entry.of(track, ReleaseType.ALBUM, 500L, 0L)))
         assertNull(undated.unchanged(path, 500L, 0L))
     }
 
@@ -89,6 +90,22 @@ class ScanIndexTest {
             store.save(index.copy(version = ScanIndex.VERSION + 1))
             assertNull(store.load())
             assertNotNull(file.readText())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `the version is saved, and an index saved without one reads as none`() {
+        val dir = Files.createTempDirectory("scan-index").toFile()
+        try {
+            val file = File(dir, "phone-scan.json")
+            val store = ScanIndexFile(file)
+            store.save(index)
+            assertTrue("\"version\":${ScanIndex.VERSION}" in file.readText())
+            // What every build before 1.0.9 wrote: its version matched the default, so it was left out.
+            file.writeText("""{"fullReadAtMs":1000,"files":{}}""")
+            assertNull(store.load())
         } finally {
             dir.deleteRecursively()
         }

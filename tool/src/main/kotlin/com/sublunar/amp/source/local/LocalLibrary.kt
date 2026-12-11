@@ -133,7 +133,7 @@ object LocalLibrary : PhoneLibrary {
         } finally {
             runCatching { retriever.release() }
         }
-        store?.save(ScanIndex(fullReadAtMs = known?.fullReadAtMs ?: startedMs, files = entries))
+        store?.save(ScanIndex(ScanIndex.VERSION, fullReadAtMs = known?.fullReadAtMs ?: startedMs, files = entries))
         val settled = LightMusicFolder.separated(withAlbumArtists(tracks, untagged))
         val albums = albumsFrom(settled, modifiedMs, releaseTypes)
         Log.i(
