@@ -19,10 +19,10 @@ class SyncFailureTest {
 
     @Test
     fun `a 5xx is the server being down, with a gateway's own codes told apart`() {
-        assertEquals("The server had an error (502)", syncErrorMessage(SubsonicException("Server returned HTTP 502.", status = 502)))
+        assertEquals("Your server isn't responding (502)", syncErrorMessage(SubsonicException("Server returned HTTP 502.", status = 502)))
         assertEquals("Your server isn't responding (521)", syncErrorMessage(SubsonicException("Server returned HTTP 521.", status = 521)))
         assertEquals(
-            "The server had an error (503)",
+            "Your server isn't responding (503)",
             syncErrorMessage(SubsonicException("Server returned HTTP 503.", status = 503, notJson = true)),
         )
     }
