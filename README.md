@@ -14,7 +14,6 @@ server.
 <p align="center">
   <img src="docs/screenshots/albums.png" width="24%" alt="All albums, with covers">
   <img src="docs/screenshots/now-playing.png" width="24%" alt="Now playing, with the cover">
-  <img src="docs/screenshots/lyrics.png" width="24%" alt="Synced lyrics">
   <img src="docs/screenshots/artist.png" width="24%" alt="An artist's albums as a grid of covers">
 </p>
 
