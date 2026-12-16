@@ -39,8 +39,7 @@ Connect the phone to a computer by USB, open the Toolbox on
 albums under Amp → Music.
 
 Keep each album in its own folder. Names come from the tags, and artwork can be
-embedded or a `cover.jpg` next to the files. APE, WavPack and DSD files are
-skipped.
+embedded or a `cover.jpg` next to the files.
 
 Playlists are `.m3u8` files in Amp's Playlists folder, and you can add your own.
 Likes are saved there as `_AmpFavorites.m3u8`, which other players open as a
