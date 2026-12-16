@@ -36,8 +36,7 @@ first. That deletes its downloads, sign-ins and settings.
 
 Connect the phone to a computer by USB, open the Toolbox on
 [dashboard.thelightphone.com](https://dashboard.thelightphone.com) and upload
-albums under Amp → Music. Music uploaded to the Dashboard's own Music section
-goes to Light's Music tool, where Amp can't see it.
+albums under Amp → Music.
 
 Keep each album in its own folder. Names come from the tags, and artwork can be
 embedded or a `cover.jpg` next to the files. APE, WavPack and DSD files are
