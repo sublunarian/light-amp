@@ -1,8 +1,8 @@
 # Amp
 
-A Light Phone III tool that plays music you own: files on the phone, your
-Bandcamp collection, or your own Jellyfin, Plex, Navidrome or other Subsonic
-server.
+A music player for the Light Phone III. It plays music you own: files on the
+phone, your Bandcamp collection, or your own Jellyfin, Plex, Navidrome or other
+Subsonic server.
 <p align="center"><sub>Without artwork (default):</sub></p>
 <p align="center">
   <img src="docs/screenshots/now-playing-plain.png" width="24%" alt="Now playing">
