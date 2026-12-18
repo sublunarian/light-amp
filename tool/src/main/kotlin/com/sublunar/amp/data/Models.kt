@@ -169,6 +169,14 @@ data class Album(
     val releaseType: ReleaseType = ReleaseType.ALBUM,
 )
 
+/**
+ * When the record came out, as a sortable YYYYMMDD number: the full date where
+ * the source has one, else the year alone (all Local Music knows), 0 for neither.
+ * Every date order sorts by this, so a record with only a year places the same
+ * on an artist's page as in the Albums tab.
+ */
+val Album.releaseKey: Long get() = if (releaseDate != 0L) releaseDate else (year ?: 0) * 10_000L
+
 /** Derived from the tracks' album-artist credits, not fetched. */
 data class Artist(
     val name: String,

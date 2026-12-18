@@ -1211,9 +1211,9 @@ class LibraryRepository(
         /** How long a stored popular-songs list is served before being refreshed. */
         private const val TOP_SONGS_TTL_MS = 7L * 24 * 60 * 60 * 1000
 
-        /** Chronological by release date; albums with no date sort to the end. */
-        private val RELEASE_ORDER: Comparator<Album> = compareBy(
-            { if (it.releaseDate == 0L) Long.MAX_VALUE else it.releaseDate },
+        /** Chronological by release date, or the year alone; albums with neither sort to the end. */
+        internal val RELEASE_ORDER: Comparator<Album> = compareBy(
+            { if (it.releaseKey == 0L) Long.MAX_VALUE else it.releaseKey },
             { it.title.lowercase() },
         )
 

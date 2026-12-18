@@ -34,6 +34,7 @@ import com.sublunar.amp.data.ReleaseType
 import com.sublunar.amp.data.Track
 import com.sublunar.amp.data.among
 import com.sublunar.amp.data.nameKey
+import com.sublunar.amp.data.releaseKey
 import com.sublunar.amp.data.shuffled
 import com.sublunar.amp.ui.LightType
 import com.sublunar.amp.ui.components.ActionList
@@ -706,7 +707,7 @@ class GroupPlayScreen(
 private fun artistOrder(albums: List<Album>, order: ArtistAlbumOrder, reversed: Boolean): List<Album> {
     val sorted = if (order == ArtistAlbumOrder.NAME) albums.sortedBy { nameKey(it.title) } else albums
     if (!reversed) return sorted
-    val (placed, undated) = sorted.partition { order == ArtistAlbumOrder.NAME || it.releaseDate != 0L }
+    val (placed, undated) = sorted.partition { order == ArtistAlbumOrder.NAME || it.releaseKey != 0L }
     return placed.reversed() + undated
 }
 

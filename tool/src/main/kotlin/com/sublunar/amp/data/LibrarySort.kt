@@ -131,7 +131,7 @@ fun sortAlbums(
         // Full release date where the server provides one, so releases from the
         // same year still order correctly.
         AlbumSort.YEAR -> albums.sortedByDescendingThenKey(
-            primary = { if (it.releaseDate != 0L) it.releaseDate else (it.year ?: 0) * 10_000L },
+            primary = { it.releaseKey },
             key = { nameKey(it.title) },
         )
         AlbumSort.DATE_ADDED -> albums.sortedByDescendingThenKey(

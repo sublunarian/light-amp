@@ -28,6 +28,7 @@ import com.sublunar.amp.data.PlaylistSortChoice
 import com.sublunar.amp.data.PlaylistTrackSort
 import com.sublunar.amp.data.PlaylistView
 import com.sublunar.amp.data.nameKey
+import com.sublunar.amp.data.releaseKey
 import com.sublunar.amp.data.titleKey
 import androidx.compose.foundation.lazy.items
 import com.sublunar.amp.ui.components.ListScreen
@@ -505,7 +506,7 @@ private fun <E> sortedEntries(entries: List<E>, sort: PlaylistTrackSort, albums:
         PlaylistTrackSort.ALBUM -> entries.sortedWith(onRecord)
         PlaylistTrackSort.RELEASE_DATE -> {
             // The full date where the album has one, so a year's releases still order; newest first.
-            val released = albums.associate { it.id to if (it.releaseDate != 0L) it.releaseDate else (it.year ?: 0) * 10_000L }
+            val released = albums.associate { it.id to it.releaseKey }
             entries.sortedWith(
                 compareByDescending<E> { released[track(it).albumId] ?: (track(it).year ?: 0) * 10_000L }.then(onRecord),
             )
