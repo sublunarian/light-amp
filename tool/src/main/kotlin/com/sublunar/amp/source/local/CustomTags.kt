@@ -158,6 +158,9 @@ object CustomTags {
      */
     private fun vorbisComments(data: ByteArray, start: Int): Map<String, String> {
         val out = HashMap<String, String>()
+        // A tag may repeat, one entry per value: four ARTIST comments for a song
+        // with four artists. The standard text takes the first, as with ID3 (#41).
+        val first = HashMap<String, String>()
         var p = start
         val vendorLen = le32(data, p) ?: return out
         if (vendorLen < 0) return out
@@ -171,10 +174,15 @@ object CustomTags {
             val entry = String(data, p, len, Charsets.UTF_8)
             p += len
             val eq = entry.indexOf('=')
-            if (eq > 0) out[entry.substring(0, eq).uppercase()] = entry.substring(eq + 1)
+            if (eq > 0) {
+                val key = entry.substring(0, eq).uppercase()
+                val value = entry.substring(eq + 1)
+                out[key] = value
+                first.putIfAbsent(key, value)
+            }
         }
         TextTag.entries.forEach { tag ->
-            tag.vorbisKeys.firstNotNullOfOrNull { out[it] }?.let { out[TEXT_KEY + tag.name] = it }
+            tag.vorbisKeys.firstNotNullOfOrNull { first[it] }?.let { out[TEXT_KEY + tag.name] = it }
         }
         return out
     }

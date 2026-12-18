@@ -300,6 +300,16 @@ class CustomTagsTest {
     }
 
     @Test
+    fun `a repeated Vorbis comment gives its first value`() {
+        val tags = CustomTags.read(write("r.flac", flac(
+            "TITLE=So Far Away", "ARTIST=Martin Garrix", "ARTIST=David Guetta", "ARTIST=Jamie Scott", "ARTIST=Romy Dya",
+            "ALBUMARTIST=Martin Garrix",
+        )))
+        assertEquals("Martin Garrix", CustomTags.text(tags, CustomTags.TextTag.ARTIST))
+        assertEquals("Martin Garrix", CustomTags.text(tags, CustomTags.TextTag.ALBUM_ARTIST))
+    }
+
+    @Test
     fun `MP4 text atoms give the standard text`() {
         val m4a = mp4Text(
             "\u00A9nam" to (1 to "Du mußt ein Schwein sein"),
