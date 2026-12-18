@@ -44,6 +44,7 @@ import com.sublunar.amp.ui.components.listPadding
 import com.sublunar.amp.ui.px
 import com.sublunar.amp.ui.pxSp
 import com.thelightphone.sdk.SealedLightActivity
+import com.thelightphone.sdk.openBluetoothSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -56,7 +57,7 @@ import kotlinx.coroutines.launch
  * AirPlay group: hold a speaker to add it, tap a ticked one to take it out)
  * each has its own fader under its row, and the top one is the loudest's:
  * moving it, or the rocker, scales them all. Speaker-vs-Bluetooth routing is LightOS's job (a tool has no access
- * to the audio-routing APIs), so that part of the list is informational. Below
+ * to the audio-routing APIs), so the Bluetooth row only opens LightOS's Bluetooth settings. Below
  * it is everywhere the sound can be switched to: speakers on the network and the
  * active source's own players. The page names none of the kinds — see
  * OutputFamilies.
@@ -180,7 +181,9 @@ class OutputScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
                     ) { App.playback.playHere() }
                 }
                 item {
-                    OutputRow(AppIcons.Bluetooth, "Bluetooth", selected = false, enabled = false, glyphPx = SDK_BLUETOOTH_PX)
+                    OutputRow(AppIcons.Bluetooth, "Bluetooth", selected = false, glyphPx = SDK_BLUETOOTH_PX) {
+                        App.scope.launch { openBluetoothSettings() }
+                    }
                 }
 
                 item { SectionLabel(if (scanning && searchable) "Network — searching…" else "Network") }
@@ -282,8 +285,8 @@ class OutputScreen(sealed: SealedLightActivity) : AmpScreen<Unit>(sealed) {
 
                 item {
                     AppText(
-                        "Bluetooth speakers and headphones play automatically when they're " +
-                            "paired — Light handles that routing, so it can't be switched here.",
+                        "Pair Bluetooth speakers and headphones in Light's settings. " +
+                            "Once connected, they play automatically.",
                         pxSp(LightType.DETAIL_PX),
                         lineHeight = pxSp(LightType.DETAIL_LINE_PX),
                         dim = true,
