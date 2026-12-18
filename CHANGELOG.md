@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.10
+
+### Fixed
+
+- WAV files in Local Music show their song, artist and album names instead of
+  file and folder names.
+- Songs that list several artists show the main artist first.
+- Artist pages sort by release date correctly in Local Music.
+- Bandcamp singles show on their artist's page.
+- Streaming recovers by itself if it stopped working after a restart.
+
 ## 1.0.9
 
 ### Fixed
