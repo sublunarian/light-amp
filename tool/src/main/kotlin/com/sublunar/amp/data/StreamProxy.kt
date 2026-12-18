@@ -17,6 +17,7 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
@@ -108,7 +109,11 @@ class StreamProxy(
      */
     fun wrap(url: String, group: String? = null, prepare: (suspend () -> Unit)? = null): String {
         if (url.isEmpty()) return url
-        val on = _state.value as? State.On ?: return UNAVAILABLE_URL
+        val on = _state.value as? State.On ?: run {
+            // This stream is lost, but the player's retry, or the next tap, finds the door up again.
+            restartIfOff()
+            return UNAVAILABLE_URL
+        }
         return "http://$HOST:${on.port}$STREAM_PATH${tokens.tokenFor(url, group, prepare)}"
     }
 
@@ -148,26 +153,58 @@ class StreamProxy(
 
     /** The start in progress, so a second call while it runs doesn't open a second door. */
     private var starting: Job? = null
+    private var startScope: CoroutineScope? = null
+    @Volatile private var failedAtMs = 0L
 
     /** Bring the door up and prove it, off the calling thread. Idempotent: nothing while it is up or coming up. */
     @Synchronized
     fun start(scope: CoroutineScope) {
+        startScope = scope
         if (server != null || starting?.isActive == true) return
         starting = scope.launch(Dispatchers.IO) {
             try {
                 val socket = ServerSocket(0, BACKLOG, InetAddress.getByName(HOST))
                 server = socket
                 scope.launch(Dispatchers.IO) { acceptLoop(scope, socket) }
-                selfTest(socket.localPort)
+                proveItself(socket.localPort)
                 _state.value = State.On(socket.localPort)
                 log("proxy on")
             } catch (e: Exception) {
                 runCatching { server?.close() }
                 server = null
-                _state.value = State.Off(e.message ?: e.toString())
+                failed(e.message ?: e.toString())
                 warn("proxy off: ${e.logName()}")
             }
         }
+    }
+
+    /**
+     * Bring a door that went down back up. Without this one failure lasts as
+     * long as the process, and LightOS gives no way to end that (#44). Asked
+     * when the app opens or comes back, and by [wrap] when a stream finds the
+     * door shut; a door that keeps failing is tried at most every few seconds.
+     */
+    @Synchronized
+    fun restartIfOff() {
+        if (_state.value !is State.Off || server != null || starting?.isActive == true) return
+        val scope = startScope ?: return
+        if (System.currentTimeMillis() - failedAtMs < RESTART_SPACING_MS) return
+        log("proxy restarting")
+        start(scope)
+    }
+
+    private fun failed(reason: String) {
+        failedAtMs = System.currentTimeMillis()
+        _state.value = State.Off(reason)
+    }
+
+    /** The self-test, given a few tries: a process just woken can be too busy to answer itself in time. */
+    private suspend fun proveItself(port: Int) {
+        repeat(SELF_TEST_TRIES - 1) {
+            if (runCatching { selfTest(port) }.isSuccess) return
+            delay(SELF_TEST_RETRY_MS)
+        }
+        selfTest(port)
     }
 
     fun stop() {
@@ -204,7 +241,7 @@ class StreamProxy(
                 if (!socket.isClosed) {
                     runCatching { socket.close() }
                     server = null
-                    _state.value = State.Off("accept failed: ${e.message}")
+                    failed("accept failed: ${e.message}")
                     warn("proxy off: accept failed: ${e.logName()}")
                 }
                 break
@@ -757,6 +794,9 @@ class StreamProxy(
         private const val SELF_TEST_PATH = "/selftest"
         private const val SELF_TEST_BODY = "amp"
         private const val SELF_TEST_TIMEOUT_MS = 4_000
+        private const val SELF_TEST_TRIES = 3
+        private const val SELF_TEST_RETRY_MS = 500L
+        private const val RESTART_SPACING_MS = 5_000L
         private const val CLIENT_READ_TIMEOUT_MS = 15_000
         private const val BACKLOG = 16
         private const val COPY_BYTES = 64 * 1024

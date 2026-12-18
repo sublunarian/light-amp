@@ -515,6 +515,7 @@ object App {
     fun linkMayHaveChanged() {
         if (!coreReady) return
         Connectivity.refresh()
+        streamProxy.restartIfOff()
         if (!reachability.reachable.value) reachability.check(delayMs = 0L)
         // Nothing, unless a download server is parked — see Downloader.wakeParked.
         scope.launch { downloader.wakeParked() }
@@ -862,6 +863,8 @@ object App {
             // Periodic background library refresh (min 15 min on WorkManager).
             LightWork.enqueuePeriodic(context, SYNC_JOB_KEY, 30.minutes)
         }
+        // A door that failed in this process is tried again whenever the app opens — see StreamProxy.restartIfOff.
+        streamProxy.restartIfOff()
         playback.attach(DefaultLightAudio(sealedActivity))
     }
 

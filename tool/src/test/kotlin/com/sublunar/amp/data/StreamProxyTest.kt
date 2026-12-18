@@ -70,6 +70,17 @@ class StreamProxyTest {
     }
 
     @Test
+    fun aDoorThatWentDownComesBackWhenAStreamAsks() {
+        proxy.stop()
+        assertEquals(StreamProxy.UNAVAILABLE_URL, proxy.wrap(originUrl("/file")))
+        val deadline = System.currentTimeMillis() + 10_000
+        while (proxy.state.value !is StreamProxy.State.On && System.currentTimeMillis() < deadline) Thread.sleep(20)
+        val (code, body) = fetch(proxy.wrap(originUrl("/file")))
+        assertEquals(200, code)
+        assertContentEquals(payload, body)
+    }
+
+    @Test
     fun wholeFileWithItsLength() {
         val (code, body) = fetch(proxy.wrap(originUrl("/file")))
         assertEquals(200, code)
