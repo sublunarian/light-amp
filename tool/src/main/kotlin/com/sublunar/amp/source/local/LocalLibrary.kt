@@ -9,6 +9,7 @@ import com.sublunar.amp.source.PhoneFavorites
 import com.sublunar.amp.source.PhoneLibrary
 import com.sublunar.amp.source.PhonePlaylists
 import com.sublunar.amp.source.PhoneScan
+import com.sublunar.amp.source.local.CustomTags.PlainTag
 import com.sublunar.amp.source.local.CustomTags.TextTag
 import java.io.File
 import java.nio.ByteBuffer
@@ -177,6 +178,9 @@ object LocalLibrary : PhoneLibrary {
         // The text as the file states it, else the retriever's value.
         fun text(key: Int, field: TextTag): String =
             CustomTags.text(custom, field)?.let(::repaired) ?: tag(key)
+        // The retriever's value, else the file's own: what it reads from WAV is nothing (#48).
+        fun plain(key: Int, field: PlainTag): String =
+            tag(key).ifBlank { CustomTags.plain(custom, field).orEmpty() }
         // A file with no tags at all is still music: the name is what the Light
         // app shows for it, and the folder is as good an album as any.
         val title = text(MediaMetadataRetriever.METADATA_KEY_TITLE, TextTag.TITLE).ifBlank { file.nameWithoutExtension }
@@ -198,9 +202,9 @@ object LocalLibrary : PhoneLibrary {
             coverArtId = PhoneFiles.idFor(file),
             durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
                 ?.toLongOrNull() ?: 0L,
-            trackNumber = tag(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER)
+            trackNumber = plain(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER, PlainTag.TRACK)
                 .substringBefore('/').trim().toIntOrNull(),
-            discNumber = tag(MediaMetadataRetriever.METADATA_KEY_DISC_NUMBER)
+            discNumber = plain(MediaMetadataRetriever.METADATA_KEY_DISC_NUMBER, PlainTag.DISC)
                 .substringBefore('/').trim().toIntOrNull(),
             year = CustomTags.year(custom)
                 ?: retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_YEAR)?.take(4)?.toIntOrNull(),
@@ -208,7 +212,7 @@ object LocalLibrary : PhoneLibrary {
             // Played mean something different from every other source.
             playCount = 0,
             lastPlayedMs = 0L,
-            genre = tag(MediaMetadataRetriever.METADATA_KEY_GENRE),
+            genre = plain(MediaMetadataRetriever.METADATA_KEY_GENRE, PlainTag.GENRE),
             composer = text(MediaMetadataRetriever.METADATA_KEY_COMPOSER, TextTag.COMPOSER),
             gainDb = CustomTags.gainDb(custom),
         )

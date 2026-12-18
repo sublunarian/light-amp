@@ -419,4 +419,79 @@ class CustomTagsTest {
         assertEquals("Teardrop", CustomTags.text(tags, CustomTags.TextTag.TITLE))
         assertEquals(-6.2f, CustomTags.gainDb(tags)!!, 0.001f)
     }
+
+    // --- WAV (#48) ------------------------------------------------------------
+
+    /** A RIFF chunk: id, little-endian size, body, and a pad byte when the size is odd. */
+    private fun chunk(id: String, body: ByteArray): ByteArray =
+        id.toByteArray(Charsets.US_ASCII) + le32(body.size) + body + (if (body.size % 2 == 1) byteArrayOf(0) else ByteArray(0))
+
+    /** A `LIST` chunk of INFO fields, each a terminated string as taggers write it. */
+    private fun info(vararg fields: Pair<String, String>): ByteArray =
+        chunk("LIST", "INFO".toByteArray(Charsets.US_ASCII) + fields.fold(ByteArray(0)) { all, (id, value) ->
+            all + chunk(id, value.toByteArray() + 0)
+        })
+
+    /** A WAV: format and audio first, then whatever tag [chunks] follow, as Mp3tag lays it out. */
+    private fun wav(vararg chunks: ByteArray): ByteArray {
+        val body = "WAVE".toByteArray(Charsets.US_ASCII) +
+            chunk("fmt ", ByteArray(16)) + chunk("data", ByteArray(101)) + chunks.fold(ByteArray(0)) { all, c -> all + c }
+        return "RIFF".toByteArray(Charsets.US_ASCII) + le32(body.size) + body
+    }
+
+    @Test
+    fun `a WAV gives its RIFF INFO tags`() {
+        val tags = CustomTags.read(write("i.wav", wav(info(
+            "INAM" to "Jóga", "IART" to "Björk", "IPRD" to "Homogenic", "ITRK" to "3", "ICRD" to "1997", "IGNR" to "Electronic",
+        ))))
+        assertEquals("Jóga", CustomTags.text(tags, CustomTags.TextTag.TITLE))
+        assertEquals("Björk", CustomTags.text(tags, CustomTags.TextTag.ARTIST))
+        assertEquals("Homogenic", CustomTags.text(tags, CustomTags.TextTag.ALBUM))
+        assertEquals("3", CustomTags.plain(tags, CustomTags.PlainTag.TRACK))
+        assertEquals("Electronic", CustomTags.plain(tags, CustomTags.PlainTag.GENRE))
+        assertEquals(1997, CustomTags.year(tags))
+    }
+
+    @Test
+    fun `a WAV gives its ID3 chunk, which wins over INFO`() {
+        val id3 = taggedMp3(
+            textFrame("TIT2", 3, "Bachelorette".toByteArray()),
+            textFrame("TPE1", 1, bomLittleEndian("Björk")),
+            textFrame("TALB", 0, "Homogenic".toByteArray(Charsets.ISO_8859_1)),
+            textFrame("TRCK", 0, "9/10".toByteArray()),
+            textFrame("TPOS", 0, "1/1".toByteArray()),
+            textFrame("TCON", 0, "(52)Electronic".toByteArray()),
+            textFrame("TYER", 0, "1997".toByteArray()),
+            major = 3,
+        )
+        val tags = CustomTags.read(write("d.wav", wav(info("INAM" to "Track 09", "IART" to "Unknown"), chunk("id3 ", id3))))
+        assertEquals("Bachelorette", CustomTags.text(tags, CustomTags.TextTag.TITLE))
+        assertEquals("Björk", CustomTags.text(tags, CustomTags.TextTag.ARTIST))
+        assertEquals("Homogenic", CustomTags.text(tags, CustomTags.TextTag.ALBUM))
+        assertEquals("9/10", CustomTags.plain(tags, CustomTags.PlainTag.TRACK))
+        assertEquals("1/1", CustomTags.plain(tags, CustomTags.PlainTag.DISC))
+        assertEquals("Electronic", CustomTags.plain(tags, CustomTags.PlainTag.GENRE))
+        assertEquals(1997, CustomTags.year(tags))
+    }
+
+    @Test
+    fun `a WAV's tags are found past odd-sized chunks and in either chunk order`() {
+        val id3 = taggedMp3(textFrame("TIT2", 3, "Hunter".toByteArray()))
+        val tags = CustomTags.read(write("o.wav", wav(chunk("junk", ByteArray(7)), chunk("ID3 ", id3), info("IPRD" to "Homogenic"))))
+        assertEquals("Hunter", CustomTags.text(tags, CustomTags.TextTag.TITLE))
+        assertEquals("Homogenic", CustomTags.text(tags, CustomTags.TextTag.ALBUM))
+    }
+
+    @Test
+    fun `a WAV without tags, or a misnamed one, reads plainly`() {
+        assertTrue(CustomTags.read(write("n.wav", wav())).isEmpty())
+        val misnamed = CustomTags.read(write("m.bin", wav(info("INAM" to "Hunter"))))
+        assertEquals("Hunter", CustomTags.text(misnamed, CustomTags.TextTag.TITLE))
+    }
+
+    @Test
+    fun `a bare ID3v1 genre number is no genre`() {
+        val tags = CustomTags.read(write("g.wav", wav(chunk("id3 ", taggedMp3(textFrame("TCON", 0, "17".toByteArray()))))))
+        assertNull(CustomTags.plain(tags, CustomTags.PlainTag.GENRE))
+    }
 }

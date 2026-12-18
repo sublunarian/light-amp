@@ -49,6 +49,7 @@ object CustomTags {
                 "ogg", "oga", "opus" -> readOgg(raf)
                 "mp3" -> readId3(raf)
                 "m4a", "m4b", "mp4", "aac" -> readMp4(raf)
+                "wav" -> readWav(raf)
                 // A container this doesn't know may still be one of the above
                 // wearing the wrong name; the magic bytes decide.
                 else -> bySignature(raf)
@@ -100,6 +101,19 @@ object CustomTags {
      */
     fun text(tags: Map<String, String>, tag: TextTag): String? =
         tags[TEXT_KEY + tag.name]?.trim()?.takeIf { it.isNotBlank() }
+
+    /**
+     * Tags the platform reads from every container but WAV (#48), so they're
+     * asked for only when it has nothing: as raw as the file states them.
+     */
+    enum class PlainTag(val key: String) {
+        TRACK("TRACKNUMBER"),
+        DISC("DISCNUMBER"),
+        GENRE("GENRE"),
+    }
+
+    fun plain(tags: Map<String, String>, tag: PlainTag): String? =
+        tags[tag.key]?.trim()?.takeIf { it.isNotBlank() }
 
     /** Lyrics tagged into the file, timed (LRC) or plain, which the platform never reads. */
     fun lyrics(tags: Map<String, String>): String? =
@@ -252,8 +266,9 @@ object CustomTags {
 
     // --- ID3v2 (MP3) ----------------------------------------------------------
 
-    private fun readId3(raf: RandomAccessFile): Map<String, String> {
-        raf.seek(0)
+    /** The ID3v2 tag starting at [at]: an MP3's front, or a WAV's `id3 ` chunk. */
+    private fun readId3(raf: RandomAccessFile, at: Long = 0): Map<String, String> {
+        raf.seek(at)
         val header = ByteArray(10)
         if (raf.read(header) != 10) return emptyMap()
         if (String(header, 0, 3, Charsets.US_ASCII) != "ID3") return emptyMap()
@@ -293,6 +308,10 @@ object CustomTags {
             } else if (textReadable && storedPlainly) {
                 TextTag.entries.firstOrNull { it.id3Frame == id }?.let { tag ->
                     standardText(body, p, frameSize)?.let { out[TEXT_KEY + tag.name] = it }
+                }
+                ID3_PLAIN_FRAMES[id]?.let { key ->
+                    standardText(body, p, frameSize)?.let { if (key == "GENRE") genreName(it) else it }
+                        ?.let { out.putIfAbsent(key, it) }
                 }
             }
             p += frameSize
@@ -471,6 +490,69 @@ object CustomTags {
         return String(buffer, Charsets.UTF_8)
     }
 
+    // --- WAV (RIFF) -----------------------------------------------------------
+
+    /**
+     * WAV keeps its tags in chunks the platform never reads (#48): a `LIST`
+     * chunk of RIFF `INFO` fields, and an `id3 ` chunk holding a whole ID3v2
+     * tag. Either may come after the audio, so the walk hops chunk to chunk
+     * rather than reading the file. Where both name a field, the ID3 tag wins:
+     * it states its encoding, INFO doesn't.
+     */
+    private fun readWav(raf: RandomAccessFile): Map<String, String> {
+        raf.seek(0)
+        val header = ByteArray(12)
+        if (raf.read(header) != 12) return emptyMap()
+        if (String(header, 0, 4, Charsets.US_ASCII) != "RIFF" || String(header, 8, 4, Charsets.US_ASCII) != "WAVE") {
+            return emptyMap()
+        }
+        val info = HashMap<String, String>()
+        var id3: Map<String, String> = emptyMap()
+        val chunkHeader = ByteArray(8)
+        var at = 12L
+        var chunks = 0
+        while (chunks++ < MAX_RIFF_CHUNKS && at + 8 <= raf.length()) {
+            raf.seek(at)
+            if (raf.read(chunkHeader) != 8) break
+            val id = String(chunkHeader, 0, 4, Charsets.US_ASCII)
+            val size = (le32(chunkHeader, 4) ?: break).toLong() and 0xFFFFFFFFL
+            val body = at + 8
+            when (id) {
+                "LIST" -> if (size in 4..MAX_RIFF_INFO_BYTES) riffInfo(raf, body, size.toInt()).forEach { (k, v) -> info.putIfAbsent(k, v) }
+                "id3 ", "ID3 " -> id3 = readId3(raf, body)
+            }
+            // An RF64 file's audio states no size it can be skipped by.
+            if (size == 0xFFFFFFFFL) break
+            // Every chunk is padded to an even length.
+            at = body + size + (size and 1)
+        }
+        return info + id3
+    }
+
+    /** A `LIST` chunk's `INFO` fields: four-letter ids, each with a terminated string. */
+    private fun riffInfo(raf: RandomAccessFile, from: Long, size: Int): Map<String, String> {
+        val data = ByteArray(size)
+        raf.seek(from)
+        if (raf.read(data) != size || String(data, 0, 4, Charsets.US_ASCII) != "INFO") return emptyMap()
+        val out = HashMap<String, String>()
+        var p = 4
+        while (p + 8 <= size) {
+            val id = String(data, p, 4, Charsets.US_ASCII)
+            val length = le32(data, p + 4) ?: break
+            p += 8
+            if (length < 0 || p + length > size) break
+            val stop = untilNull(data, p, p + length)
+            val value = (utf8OrNull(data, p, stop) ?: iso88591(data, p, stop)).trim()
+            RIFF_INFO_KEYS[id]?.let { key -> if (value.isNotEmpty()) out.putIfAbsent(key, value) }
+            p += length + (length and 1)
+        }
+        return out
+    }
+
+    /** ID3's genre may be a number from ID3v1's list, "(17)" or "17"; a name after it is the name. */
+    private fun genreName(raw: String): String? =
+        raw.replace(Regex("""^\(\d+\)"""), "").trim().takeUnless { it.isEmpty() || it.all(Char::isDigit) }
+
     // --- fallback -------------------------------------------------------------
 
     /** An unfamiliar extension: let the first bytes say what the file is. */
@@ -484,6 +566,7 @@ object CustomTags {
             four == "fLaC" -> readFlac(raf)
             four == "OggS" -> readOgg(raf)
             three == "ID3" -> readId3(raf)
+            four == "RIFF" -> readWav(raf)
             else -> readMp4(raf)
         }
     }
@@ -582,11 +665,33 @@ object CustomTags {
     private const val MAX_ATOM_BYTES = 64 * 1024
     private const val MP4_DATA_HEADER = 8
     private const val MP4_UTF8 = 1
+    private const val MAX_RIFF_CHUNKS = 64
+    private const val MAX_RIFF_INFO_BYTES = 64L * 1024
 
     /** Where a release type is written, by tool and container — see [releaseType]. */
     private val RELEASE_TYPE_KEYS = listOf("RELEASETYPE", "MUSICBRAINZ_ALBUMTYPE", "MUSICBRAINZ ALBUM TYPE")
     private val YEAR_KEYS = listOf("ORIGINALDATE", "ORIGINALYEAR", "DATE", "YEAR")
     private val LYRICS_KEYS = listOf("LYRICS", "UNSYNCEDLYRICS")
+
+    /** ID3 frames kept under the Vorbis names, where [PlainTag] and [year] look. */
+    private val ID3_PLAIN_FRAMES = mapOf(
+        "TRCK" to PlainTag.TRACK.key,
+        "TPOS" to PlainTag.DISC.key,
+        "TCON" to PlainTag.GENRE.key,
+        "TDRC" to "DATE",
+        "TYER" to "DATE",
+    )
+
+    /** RIFF INFO fields as Mp3tag, foobar2000 and kin write them, by the same names. */
+    private val RIFF_INFO_KEYS = mapOf(
+        "INAM" to TEXT_KEY + TextTag.TITLE.name,
+        "IART" to TEXT_KEY + TextTag.ARTIST.name,
+        "IPRD" to TEXT_KEY + TextTag.ALBUM.name,
+        "ITRK" to PlainTag.TRACK.key,
+        "IPRT" to PlainTag.TRACK.key,
+        "ICRD" to "DATE",
+        "IGNR" to PlainTag.GENRE.key,
+    )
 
     /** Prefix of the [TextTag] values in [read]'s map, from whichever container. */
     private const val TEXT_KEY = "STANDARD TEXT "
