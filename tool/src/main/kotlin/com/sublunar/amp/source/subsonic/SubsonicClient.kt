@@ -689,17 +689,7 @@ class SubsonicClient(
     /** An album's songs. */
     override suspend fun getAlbumTracks(albumId: String): List<Track> {
         val body = request("getAlbum", listOf("id" to albumId))
-        // Songs carry the same appended comment in their album tag, and unlike the
-        // album they have no version field of their own — so clean them with the
-        // parent album's, which this response already includes.
-        val albumName = body.album?.let { albumTitle(it.name ?: it.title, it.version) }
-        // The record's own artist, from the same parent: AlbumID3's artist is
-        // the album artist by definition, where a song's is whatever its file
-        // carried, and a file without ALBUMARTIST would file every "feat."
-        // guest as an artist of their own.
-        val albumArtist = body.album?.recordArtist
-        // The album's own cover for every track on it — see toTrack.
-        return body.album?.song.orEmpty().map { it.toTrack(albumName, albumArtist, body.album?.coverArt) }
+        return body.album?.songsAsTracks(albumId).orEmpty()
     }
 
     /**

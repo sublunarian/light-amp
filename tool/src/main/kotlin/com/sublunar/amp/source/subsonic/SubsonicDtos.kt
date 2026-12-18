@@ -358,6 +358,26 @@ private fun AlbumDto.releaseDateKey(): Long {
     return y * 10_000L + (date?.month ?: 0) * 100L + (date?.day ?: 0)
 }
 
+/**
+ * A getAlbum reply's songs, filed under [albumId], the record they were asked
+ * for by, whatever record id each carries. Bandcamp's singles seem to send their
+ * songs another one, or none: kept as sent, a single played from its artist's
+ * page but never showed on it, since the page finds records through their songs.
+ */
+internal fun AlbumDto.songsAsTracks(albumId: String): List<Track> {
+    // Songs carry the same appended comment in their album tag, and unlike the
+    // album they have no version field of their own — so clean them with the
+    // parent album's, which this response already includes.
+    val albumName = albumTitle(name ?: title, version)
+    // The record's own artist, from the same parent: AlbumID3's artist is
+    // the album artist by definition, where a song's is whatever its file
+    // carried, and a file without ALBUMARTIST would file every "feat."
+    // guest as an artist of their own.
+    val albumArtist = recordArtist
+    // The album's own cover for every track on it — see toTrack.
+    return song.map { it.toTrack(albumName, albumArtist, coverArt).copy(albumId = albumId) }
+}
+
 internal fun SongDto.toTrack(
     albumName: String? = null,
     albumArtistName: String? = null,
