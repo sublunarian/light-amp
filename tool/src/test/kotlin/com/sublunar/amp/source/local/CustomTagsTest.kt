@@ -269,84 +269,6 @@ class CustomTagsTest {
         assertNull(CustomTags.lyrics(CustomTags.read(write("l3.flac", flac("TITLE=Instrumental")))))
     }
 
-    // --- ID3 text frames ------------------------------------------------------
-
-    /** One ID3v2 frame: [body] is the encoding byte and the text. */
-    private class Frame(val id: String, val body: ByteArray, val formatFlags: Int = 0)
-
-    private fun frame(id: String, encoding: Int, bytes: ByteArray) = Frame(id, byteArrayOf(encoding.toByte()) + bytes)
-
-    /** UTF-16 with a little-endian BOM. */
-    private fun utf16(text: String) = byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + text.toByteArray(Charsets.UTF_16LE)
-
-    private fun id3(vararg frames: Frame, major: Int = 4, tagFlags: Int = 0): ByteArray {
-        val out = ByteArrayOutputStream()
-        frames.forEach {
-            out.write(it.id.toByteArray())
-            out.write(if (major >= 4) syncSafe(it.body.size) else be32(it.body.size))
-            out.write(byteArrayOf(0, it.formatFlags.toByte()))
-            out.write(it.body)
-        }
-        val tag = out.toByteArray()
-        return "ID3".toByteArray() + byteArrayOf(major.toByte(), 0, tagFlags.toByte()) + syncSafe(tag.size) + tag + byteArrayOf(0xFF.toByte())
-    }
-
-    private fun id3Text(bytes: ByteArray, frameId: String) = CustomTags.id3Text(CustomTags.read(write("t.mp3", bytes)), frameId)
-
-    @Test
-    fun `text frames are read in the encoding each declares`() {
-        val tags = CustomTags.read(
-            write(
-                "t1.mp3",
-                id3(
-                    frame("TIT2", 1, utf16("Şehnaz Longa")),
-                    frame("TALB", 1, utf16("Café İstanbul: Sirtolar ve Longalar")),
-                    frame("TPE1", 1, utf16("Göksel Baktagir")),
-                    major = 3,
-                ),
-            ),
-        )
-        assertEquals("Şehnaz Longa", CustomTags.id3Text(tags, "TIT2"))
-        assertEquals("Café İstanbul: Sirtolar ve Longalar", CustomTags.id3Text(tags, "TALB"))
-        assertEquals("Göksel Baktagir", CustomTags.id3Text(tags, "TPE1"))
-        assertEquals("Βασίλης Τσιτσάνης", id3Text(id3(frame("TPE1", 3, "Βασίλης Τσιτσάνης".toByteArray())), "TPE1"))
-        assertEquals("Μερακλίδικος", id3Text(id3(frame("TIT2", 2, "Μερακλίδικος".toByteArray(Charsets.UTF_16BE))), "TIT2"))
-    }
-
-    @Test
-    fun `Latin-1 text frames are Latin-1 unless their bytes are UTF-8`() {
-        assertEquals("Kaïmaklis", id3Text(id3(frame("TPE2", 0, "Kaïmaklis".toByteArray(Charsets.ISO_8859_1))), "TPE2"))
-        assertEquals("Küssen Verboten", id3Text(id3(frame("TIT2", 0, "Küssen Verboten".toByteArray())), "TIT2"))
-    }
-
-    @Test
-    fun `a text frame gives its first value`() {
-        assertEquals("Aynur", id3Text(id3(frame("TPE1", 3, "Aynur\u0000Kalan".toByteArray())), "TPE1"))
-        assertEquals("Aynur", id3Text(id3(frame("TPE1", 1, utf16("Aynur") + byteArrayOf(0, 0) + utf16("Kalan"))), "TPE1"))
-    }
-
-    @Test
-    fun `text the parser can't read plainly is left to the platform`() {
-        val title = frame("TIT2", 3, "Title".toByteArray())
-        assertEquals("Title", id3Text(id3(title), "TIT2"))
-        // Unsynchronised tag, a compressed frame, an empty frame, an unknown encoding.
-        assertNull(id3Text(id3(title, tagFlags = 0x80), "TIT2"))
-        assertNull(id3Text(id3(Frame("TIT2", title.body, formatFlags = 0x08)), "TIT2"))
-        assertNull(id3Text(id3(frame("TIT2", 1, utf16(""))), "TIT2"))
-        assertNull(id3Text(id3(frame("TIT2", 7, "Title".toByteArray())), "TIT2"))
-        // TCON is not decoded.
-        assertNull(id3Text(id3(frame("TCON", 3, "(17)".toByteArray())), "TCON"))
-    }
-
-    @Test
-    fun `text frames sit beside TXXX frames without displacing them`() {
-        val tags = CustomTags.read(
-            write("t2.mp3", id3(frame("TIT2", 3, "Uşşak Sirto".toByteArray()), frame("TXXX", 3, "replaygain_track_gain\u00000.38 dB".toByteArray()))),
-        )
-        assertEquals("Uşşak Sirto", CustomTags.id3Text(tags, "TIT2"))
-        assertEquals(0.38f, CustomTags.gainDb(tags)!!, 0.001f)
-    }
-
     // --- text in every container -----------------------------------------------
 
     /** An MP4 whose `ilst` holds standard text atoms (name to data type and value), then [extra] items. */
@@ -365,9 +287,8 @@ class CustomTagsTest {
 
     @Test
     fun `Vorbis comments give the standard text`() {
-        val tags = CustomTags.read(
-            write("v.flac", flac("TITLE=Du mußt ein Schwein sein", "ALBUM=Küssen Verboten", "ARTIST=Die Prinzen", "ALBUMARTIST=Die Prinzen", "COMPOSER=Tobias Künzel")),
-        )
+        val file = write("v.flac", flac("TITLE=Du mußt ein Schwein sein", "ALBUM=Küssen Verboten", "ARTIST=Die Prinzen", "ALBUMARTIST=Die Prinzen", "COMPOSER=Tobias Künzel"))
+        val tags = CustomTags.read(file)
         assertEquals("Du mußt ein Schwein sein", CustomTags.text(tags, CustomTags.TextTag.TITLE))
         assertEquals("Küssen Verboten", CustomTags.text(tags, CustomTags.TextTag.ALBUM))
         assertEquals("Die Prinzen", CustomTags.text(tags, CustomTags.TextTag.ARTIST))
@@ -379,19 +300,25 @@ class CustomTagsTest {
     }
 
     @Test
+    fun `a repeated Vorbis comment gives its first value`() {
+        val tags = CustomTags.read(write("r.flac", flac(
+            "TITLE=So Far Away", "ARTIST=Martin Garrix", "ARTIST=David Guetta", "ARTIST=Jamie Scott", "ARTIST=Romy Dya",
+            "ALBUMARTIST=Martin Garrix",
+        )))
+        assertEquals("Martin Garrix", CustomTags.text(tags, CustomTags.TextTag.ARTIST))
+        assertEquals("Martin Garrix", CustomTags.text(tags, CustomTags.TextTag.ALBUM_ARTIST))
+    }
+
+    @Test
     fun `MP4 text atoms give the standard text`() {
-        val tags = CustomTags.read(
-            write(
-                "t.m4a",
-                mp4Text(
-                    "\u00A9nam" to (1 to "Du mußt ein Schwein sein"),
-                    "\u00A9alb" to (1 to "Küssen Verboten"),
-                    "\u00A9ART" to (1 to "Die Prinzen"),
-                    "aART" to (1 to "Die Prinzen"),
-                    "\u00A9wrt" to (1 to "Tobias Künzel"),
-                ),
-            ),
+        val m4a = mp4Text(
+            "\u00A9nam" to (1 to "Du mußt ein Schwein sein"),
+            "\u00A9alb" to (1 to "Küssen Verboten"),
+            "\u00A9ART" to (1 to "Die Prinzen"),
+            "aART" to (1 to "Die Prinzen"),
+            "\u00A9wrt" to (1 to "Tobias Künzel"),
         )
+        val tags = CustomTags.read(write("t.m4a", m4a))
         assertEquals("Du mußt ein Schwein sein", CustomTags.text(tags, CustomTags.TextTag.TITLE))
         assertEquals("Küssen Verboten", CustomTags.text(tags, CustomTags.TextTag.ALBUM))
         assertEquals("Die Prinzen", CustomTags.text(tags, CustomTags.TextTag.ARTIST))
@@ -416,8 +343,165 @@ class CustomTagsTest {
 
     @Test
     fun `an MP3 gives its text frames as the standard text`() {
-        val bytes = id3(frame("TIT2", 0, "Jóga".toByteArray(Charsets.ISO_8859_1)), frame("TPE2", 3, "Björk".toByteArray()))
+        val bytes = taggedMp3(textFrame("TIT2", 0, "Jóga".toByteArray(Charsets.ISO_8859_1)), textFrame("TPE2", 3, "Björk".toByteArray()))
         assertEquals("Jóga", text("t5.mp3", bytes, CustomTags.TextTag.TITLE))
         assertEquals("Björk", text("t6.mp3", bytes, CustomTags.TextTag.ALBUM_ARTIST))
+    }
+
+    // --- ID3 text frames ------------------------------------------------------
+
+    /** A frame for [taggedMp3]: its id, its contents, and the second of its two flag bytes. */
+    private class Id3Frame(val id: String, val contents: ByteArray, val storageFlags: Int = 0)
+
+    /** A standard text frame: the [encoding] byte, then [text] already in that encoding. */
+    private fun textFrame(id: String, encoding: Int, text: ByteArray) = Id3Frame(id, byteArrayOf(encoding.toByte()) + text)
+
+    /** An ID3v2.[major] tag of [frames] with header flags [tagFlags], then a byte of audio. */
+    private fun taggedMp3(vararg frames: Id3Frame, major: Int = 4, tagFlags: Int = 0): ByteArray {
+        val body = frames.fold(ByteArray(0)) { all, frame ->
+            val size = if (major >= 4) syncSafe(frame.contents.size) else be32(frame.contents.size)
+            all + frame.id.toByteArray(Charsets.US_ASCII) + size + byteArrayOf(0, frame.storageFlags.toByte()) + frame.contents
+        }
+        val header = "ID3".toByteArray(Charsets.US_ASCII) + byteArrayOf(major.toByte(), 0, tagFlags.toByte()) + syncSafe(body.size)
+        return header + body + byteArrayOf(0x55)
+    }
+
+    /** Big-endian UTF-16 behind its byte-order mark, as Java writes it. */
+    private fun bomBigEndian(text: String) = text.toByteArray(Charsets.UTF_16)
+
+    /** Little-endian UTF-16 behind its byte-order mark, as most taggers write it. */
+    private fun bomLittleEndian(text: String) = byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + text.toByteArray(Charsets.UTF_16LE)
+
+    private fun mp3Text(tag: CustomTags.TextTag, vararg frames: Id3Frame, major: Int = 4, tagFlags: Int = 0) =
+        text("m.mp3", taggedMp3(*frames, major = major, tagFlags = tagFlags), tag)
+
+    @Test
+    fun `each text frame is decoded as its own encoding byte says`() {
+        val v23 = taggedMp3(
+            textFrame("TIT2", 1, bomBigEndian("Hoppípolla")),
+            textFrame("TPE1", 1, bomLittleEndian("Antonín Dvořák")),
+            textFrame("TPE2", 0, "Mötley Crüe".toByteArray(Charsets.ISO_8859_1)),
+            major = 3,
+        )
+        val v24 = taggedMp3(
+            textFrame("TALB", 3, "Песни о любви".toByteArray()),
+            textFrame("TCOM", 2, "坂本龍一".toByteArray(Charsets.UTF_16BE)),
+        )
+        assertEquals("Hoppípolla", text("e1.mp3", v23, CustomTags.TextTag.TITLE))
+        assertEquals("Antonín Dvořák", text("e1.mp3", v23, CustomTags.TextTag.ARTIST))
+        assertEquals("Mötley Crüe", text("e1.mp3", v23, CustomTags.TextTag.ALBUM_ARTIST))
+        assertEquals("Песни о любви", text("e2.mp3", v24, CustomTags.TextTag.ALBUM))
+        assertEquals("坂本龍一", text("e2.mp3", v24, CustomTags.TextTag.COMPOSER))
+    }
+
+    @Test
+    fun `UTF-8 written under the ISO-8859-1 mark reads as UTF-8`() {
+        assertEquals("Łódź Blues", mp3Text(CustomTags.TextTag.ALBUM, textFrame("TALB", 0, "Łódź Blues".toByteArray())))
+    }
+
+    @Test
+    fun `only a frame's first value is taken`() {
+        assertEquals("Kraftwerk", mp3Text(CustomTags.TextTag.ARTIST, textFrame("TPE1", 3, "Kraftwerk\u0000Neu!".toByteArray())))
+        val twoInUtf16 = bomLittleEndian("Can") + byteArrayOf(0, 0) + bomLittleEndian("Faust")
+        assertEquals("Can", mp3Text(CustomTags.TextTag.ARTIST, textFrame("TPE1", 1, twoInUtf16), major = 3))
+    }
+
+    @Test
+    fun `text that can't be read plainly is left to the platform`() {
+        val title = textFrame("TIT2", 3, "Rumours".toByteArray())
+        val stored = { flags: Int -> Id3Frame("TIT2", title.contents, storageFlags = flags) }
+        assertEquals("Rumours", mp3Text(CustomTags.TextTag.TITLE, title))
+        assertNull(mp3Text(CustomTags.TextTag.TITLE, title, tagFlags = 0x80)) // the whole tag unsynchronised
+        assertNull(mp3Text(CustomTags.TextTag.TITLE, stored(0x08))) // compressed
+        assertNull(mp3Text(CustomTags.TextTag.TITLE, stored(0x04))) // encrypted
+        assertNull(mp3Text(CustomTags.TextTag.TITLE, title, major = 2))
+        assertNull(mp3Text(CustomTags.TextTag.TITLE, textFrame("TIT2", 9, "Rumours".toByteArray()))) // no such encoding
+        assertNull(mp3Text(CustomTags.TextTag.TITLE, textFrame("TIT2", 3, byteArrayOf(0xC3.toByte(), 0x28)))) // broken UTF-8
+        assertNull(mp3Text(CustomTags.TextTag.TITLE, textFrame("TIT2", 3, "   ".toByteArray())))
+        assertNull(mp3Text(CustomTags.TextTag.TITLE, textFrame("TIT2", 1, bomBigEndian(""))))
+        assertNull(mp3Text(CustomTags.TextTag.TITLE, textFrame("TCON", 3, "Rock".toByteArray())))
+    }
+
+    @Test
+    fun `text frames and TXXX frames are both kept`() {
+        val gain = Id3Frame("TXXX", byteArrayOf(3) + "REPLAYGAIN_TRACK_GAIN".toByteArray() + byteArrayOf(0) + "-6.20 dB".toByteArray())
+        val tags = CustomTags.read(write("k.mp3", taggedMp3(textFrame("TIT2", 3, "Teardrop".toByteArray()), gain)))
+        assertEquals("Teardrop", CustomTags.text(tags, CustomTags.TextTag.TITLE))
+        assertEquals(-6.2f, CustomTags.gainDb(tags)!!, 0.001f)
+    }
+
+    // --- WAV (#48) ------------------------------------------------------------
+
+    /** A RIFF chunk: id, little-endian size, body, and a pad byte when the size is odd. */
+    private fun chunk(id: String, body: ByteArray): ByteArray =
+        id.toByteArray(Charsets.US_ASCII) + le32(body.size) + body + (if (body.size % 2 == 1) byteArrayOf(0) else ByteArray(0))
+
+    /** A `LIST` chunk of INFO fields, each a terminated string as taggers write it. */
+    private fun info(vararg fields: Pair<String, String>): ByteArray =
+        chunk("LIST", "INFO".toByteArray(Charsets.US_ASCII) + fields.fold(ByteArray(0)) { all, (id, value) ->
+            all + chunk(id, value.toByteArray() + 0)
+        })
+
+    /** A WAV: format and audio first, then whatever tag [chunks] follow, as Mp3tag lays it out. */
+    private fun wav(vararg chunks: ByteArray): ByteArray {
+        val body = "WAVE".toByteArray(Charsets.US_ASCII) +
+            chunk("fmt ", ByteArray(16)) + chunk("data", ByteArray(101)) + chunks.fold(ByteArray(0)) { all, c -> all + c }
+        return "RIFF".toByteArray(Charsets.US_ASCII) + le32(body.size) + body
+    }
+
+    @Test
+    fun `a WAV gives its RIFF INFO tags`() {
+        val tags = CustomTags.read(write("i.wav", wav(info(
+            "INAM" to "Jóga", "IART" to "Björk", "IPRD" to "Homogenic", "ITRK" to "3", "ICRD" to "1997", "IGNR" to "Electronic",
+        ))))
+        assertEquals("Jóga", CustomTags.text(tags, CustomTags.TextTag.TITLE))
+        assertEquals("Björk", CustomTags.text(tags, CustomTags.TextTag.ARTIST))
+        assertEquals("Homogenic", CustomTags.text(tags, CustomTags.TextTag.ALBUM))
+        assertEquals("3", CustomTags.plain(tags, CustomTags.PlainTag.TRACK))
+        assertEquals("Electronic", CustomTags.plain(tags, CustomTags.PlainTag.GENRE))
+        assertEquals(1997, CustomTags.year(tags))
+    }
+
+    @Test
+    fun `a WAV gives its ID3 chunk, which wins over INFO`() {
+        val id3 = taggedMp3(
+            textFrame("TIT2", 3, "Bachelorette".toByteArray()),
+            textFrame("TPE1", 1, bomLittleEndian("Björk")),
+            textFrame("TALB", 0, "Homogenic".toByteArray(Charsets.ISO_8859_1)),
+            textFrame("TRCK", 0, "9/10".toByteArray()),
+            textFrame("TPOS", 0, "1/1".toByteArray()),
+            textFrame("TCON", 0, "(52)Electronic".toByteArray()),
+            textFrame("TYER", 0, "1997".toByteArray()),
+            major = 3,
+        )
+        val tags = CustomTags.read(write("d.wav", wav(info("INAM" to "Track 09", "IART" to "Unknown"), chunk("id3 ", id3))))
+        assertEquals("Bachelorette", CustomTags.text(tags, CustomTags.TextTag.TITLE))
+        assertEquals("Björk", CustomTags.text(tags, CustomTags.TextTag.ARTIST))
+        assertEquals("Homogenic", CustomTags.text(tags, CustomTags.TextTag.ALBUM))
+        assertEquals("9/10", CustomTags.plain(tags, CustomTags.PlainTag.TRACK))
+        assertEquals("1/1", CustomTags.plain(tags, CustomTags.PlainTag.DISC))
+        assertEquals("Electronic", CustomTags.plain(tags, CustomTags.PlainTag.GENRE))
+        assertEquals(1997, CustomTags.year(tags))
+    }
+
+    @Test
+    fun `a WAV's tags are found past odd-sized chunks and in either chunk order`() {
+        val id3 = taggedMp3(textFrame("TIT2", 3, "Hunter".toByteArray()))
+        val tags = CustomTags.read(write("o.wav", wav(chunk("junk", ByteArray(7)), chunk("ID3 ", id3), info("IPRD" to "Homogenic"))))
+        assertEquals("Hunter", CustomTags.text(tags, CustomTags.TextTag.TITLE))
+        assertEquals("Homogenic", CustomTags.text(tags, CustomTags.TextTag.ALBUM))
+    }
+
+    @Test
+    fun `a WAV without tags, or a misnamed one, reads plainly`() {
+        assertTrue(CustomTags.read(write("n.wav", wav())).isEmpty())
+        val misnamed = CustomTags.read(write("m.bin", wav(info("INAM" to "Hunter"))))
+        assertEquals("Hunter", CustomTags.text(misnamed, CustomTags.TextTag.TITLE))
+    }
+
+    @Test
+    fun `a bare ID3v1 genre number is no genre`() {
+        val tags = CustomTags.read(write("g.wav", wav(chunk("id3 ", taggedMp3(textFrame("TCON", 0, "17".toByteArray()))))))
+        assertNull(CustomTags.plain(tags, CustomTags.PlainTag.GENRE))
     }
 }

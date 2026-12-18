@@ -110,10 +110,10 @@ internal data class ScanIndex(
         /**
          * Raised when what an entry holds, or how a file is read, changes, so an
          * old index is read as none. 4: text tags read as each file states its
-         * encoding (#37). Indexes saved before 1.0.9 hold no version at all, so
-         * they read as none too.
+         * encoding (#37). 5: WAV's own tags (#48). Indexes saved before 1.0.9
+         * hold no version at all, so they read as none too.
          */
-        const val VERSION = 4
+        const val VERSION = 5
         const val FULL_READ_EVERY_MS = 7L * 24 * 60 * 60 * 1000
     }
 }
