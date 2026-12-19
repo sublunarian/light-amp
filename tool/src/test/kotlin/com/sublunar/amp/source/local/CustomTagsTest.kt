@@ -414,7 +414,6 @@ class CustomTagsTest {
         assertNull(mp3Text(CustomTags.TextTag.TITLE, title, tagFlags = 0x80)) // the whole tag unsynchronised
         assertNull(mp3Text(CustomTags.TextTag.TITLE, stored(0x08))) // compressed
         assertNull(mp3Text(CustomTags.TextTag.TITLE, stored(0x04))) // encrypted
-        assertNull(mp3Text(CustomTags.TextTag.TITLE, title, major = 2))
         assertNull(mp3Text(CustomTags.TextTag.TITLE, textFrame("TIT2", 9, "Rumours".toByteArray()))) // no such encoding
         assertNull(mp3Text(CustomTags.TextTag.TITLE, textFrame("TIT2", 3, byteArrayOf(0xC3.toByte(), 0x28)))) // broken UTF-8
         assertNull(mp3Text(CustomTags.TextTag.TITLE, textFrame("TIT2", 3, "   ".toByteArray())))
@@ -428,6 +427,63 @@ class CustomTagsTest {
         val tags = CustomTags.read(write("k.mp3", taggedMp3(textFrame("TIT2", 3, "Teardrop".toByteArray()), gain)))
         assertEquals("Teardrop", CustomTags.text(tags, CustomTags.TextTag.TITLE))
         assertEquals(-6.2f, CustomTags.gainDb(tags)!!, 0.001f)
+    }
+
+    /** An ID3v2.2 tag: three-letter frames with three-byte sizes and no flags, as older iTunes wrote. */
+    private fun v22Mp3(vararg frames: Pair<String, ByteArray>, tagFlags: Int = 0): ByteArray {
+        val body = frames.fold(ByteArray(0)) { all, (id, contents) ->
+            val size = contents.size
+            all + id.toByteArray(Charsets.US_ASCII) + byteArrayOf((size shr 16).toByte(), (size shr 8).toByte(), size.toByte()) + contents
+        }
+        val header = "ID3".toByteArray(Charsets.US_ASCII) + byteArrayOf(2, 0, tagFlags.toByte()) + syncSafe(body.size)
+        return header + body + ByteArray(64) + byteArrayOf(0x55)
+    }
+
+    private fun v22Text(encoding: Int, text: ByteArray) = byteArrayOf(encoding.toByte()) + text
+
+    @Test
+    fun `an ID3v2_2 tag gives its text, a curly apostrophe and all`() {
+        // As the reported file has it: the title in UTF-16, the rest in ISO-8859-1.
+        val tags = CustomTags.read(
+            write(
+                "v22.mp3",
+                v22Mp3(
+                    "PIC" to ByteArray(300) { 7 },
+                    "TP1" to v22Text(0, "The Velvet Underground & Nico\u0000".toByteArray(Charsets.ISO_8859_1)),
+                    "TAL" to v22Text(0, "Café Tacvba\u0000".toByteArray(Charsets.ISO_8859_1)),
+                    "TYE" to v22Text(0, "1967\u0000".toByteArray()),
+                    "TT2" to v22Text(1, bomLittleEndian("I\u2019m Waiting for the Man") + byteArrayOf(0, 0)),
+                    "TP2" to v22Text(0, "Björk".toByteArray(Charsets.ISO_8859_1)),
+                    "TCM" to v22Text(3, "Lou Reed".toByteArray()),
+                    "TRK" to v22Text(0, "2/11\u0000".toByteArray()),
+                    "TPA" to v22Text(0, "1/1".toByteArray()),
+                    "TCO" to v22Text(0, "(17)Rock\u0000".toByteArray()),
+                ),
+            ),
+        )
+        assertEquals("I\u2019m Waiting for the Man", CustomTags.text(tags, CustomTags.TextTag.TITLE))
+        assertEquals("The Velvet Underground & Nico", CustomTags.text(tags, CustomTags.TextTag.ARTIST))
+        assertEquals("Café Tacvba", CustomTags.text(tags, CustomTags.TextTag.ALBUM))
+        assertEquals("Björk", CustomTags.text(tags, CustomTags.TextTag.ALBUM_ARTIST))
+        assertEquals("Lou Reed", CustomTags.text(tags, CustomTags.TextTag.COMPOSER))
+        assertEquals("2/11", CustomTags.plain(tags, CustomTags.PlainTag.TRACK))
+        assertEquals("1/1", CustomTags.plain(tags, CustomTags.PlainTag.DISC))
+        assertEquals("Rock", CustomTags.plain(tags, CustomTags.PlainTag.GENRE))
+        assertEquals(1967, CustomTags.year(tags))
+    }
+
+    @Test
+    fun `an ID3v2_2 tag that can't be read plainly is left to the platform`() {
+        val title = "TT2" to v22Text(3, "Rumours".toByteArray())
+        assertEquals("Rumours", text("p.mp3", v22Mp3(title), CustomTags.TextTag.TITLE))
+        assertNull(text("u.mp3", v22Mp3(title, tagFlags = 0x80), CustomTags.TextTag.TITLE)) // unsynchronised
+        assertNull(text("c.mp3", v22Mp3(title, tagFlags = 0x40), CustomTags.TextTag.TITLE)) // compressed
+    }
+
+    @Test
+    fun `an ID3v2_2 TXX frame is kept like TXXX`() {
+        val gain = "TXX" to (byteArrayOf(0) + "REPLAYGAIN_TRACK_GAIN".toByteArray() + byteArrayOf(0) + "-3.10 dB".toByteArray())
+        assertEquals(-3.1f, CustomTags.gainDb(CustomTags.read(write("g.mp3", v22Mp3(gain))))!!, 0.001f)
     }
 
     // --- WAV (#48) ------------------------------------------------------------

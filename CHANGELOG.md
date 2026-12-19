@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.11
+
+### Fixed
+
+- Older MP3s, like those from early iTunes, show apostrophes and accented
+  letters correctly, and their albums no longer split in two.
+
 ## 1.0.10
 
 ### Fixed

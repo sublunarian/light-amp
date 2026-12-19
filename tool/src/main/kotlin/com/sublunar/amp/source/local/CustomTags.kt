@@ -287,29 +287,43 @@ object CustomTags {
         val body = ByteArray(size)
         if (raf.read(body) != size) return emptyMap()
 
+        // v2.2, the first ID3v2 and what older iTunes wrote, names its frames in
+        // three letters and sizes them in three bytes, with no flags of their own.
+        // Its 0x40 flag means compression, which was never defined, so such a tag
+        // is left to the platform.
+        val v22 = major == 2
+        if (v22 && flags and 0x40 != 0) return emptyMap()
+
         var p = 0
         // An extended header sits before the frames and states its own length.
-        if (flags and 0x40 != 0) {
+        if (!v22 && flags and 0x40 != 0) {
             val extended = if (major >= 4) syncSafe(body, 0) else be32(body, 0) + 4
             if (extended <= 0 || extended >= size) return emptyMap()
             p += extended
         }
 
-        // Standard text is taken only where nothing has to be undone first: a v2.3
-        // or v2.4 tag that isn't unsynchronised as a whole. Otherwise the platform's
-        // reading stands.
-        val textReadable = major in 3..4 && flags and ID3_TAG_UNSYNCHRONISED == 0
+        // Standard text is taken only where nothing has to be undone first: a v2.2,
+        // v2.3 or v2.4 tag that isn't unsynchronised as a whole. Otherwise the
+        // platform's reading stands.
+        val textReadable = major in 2..4 && flags and ID3_TAG_UNSYNCHRONISED == 0
+        val frameHeader = if (v22) ID3V22_FRAME_HEADER else ID3_FRAME_HEADER
         val out = HashMap<String, String>()
-        while (p + ID3_FRAME_HEADER <= size) {
-            val id = String(body, p, 4, Charsets.US_ASCII)
+        while (p + frameHeader <= size) {
+            val named = String(body, p, if (v22) 3 else 4, Charsets.US_ASCII)
             // Padding: the frames are over and the rest of the tag is zeroes.
-            if (id[0] == '\u0000') break
+            if (named[0] == '\u0000') break
+            // A v2.2 frame goes by its later name, so one table serves every version.
+            val id = if (v22) ID3V22_FRAMES[named] ?: named else named
             // v2.4 made frame sizes syncsafe; v2.3 left them plain.
-            val frameSize = if (major >= 4) syncSafe(body, p + 4) else be32(body, p + 4)
+            val frameSize = when {
+                v22 -> be24(body, p + 3)
+                major >= 4 -> syncSafe(body, p + 4)
+                else -> be32(body, p + 4)
+            }
             // The second flag byte says how the contents are stored: compressed,
             // encrypted, unsynchronised. Any of those, and the text is left alone.
-            val storedPlainly = body[p + 9].toInt() == 0
-            p += ID3_FRAME_HEADER
+            val storedPlainly = v22 || body[p + 9].toInt() == 0
+            p += frameHeader
             if (frameSize <= 0 || p + frameSize > size) break
             if (id == "TXXX") {
                 txxx(body, p, frameSize)?.let { (key, value) -> out[key.uppercase()] = value }
@@ -664,6 +678,7 @@ object CustomTags {
     private const val OGG_HEADER_BYTES = 27
     private const val MAX_ID3_BYTES = 8 * 1024 * 1024
     private const val ID3_FRAME_HEADER = 10
+    private const val ID3V22_FRAME_HEADER = 6
     private const val ID3_TAG_UNSYNCHRONISED = 0x80
     private const val ID3_ISO_8859_1 = 0
     private const val ID3_UTF16_BOM = 1
@@ -680,6 +695,20 @@ object CustomTags {
     private val RELEASE_TYPE_KEYS = listOf("RELEASETYPE", "MUSICBRAINZ_ALBUMTYPE", "MUSICBRAINZ ALBUM TYPE")
     private val YEAR_KEYS = listOf("ORIGINALDATE", "ORIGINALYEAR", "DATE", "YEAR")
     private val LYRICS_KEYS = listOf("LYRICS", "UNSYNCEDLYRICS")
+
+    /** v2.2's three-letter frames, by the names v2.3 gave them. */
+    private val ID3V22_FRAMES = mapOf(
+        "TT2" to "TIT2",
+        "TAL" to "TALB",
+        "TP1" to "TPE1",
+        "TP2" to "TPE2",
+        "TCM" to "TCOM",
+        "TRK" to "TRCK",
+        "TPA" to "TPOS",
+        "TCO" to "TCON",
+        "TYE" to "TYER",
+        "TXX" to "TXXX",
+    )
 
     /** ID3 frames kept under the Vorbis names, where [PlainTag] and [year] look. */
     private val ID3_PLAIN_FRAMES = mapOf(
