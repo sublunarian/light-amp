@@ -43,6 +43,13 @@ interface PhoneLibrary {
     fun changedSince(ms: Long, hidden: Set<String>): Boolean
 
     /**
+     * Whether the next scan must read every file again: none has been saved yet,
+     * or an update changed how tags are read. Such a scan is never put off.
+     * Touches the disk.
+     */
+    fun rescanOwed(): Boolean = false
+
+    /**
      * Every track and album in the folders of the libraries not [hidden], with
      * [onProgress] told the count as it goes.
      */

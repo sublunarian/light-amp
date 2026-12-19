@@ -81,6 +81,8 @@ object LocalLibrary : PhoneLibrary {
     @Volatile
     private var scanIndex: ScanIndexFile? = null
 
+    override fun rescanOwed(): Boolean = scanIndex?.load() == null
+
     override fun attach(filesDir: File) {
         scanIndex = ScanIndexFile(File(filesDir, "phone-scan.json"))
     }

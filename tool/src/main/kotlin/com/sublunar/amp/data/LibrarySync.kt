@@ -933,7 +933,12 @@ class LibrarySync(
                     settings.activeSource.first()?.id?.let { settings.lastSyncedMs(it) }
                 }.getOrNull() ?: 0L
                 val floor = if (bulkAllowed()) SYNC_MIN_INTERVAL_MS else SYNC_MIN_INTERVAL_METERED_MS
-                if (!force && syncedWithin(last, floor)) {
+                // A phone library owed a whole re-read (an update changed how its
+                // tags are read) is read now, however recent the last sync.
+                val rescanOwed = runCatching {
+                    settings.activeSource.first()?.phoneLibrary?.let { withContext(Dispatchers.IO) { it.rescanOwed() } }
+                }.getOrNull() == true
+                if (!force && !rescanOwed && syncedWithin(last, floor)) {
                     Log.i(
                         "AmpSync",
                         "launch sync skipped: last one ${(System.currentTimeMillis() - last) / 60_000} min ago, " +
