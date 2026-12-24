@@ -17,7 +17,10 @@ permissions = [
 # http://, and without this Android refuses every such request.
 # tool-manager-provider: a computer adds music and playlists through LightOS's
 # Tool Manager, into Amp's own storage (see ToolManagerFolders).
-capabilities = ["detached-audio", "cleartext-http", "tool-manager-provider"]
+# light-car: exports the SDK's bound service for Light Car's projected launcher.
+capabilities = ["detached-audio", "cleartext-http", "tool-manager-provider", "light-car"]
+# Shows up on Light Car's projected launcher as a media app.
+lightCarKind = "MEDIA"
 # A large library's lists and queue fit in Android's normal 128 MB heap only
 # just; this lets Amp grow to 256 MB on the LP3 before it runs out.
 largeHeap = true

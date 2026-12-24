@@ -60,6 +60,7 @@ import com.thelightphone.sdk.LightVibrator
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SealedLightContext
 import com.thelightphone.sdk.audio.DefaultLightAudio
+import com.thelightphone.sdk.audio.LightAudio
 import com.thelightphone.sdk.buildDatabase
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CoroutineScope
@@ -151,6 +152,9 @@ object App {
      */
     private val databases = mutableMapOf<String, LibraryDatabase>()
     private lateinit var lightContext: SealedLightContext
+
+    /** Audio owner for a headless client that may bind before any screen opens. */
+    private var headlessAudio: LightAudio? = null
 
     /** The phone's vibrator, as the SDK's own buttons click it — see rememberTapHaptics. */
     var vibrator: LightVibrator? = null
@@ -555,6 +559,22 @@ object App {
 
     fun boot(sealedActivity: SealedLightActivity, context: SealedLightContext) {
         vibrator = sealedActivity.vibrator
+        bootCore(context, DefaultLightAudio(sealedActivity))
+    }
+
+    /**
+     * Boots Amp for a headless client without an Activity: the same library
+     * and detached playback stack, so playback can be queried and controlled
+     * while no screen is open. Callers provide the SDK's headless context and
+     * audio factory.
+     */
+    fun ensureHeadless(context: SealedLightContext, audio: LightAudio): Boolean {
+        headlessAudio = audio
+        if (!coreReady) bootCore(context, audio) else playback.attachIfDetached(audio)
+        return coreReady
+    }
+
+    private fun bootCore(context: SealedLightContext, audio: LightAudio) {
         // Before anything else can log or crash: see Log. Once per process.
         Log.attach(
             context.filesDir,
@@ -865,16 +885,18 @@ object App {
         }
         // A door that failed in this process is tried again whenever the app opens — see StreamProxy.restartIfOff.
         streamProxy.restartIfOff()
-        playback.attach(DefaultLightAudio(sealedActivity))
+        playback.attach(audio)
     }
 
     /**
      * The screen that booted [sealedActivity] is backing out. Named, so that an
      * old activity's back-out can't release the handle a newer one has taken
-     * over — see PlaybackController.attach.
+     * over — see PlaybackController.attach. If a headless client is still
+     * bound, playback hands back to it so it can keep controlling Amp.
      */
     fun shutdown(sealedActivity: SealedLightActivity) {
         playback.release(owner = DefaultLightAudio(sealedActivity))
+        headlessAudio?.let { playback.attachIfDetached(it) }
     }
 
     /**

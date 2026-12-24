@@ -1,4 +1,4 @@
 [submodule "light-sdk"]
 	path = light-sdk
-	url = https://github.com/lightphone/light-sdk.git
+	url = https://github.com/jbriones95/light-amp-sdk.git
 	ignore = dirty

@@ -508,6 +508,11 @@ class PlaybackController(
         }
     }
 
+    /** Re-attaches [audio] only when no handle is held (for a headless service taking over). */
+    fun attachIfDetached(audio: LightAudio) {
+        if (player == null) attach(audio)
+    }
+
     /** Attach the audio stack with no handle held ([attach] decides), and start the loops that outlive handles. */
     private fun bind(audio: LightAudio) {
         // A reopen: the last bind's collectors would otherwise run beside these,
